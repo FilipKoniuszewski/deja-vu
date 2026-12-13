@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Déjà Vu",
+    "slug": "deja-vu",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": { "bundleIdentifier": "com.dejavu.endurance" }
+  }
+}

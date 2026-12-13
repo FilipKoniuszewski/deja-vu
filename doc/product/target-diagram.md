@@ -1,0 +1,95 @@
+# Déjà Vu · You've been here before
+
+**Product vision** · The athlete can find a familiar situation, inspect why it matches and see what happened 1, 3 and 7 days later. The [current demo](mvp-diagram.md) covers the morning report with fictional data.
+
+## From today's context to historical outcomes
+
+Solid arrows show the proposed core flow. Dotted arrows show optional features. The placement of analytics on the BFF is provisional. The first HealthKit import stays on the phone.
+
+```mermaid
+flowchart TD
+  subgraph Device["iPhone · React Native"]
+    Sleep["AutoSleep or Apple Watch"] --> HK["HealthKit"]
+    HK --> Clean["Select sources, merge intervals and flag gaps"]
+    Clean --> Context["Sleep, HRV, resting heart rate and workouts"]
+    Morning["Optional morning check-in"] --> Notes["Check-ins and notes"]
+    HK --> Sessions["Zero or more workouts per day"]
+    Sessions -.-> Feedback["Optional feedback per workout ID"]
+    Feedback --> Notes
+    Evening["Optional evening check-in"] --> Notes
+    Events["Race dates and training breaks"]
+  end
+
+  Context --> Gate{"Approved for sync?"}
+  Events --> Gate
+  Notes -.-> Gate
+  Gate -->|No| Local["Keep records on device"]
+  Gate -->|Yes| Sync["Send approved fields over authenticated HTTPS"]
+
+  subgraph Core["Bun BFF · Personal history"]
+    Sync --> History[("Athlete records with dates and sources")]
+    History --> Windows["Build daily and weekly summaries against personal baselines"]
+    Windows --> Match["Rank past situations using only data available at the time"]
+    Match --> Check{"Enough comparable cases?"}
+    Check -->|No| Quiet["Skip the insight"]
+    Check -->|Yes| Freeze["Fix the match set before looking at outcomes"]
+    Freeze --> Follow["Group by recorded action and inspect days +1, +3 and +7"]
+    History --> Follow
+    Follow --> Stats["Calculate counts, changes and missing observations in code"]
+    Stats --> Cards["Return structured results with source references"]
+  end
+
+  subgraph Optional["Optional semantic search · Separate opt-in"]
+    History -.-> Embed["Embed approved notes with OpenAI"]
+    Embed -.-> Index[("Qdrant · Filter by athlete and date")]
+    Index -.-> Agent["Suggest similar experiences by record ID"]
+  end
+  Agent -.-> Match
+
+  subgraph UI["React Native · Explore the evidence"]
+    Cards --> Report["You've been here before"]
+    Report --> Why["Why these matches?"]
+    Report --> Next["What happened next?"]
+    Why --> Detail["Inspect original dates, measurements and notes"]
+    Next --> Detail
+  end
+```
+
+## What can the athlete explore?
+
+| Entry point | What makes two situations similar? | What happened next? |
+| --- | --- | --- |
+| Morning | Sleep, HRV and recent load | Compare training and rest days, then inspect recovery. |
+| Workout | Sport, duration, intensity and session order | Compare power or pace, including runs after cycling. |
+| Training block | Weekly volume, intensity distribution and recent changes | Inspect the next week of completed sessions. |
+| Race preparation | Event distance, time to race and taper load | Follow the taper and open the recorded race result. |
+| Comeback | Length of the break and training load before it | Trace the first week back. |
+| Similar feelings | Optional notes about fatigue or pre-race nerves | Read the original notes alongside later sessions. |
+
+## Optional check-ins
+
+Morning and evening check-ins belong to the local day. Each workout has its own optional check-in linked by workout ID. Every prompt can be skipped independently. Skipping never blocks the report or the next check-in.
+
+| Recorded workouts | Post-workout prompts | Interpretation |
+| --- | --- | --- |
+| None | None | Morning and evening remain available. Only explicit confirmation establishes a rest day. |
+| One | One, labeled by sport and start time | Skipping leaves feedback unknown. |
+| Two or more | One per distinct workout | Feedback for one session never fills in another. Repeated syncs preserve responses and skips. |
+
+For example, after a tired morning, the athlete reports feeling worse after a ride and skips feedback after a swim. Count one morning, two sessions and one response. Show “Felt worse after 1 of 1 rated workouts · 1 unrated.” Keep evening feedback separate. Use only information available that morning to find matches. Later workouts and responses are outcomes.
+
+## Example · What happened next?
+
+After a short night, an athlete opens the morning report. The app finds comparable mornings and separates completed intervals, easier rides and recorded rest days. Tapping **+3 days** shows how HRV changed in each group. Tapping a row opens the underlying records.
+
+Each horizon displays its own sample count. Missing workout data cannot establish rest. Missing follow-up measurements stay visible as gaps. If coverage is too sparse, omit the comparison. These observations describe the athlete's history without attributing cause, predicting performance or prescribing a workout.
+
+## Delivery order
+
+1. **Capture** — Verify sleep sources on device, then add HRV and workouts. Decide on consent, access controls and retention before enabling sync.
+2. **Recall** — Explain morning matches with dates, measurement differences and personal baselines.
+3. **Outcomes** — Add the three follow-up windows and compare recorded actions.
+4. **Longer periods** — Expand to training blocks, race preparation and comebacks.
+5. **Optional semantic search** — Evaluate whether notes improve retrieval. Keep numerical results in code and render cards from templates. No chat or model-written reports.
+
+[Near-term roadmap](../plan/roadmap.md) · [BFF decision](../adr/0002-mobile-bff.md)
