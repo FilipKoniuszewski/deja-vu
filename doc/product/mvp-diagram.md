@@ -57,4 +57,25 @@ All three queries share a refresh time. A failed query leaves the other results 
 
 The HRV window includes midnight and excludes 6 am. Before 6 am, the value is partial. This fixed window can include awake periods. Resting heart rate can change during the day. Keep these daily summaries out of historical morning matching until a common cutoff is defined.
 
+## Phase 4 · Workout history on the device
+
+```mermaid
+flowchart TD
+  A[Read or refresh Apple Health] --> B[Workouts starting in the last seven calendar days]
+  B --> C[Keep one record per HealthKit UUID]
+  C --> D{Cycling with power support?}
+  D -->|Yes| E[Read average watts if available]
+  D -->|No| F[Keep session without power]
+  E --> G[Group by local start date]
+  F --> G
+  G --> H[Sort each day by start time]
+  H --> I[Show each session alongside sleep and heart metrics]
+  B -->|Empty| J[No workouts found]
+  B -->|Query failed| K[Workouts unavailable]
+```
+
+A session crossing midnight belongs to the day it started. Each refresh replaces the list. Separate UUIDs remain separate, even when two apps export the same activity. A multisport workout saved as one HealthKit record appears once. No sessions means no evidence of training or rest.
+
+Use the recorded duration and optional distance. Cycling power comes from the workout's average power statistic. The current import has no planned power target, so it cannot classify goal completion. These sessions stay in memory and do not enter the demo calculation.
+
 [Long-term product vision and data flow](target-diagram.md)

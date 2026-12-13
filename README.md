@@ -14,9 +14,11 @@ bun install
 bun run run:ios
 ```
 
-Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability and Resting Heart Rate. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
+Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability, Resting Heart Rate, Workouts and, where available, Cycling Power. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
 
-Tap **Show all seven days** to expand the latest day. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
+Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
+
+Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day. The morning report below this panel still uses demo data.
 
 ## Run the demo on the iOS simulator
 

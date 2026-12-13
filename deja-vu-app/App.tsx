@@ -1,13 +1,7 @@
+import { colors } from "./src/colors";
 import { HealthPanel } from "./src/health/HealthPanel";
 import { useEffect, useState } from "react";
-import {
-  ImageBackground,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { demo } from "../deja-vu-bff/src/mornings";
 
@@ -43,102 +37,99 @@ export default function App() {
 
   return (
     <ScrollView
-      style={{ backgroundColor: "#090b0e" }}
-      contentContainerStyle={{ paddingBottom: 70 }}
+      style={{ backgroundColor: colors.background }}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={s.content}
     >
       <StatusBar style="light" />
-      <ImageBackground source={require("./assets/cyclist.jpg")} style={s.hero}>
-        <View style={s.row}>
-          <Text style={s.logo}>déjà vu</Text>
-        </View>
-      </ImageBackground>
-      <View style={s.sheet}>
-        <HealthPanel />
-        <Text style={s.tag}>DEMO / MORNING REPORT</Text>
-        {!data ? (
-          failed ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setFailed(false);
-                retry(attempt + 1);
-              }}
-            >
-              <Text style={s.body}>
-                Couldn’t load your report. Tap to retry ↻
-              </Text>
-            </Pressable>
-          ) : (
-            <Text style={s.body}>Comparing mornings…</Text>
-          )
-        ) : (
-          <>
-            <Text style={s.title}>
-              Similar mornings{" "}
-              <Text style={{ color: lime }}>{data.matches.length}</Text>
-            </Text>
-            <View style={s.row}>
-              <Text style={s.metric}>HRV {data.today.hrv} ms</Text>
-              <Text style={s.metric}>Sleep {duration(data.today.sleep)}</Text>
-            </View>
+      <Text accessibilityRole="header" style={s.logo}>
+        déjà vu
+      </Text>
+      <HealthPanel />
+      <Text style={s.tag}>DEMO / MORNING REPORT</Text>
+      {!data ? (
+        failed ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setFailed(false);
+              retry(attempt + 1);
+            }}
+          >
             <Text style={s.body}>
-              {data.trained
-                ? `You hit your power target in ${data.reached} of ${data.trained} ${data.trained === 1 ? "workout" : "workouts"}.`
-                : "No workouts to compare."}
+              Couldn’t load your report. Tap to retry ↻
             </Text>
-            <View style={[s.row, { gap: 5 }]}>
-              {data.matches.map((day) => (
-                <View
-                  key={day.date}
-                  style={{
-                    flex: 1,
-                    height: 5,
-                    borderRadius: 3,
-                    backgroundColor:
-                      day.outcome === "target"
-                        ? lime
-                        : day.outcome === "rest"
-                          ? "#373a40"
-                          : "#a2abb9",
-                  }}
-                />
-              ))}
-            </View>
-            <Text style={s.note}>
-              Match criteria · HRV ±5 ms / Sleep ±30 min
+          </Pressable>
+        ) : (
+          <Text style={s.body}>Comparing mornings…</Text>
+        )
+      ) : (
+        <>
+          <Text style={s.title}>
+            Similar mornings{" "}
+            <Text style={{ color: colors.accentText }}>
+              {data.matches.length}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              style={s.button}
-              onPress={() => setExpanded(!expanded)}
+          </Text>
+          <View style={s.row}>
+            <Text style={s.metric}>HRV {data.today.hrv} ms</Text>
+            <Text style={s.metric}>Sleep {duration(data.today.sleep)}</Text>
+          </View>
+          <Text style={s.body}>
+            {data.trained
+              ? `You hit your power target in ${data.reached} of ${data.trained} ${data.trained === 1 ? "workout" : "workouts"}.`
+              : "No workouts to compare."}
+          </Text>
+          <View style={[s.row, { gap: 5 }]}>
+            {data.matches.map((day) => (
+              <View
+                key={day.date}
+                style={{
+                  flex: 1,
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor:
+                    day.outcome === "target"
+                      ? colors.accent
+                      : day.outcome === "rest"
+                        ? colors.divider
+                        : colors.steel,
+                }}
+              />
+            ))}
+          </View>
+          <Text style={s.note}>Match criteria · HRV ±5 ms / Sleep ±30 min</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            style={s.button}
+            onPress={() => setExpanded(!expanded)}
+          >
+            <Text
+              style={{ color: colors.text, fontWeight: "700", fontSize: 16 }}
             >
-              <Text style={{ fontWeight: "700", fontSize: 16 }}>
-                {expanded ? "Hide details   ↑" : "Compare mornings   ↓"}
-              </Text>
-            </Pressable>
-            {expanded &&
-              data.matches.map((day) => (
-                <View key={day.date} style={s.entry}>
-                  <View style={s.row}>
-                    <Text style={s.metric}>{day.date}</Text>
-                    <Text style={s.metric}>{labels[day.outcome]}</Text>
-                  </View>
-                  <Text style={s.note}>
-                    HRV {day.hrv} ms / Sleep {duration(day.sleep)}
-                  </Text>
+              {expanded ? "Hide details   ↑" : "Compare mornings   ↓"}
+            </Text>
+          </Pressable>
+          {expanded &&
+            data.matches.map((day) => (
+              <View key={day.date} style={s.entry}>
+                <View style={s.row}>
+                  <Text style={s.metric}>{day.date}</Text>
+                  <Text style={s.metric}>{labels[day.outcome]}</Text>
                 </View>
-              ))}
-          </>
-        )}
-      </View>
+                <Text style={s.note}>
+                  HRV {day.hrv} ms / Sleep {duration(day.sleep)}
+                </Text>
+              </View>
+            ))}
+        </>
+      )}
     </ScrollView>
   );
 }
 
-const lime = "#d2fb63";
 const s = StyleSheet.create({
-  hero: { aspectRatio: 0.87, paddingHorizontal: 24, paddingTop: 66 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -151,39 +142,42 @@ const s = StyleSheet.create({
     letterSpacing: -1.6,
     fontWeight: "900",
     fontStyle: "italic",
-    color: "white",
+    color: colors.text,
   },
-  tag: { color: lime, fontSize: 11, fontWeight: "800", letterSpacing: 1.6 },
-  sheet: {
-    marginTop: -44,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    backgroundColor: "#090b0e",
-    padding: 24,
+  tag: {
+    color: colors.accentText,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.6,
+  },
+  content: {
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 48,
     gap: 17,
   },
   title: {
     fontSize: 32,
     fontWeight: "800",
     letterSpacing: -1.2,
-    color: "white",
+    color: colors.text,
   },
   metric: {
-    color: "white",
+    color: colors.text,
     fontSize: 15,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
-  body: { fontSize: 19, lineHeight: 27, color: "#dce0e5" },
-  note: { color: "#a6afb9", fontSize: 13, lineHeight: 19 },
+  body: { fontSize: 19, lineHeight: 27, color: colors.text },
+  note: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   button: {
-    backgroundColor: lime,
+    backgroundColor: colors.secondaryAction,
     borderRadius: 18,
     padding: 18,
     alignItems: "center",
   },
   entry: {
-    borderTopColor: "#30343b",
+    borderTopColor: colors.divider,
     borderTopWidth: 1,
     paddingTop: 16,
     gap: 6,
