@@ -4,6 +4,19 @@
     "slug": "deja-vu",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "ios": { "bundleIdentifier": "com.dejavu.endurance" }
+    "ios": {
+      "bundleIdentifier": "com.dejavu.endurance"
+    },
+    "plugins": [
+      "expo-dev-client",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Déjà Vu reads sleep duration and sources to show your last seven nights on this iPhone.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ]
+    ]
   }
 }

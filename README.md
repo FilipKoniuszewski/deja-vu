@@ -4,7 +4,21 @@ The morning report shows how past workouts went after similar nights. Tap **Comp
 
 Use English for all interface copy, code comments, documentation, diagrams and architecture decision records.
 
-## Run on the iOS simulator
+## Read sleep on an iPhone
+
+Use a development build with Xcode, CocoaPods and a signing team that supports HealthKit. Expo Go can only show the demo. From the project root, run the following and select your paired iPhone.
+
+```sh
+cd deja-vu-app
+bun install
+bun run run:ios
+```
+
+Tap **Read sleep** to request read-only access to Sleep. The panel works independently of the demo server. Tap **Refresh sleep** after new samples arrive. The app keeps the results in memory and sends no sleep data to the BFF.
+
+Compare the displayed wake dates, durations and source labels with Apple Health and AutoSleep. Check a night recorded by both sources, a missing night and a denied permission. HealthKit does not distinguish denied reads from empty results. See [sleep selection rules](doc/product/mvp-diagram.md#phase-2--local-sleep-history).
+
+## Run the demo on the iOS simulator
 
 Install Bun 1.4.5, Node.js and Xcode with an iOS simulator. Open two terminals in the project root.
 
@@ -26,6 +40,6 @@ The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. 
 
 ## Verify changes
 
-Run `bun run typecheck` in each package and `bun test` in the BFF.
+Run `bun run typecheck` and `bun test` in each package. Use `TZ=Europe/Warsaw bun test` in the app to exercise both daylight saving transitions.
 
 [Product vision](doc/product/target-diagram.md) · [MVP data flow](doc/product/mvp-diagram.md) · [Roadmap](doc/plan/roadmap.md) · [Architecture decisions](doc/adr)

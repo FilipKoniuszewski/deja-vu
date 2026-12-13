@@ -1,3 +1,4 @@
+import { SleepPanel } from "./src/sleep/SleepPanel";
 import { useEffect, useState } from "react";
 import {
   ImageBackground,
@@ -49,11 +50,11 @@ export default function App() {
       <ImageBackground source={require("./assets/cyclist.jpg")} style={s.hero}>
         <View style={s.row}>
           <Text style={s.logo}>déjà vu</Text>
-          <Text style={s.tag}>● DEMO</Text>
         </View>
       </ImageBackground>
       <View style={s.sheet}>
-        <Text style={s.tag}>01 / MORNING REPORT</Text>
+        <SleepPanel />
+        <Text style={s.tag}>DEMO / MORNING REPORT</Text>
         {!data ? (
           failed ? (
             <Pressable
