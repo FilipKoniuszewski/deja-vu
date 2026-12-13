@@ -119,4 +119,22 @@ flowchart TD
 
 The storage key uses the workout UUID, independently of its position in the list. A mirrored activity with a different UUID has its own check-in. No write is made to HealthKit. The response time may be later than the workout date. Skipped and unanswered sessions have no rating. Only version 2 responses contribute to satisfaction and difficulty statistics. Earlier feelings remain separate when ratings are added.
 
+## Phase 7 · Similar mornings on iPhone
+
+```mermaid
+flowchart TD
+  A[Selected date] --> B{Sleep and complete HRV window?}
+  B -->|No| C[Explain missing data or wait until 6 am]
+  B -->|Yes| D[Tap Find similar mornings]
+  D --> E[Read prior 365 days of sleep and HRV locally]
+  E --> F[Exclude dates missing either measurement]
+  F --> G[Apply both absolute limits]
+  G --> H[Sort by normalized differences then recency]
+  H --> I[Show coverage, matched dates and signed differences]
+  I --> J[Load workouts for displayed matches]
+  J --> K[Show sessions by local start time or mark missing data]
+```
+
+The reference date is excluded. Historical sleep is clipped at the same local refresh time as the reference morning, capped at noon. HRV uses the midnight to 6 am window. A single valid HRV sample is sufficient. Limits follow the demo and still need evaluation. Check-ins, resting heart rate and workout outcomes do not influence ranking. Refreshing the seven-day panel clears results. The optional BFF demo receives no personal data.
+
 [Long-term product vision and data flow](target-diagram.md)

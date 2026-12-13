@@ -6,7 +6,9 @@
 4. **Workouts** — Show all sessions per day with optional average cycling power. Verify multi-session days and mirrored records on device. Planned power targets remain unknown until a source is verified. Keep outcome comparisons separate.
 5. **Morning check-in** — Save or skip one local entry per day and review earlier ratings alongside HealthKit data.
 6. **Post-workout check-in** — Collect optional feedback independently for each recorded workout. Track missing, skipped and rated sessions separately.
-7. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
+7. **Similar mornings** — Compare sleep and overnight HRV locally over the previous 365 days. Show eligible counts, individual differences and workouts for each matched date.
+8. **Training context** — Review activity heart rate, sport-specific zones and historical thresholds before comparing workout intensity and outcomes.
+9. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
 
 [AutoSleep](https://autosleepapp.tantsissa.com/faq/history-help) · [HealthKit sleep categories](https://developer.apple.com/documentation/healthkit/hkcategoryvaluesleepanalysis)
 

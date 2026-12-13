@@ -7,7 +7,7 @@ import {
   requestAuthorization,
 } from "@kingstinct/react-native-healthkit";
 import { cyclingPower, readWorkouts } from "./workouts";
-import { windows, nights } from "../sleep/nights";
+import { windows, nights, type Sample } from "../sleep/nights";
 import { heartMetrics } from "./metrics";
 
 const sleep = "HKCategoryTypeIdentifierSleepAnalysis";
@@ -45,20 +45,9 @@ export async function readHealth() {
   const samples = sleepResult.status === "fulfilled" ? sleepResult.value : [];
   const variability = hrvResult.status === "fulfilled" ? hrvResult.value : [];
   const rates = restResult.status === "fulfilled" ? restResult.value : [];
-  const rows = nights(
-    samples.map((sample) => {
-      const source = sample.sourceRevision.source;
-      return {
-        start: +sample.startDate,
-        end: +sample.endDate,
-        name: source.name,
-        bundle: source.bundleIdentifier,
-        value: sample.value,
-      };
-    }),
-    now,
-  ).map((night) => ({
+  const rows = nights(sleepSamples(samples), now).map((night) => ({
     ...night,
+    refreshedAt: now,
     workouts:
       workoutResult.status === "fulfilled"
         ? (workoutResult.value.get(night.date) ?? [])
@@ -71,4 +60,77 @@ export async function readHealth() {
       "rejected",
   );
   return { rows, failed };
+}
+
+function sleepSamples(
+  samples: readonly {
+    startDate: Date;
+    endDate: Date;
+    value: number;
+    sourceRevision: { source: { name: string; bundleIdentifier: string } };
+  }[],
+): Sample[] {
+  return samples.map(
+    ({ startDate, endDate, value, sourceRevision: { source } }) => ({
+      start: +startDate,
+      end: +endDate,
+      value,
+      name: source.name,
+      bundle: source.bundleIdentifier,
+    }),
+  );
+}
+
+// Limit the native payload and the number of samples scanned per night.
+export async function readEarlierMornings(
+  date: number,
+  count: number,
+  cutoff: Date,
+) {
+  const batches = [];
+  const end = new Date(date);
+  for (let remaining = count; remaining > 0; ) {
+    const size = Math.min(31, remaining);
+    const batch = await readMorningBatch(+end, size, cutoff);
+    batches.push(...batch);
+    end.setDate(end.getDate() - size);
+    remaining -= size;
+  }
+  return batches;
+}
+
+async function readMorningBatch(date: number, count: number, cutoff: Date) {
+  const endDate = new Date(date);
+  const previous = new Date(date);
+  previous.setMilliseconds(-1);
+  const first = windows(previous, count)[count - 1];
+  const [sleepRecords, hrvRecords] = await Promise.all([
+    queryCategorySamples(sleep, {
+      limit: -1,
+      filter: { date: { startDate: new Date(first.start), endDate } },
+    }),
+    queryQuantitySamples(hrv, {
+      limit: -1,
+      unit: "ms",
+      filter: { date: { startDate: new Date(first.date), endDate } },
+    }),
+  ]);
+  return nights(sleepSamples(sleepRecords), previous, count, cutoff).map(
+    (night) => ({
+      ...night,
+      ...heartMetrics(night.date, previous, hrvRecords, []),
+    }),
+  );
+}
+
+export async function readMatchedWorkouts(date: number) {
+  // Exclude workouts carried over from yesterday and those starting at next midnight.
+  const end = new Date(date);
+  end.setHours(24, 0, 0, -1);
+  const days = await readWorkouts(
+    date,
+    end,
+    isObjectTypeAvailable(cyclingPower),
+  );
+  return days.get(date) ?? [];
 }

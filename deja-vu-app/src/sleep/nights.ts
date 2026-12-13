@@ -6,14 +6,28 @@ export type Sample = {
   value: number;
 };
 
-export function windows(now: Date) {
-  return Array.from({ length: 7 }, (_, offset) => {
+export function windows(now: Date, count = 7, cutoff?: Date) {
+  return Array.from({ length: count }, (_, offset) => {
     const day = now.getDate() - offset;
     const local = (d: number, h: number) =>
       new Date(now.getFullYear(), now.getMonth(), d, h).getTime();
     return {
       start: local(day - 1, 18),
-      end: Math.min(+now, local(day, 12)),
+      end: Math.min(
+        +now,
+        local(day, 12),
+        cutoff
+          ? new Date(
+              now.getFullYear(),
+              now.getMonth(),
+              day,
+              cutoff.getHours(),
+              cutoff.getMinutes(),
+              cutoff.getSeconds(),
+              cutoff.getMilliseconds(),
+            ).getTime()
+          : Infinity,
+      ),
       date: local(day, 0),
     };
   });
@@ -36,8 +50,8 @@ function longestBlock(samples: Sample[]) {
   return best;
 }
 
-export function nights(samples: Sample[], now: Date) {
-  return windows(now).map(({ start, end, date }) => {
+export function nights(samples: Sample[], now: Date, count = 7, cutoff?: Date) {
+  return windows(now, count, cutoff).map(({ start, end, date }) => {
     const groups = new Map<string, Sample[]>();
     for (const sample of samples) {
       if (!asleep.has(sample.value)) continue;

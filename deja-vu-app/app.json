@@ -12,7 +12,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Déjà Vu reads sleep, heart rate variability, resting heart rate, workouts and cycling power to show your last seven days on this iPhone.",
+          "NSHealthShareUsageDescription": "Déjà Vu reads sleep, heart rate variability, resting heart rate, workouts and cycling power to show your week and compare mornings with the previous 365 days on this iPhone.",
           "NSHealthUpdateUsageDescription": false,
           "background": false
         }

@@ -1,3 +1,5 @@
+import { clock, workoutDuration, workoutDetails } from "./formatWorkout";
+import { SimilarMornings } from "../recall/SimilarMornings";
 import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
 import { MorningCheckIn } from "../checkin/MorningCheckIn";
 import { pageAtOffset } from "./dayNavigation";
@@ -25,23 +27,6 @@ const formatDay = new Intl.DateTimeFormat("en-GB", {
   month: "short",
 });
 
-const clock = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-function workoutDuration(seconds: number) {
-  const h = Math.floor(seconds / 3600),
-    m = Math.floor((seconds % 3600) / 60);
-  return [
-    h && h + " h",
-    m && m + " min",
-    ((!h && !m) || seconds % 60 > 0) && (seconds % 60) + " s",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
 function Workouts({ sessions }: { sessions: Day["workouts"] }) {
   if (!sessions) return <Text style={s.note}>Workouts unavailable</Text>;
   if (!sessions.length) return <Text style={s.note}>No workouts found</Text>;
@@ -58,21 +43,7 @@ function Workouts({ sessions }: { sessions: Day["workouts"] }) {
             </Text>
             <Text style={s.label}>{workoutDuration(item.seconds)}</Text>
           </View>
-          <Text style={s.note}>
-            {[
-              item.meters != null &&
-                (item.meters < 1000
-                  ? Math.round(item.meters) + " m"
-                  : (item.meters / 1000).toFixed(2) + " km"),
-              item.cycling &&
-                (item.watts === null
-                  ? "Avg power unavailable"
-                  : item.watts + " W avg"),
-              item.source,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
+          <Text style={s.note}>{workoutDetails(item)}</Text>
           <WorkoutCheckIn session={item} />
         </View>
       ))}
@@ -342,6 +313,7 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
       </View>
       <MorningCheckIn date={date} />
       <Workouts sessions={day.workouts} />
+      <SimilarMornings day={day} />
     </View>
   );
 });

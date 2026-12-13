@@ -112,3 +112,50 @@ test("omit unsupported cycling power permission and keep sleep when workouts fai
   expect(failed).toContain("workouts");
   expect(rows[0]).toMatchObject({ workouts: null, minutes: 60, resting: 52 });
 });
+
+test("historical search reads sleep and HRV without fetching workouts or the selected date", async () => {
+  const { readEarlierMornings } = await import("../readHealth");
+  const before = queryWorkoutSamples.mock.calls.length;
+  const previous = new Date(yesterday);
+  previous.setHours(3);
+  queryQuantitySamples.mockResolvedValueOnce([
+    { startDate: previous, sourceRevision, quantity: 46 },
+  ]);
+  const queryIndex = queryQuantitySamples.mock.calls.length;
+  for (let i = 1; i < 12; i++) queryQuantitySamples.mockResolvedValueOnce([]);
+  const rows = await readEarlierMornings(
+    +startDate,
+    365,
+    new Date(+startDate + 8 * 3600000),
+  );
+  expect(rows.length).toBe(365);
+  for (const [index, row] of rows.entries()) {
+    const expected = new Date(startDate);
+    expected.setDate(expected.getDate() - index - 1);
+    expect(row.date).toBe(+expected);
+  }
+  expect(rows[0]).toMatchObject({ date: +yesterday, hrv: 46, count: 1 });
+  expect(
+    queryQuantitySamples.mock.calls[queryIndex][1].filter.date.endDate,
+  ).toEqual(startDate);
+  expect(queryWorkoutSamples.mock.calls.length).toBe(before);
+});
+
+test("matched days include all unique workouts starting that local day only", async () => {
+  const { readMatchedWorkouts } = await import("../readHealth");
+  const ride = session("ride", 0),
+    run = session("run", 23, 37);
+  queryWorkoutSamples.mockResolvedValueOnce([
+    run,
+    ride,
+    ride,
+    session("before", -1),
+    session("after", 24),
+  ]);
+  const sessions = await readMatchedWorkouts(+yesterday);
+  expect(sessions.map((s) => s.id)).toEqual(["ride", "run"]);
+  expect(sessions[0].watts).toBe(211);
+  expect(await readMatchedWorkouts(+yesterday)).toEqual([]);
+  queryWorkoutSamples.mockRejectedValueOnce(new Error("Unavailable"));
+  await expect(readMatchedWorkouts(+yesterday)).rejects.toThrow();
+});

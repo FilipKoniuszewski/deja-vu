@@ -1,6 +1,6 @@
 # Déjà Vu
 
-The morning report shows how past workouts went after similar nights. Tap **Compare mornings** to see the closest matches first. The demo uses fictional data and illustrative thresholds.
+Select a date under **Last seven days** and tap **Find similar mornings**. The app reads sleep and HRV for the preceding 365 calendar days on demand. It ranks earlier mornings on the phone and shows differences from the selected date. The provisional limits are ±5 ms of HRV and ±30 minutes of sleep. Workouts for each matched date load as you scroll. They do not affect the ranking. A missing workout does not establish a rest day. Tap **Refresh data** to clear cached results.
 
 Use English for all interface copy, code comments, documentation, diagrams and architecture decision records.
 
@@ -26,7 +26,7 @@ Rebuild the development client after changes to the iOS permission description. 
 
 Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
 
-Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day. The morning report below this panel still uses demo data.
+Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day.
 
 ## Post-workout check-in
 
@@ -37,6 +37,8 @@ Older responses retain their original meaning. Use **Add ratings** to answer the
 For a two-session day, rate one session and skip the other. Refresh Apple Health, change dates and return. Confirm both states are preserved. Editing or deleting feedback leaves the workout and morning record intact. Only sessions accessible in the seven-day view can be edited. Feedback stays in SecureStore under each HealthKit workout UUID.
 
 ## Run the demo on the iOS simulator
+
+The fictional report is hidden by default. To enable it, set `EXPO_PUBLIC_SHOW_DEMO=true` in `deja-vu-app/.env` and restart Expo.
 
 Install Bun 1.4.5, Node.js and Xcode with an iOS simulator. Open two terminals in the project root.
 

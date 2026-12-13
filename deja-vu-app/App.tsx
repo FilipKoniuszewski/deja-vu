@@ -2,10 +2,18 @@ import { MorningCheckIn } from "./src/checkin/MorningCheckIn";
 import { colors } from "./src/colors";
 import { HealthPanel } from "./src/health/HealthPanel";
 import { useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { demo } from "../deja-vu-bff/src/mornings";
 
+const showDemo = process.env.EXPO_PUBLIC_SHOW_DEMO === "true";
 const url = process.env.EXPO_PUBLIC_BFF_BASE_URL ?? "http://127.0.0.1:3017";
 const duration = (m: number) => Math.floor(m / 60) + " h " + (m % 60) + " min";
 const labels = {
@@ -20,6 +28,7 @@ export default function App() {
   const [expanded, setExpanded] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
+    if (!showDemo) return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     fetch(url + "/v1/demo/mornings", { signal: controller.signal })
@@ -53,83 +62,93 @@ export default function App() {
       />
       <MorningCheckIn />
       <HealthPanel />
-      <Text style={s.tag}>DEMO / MORNING REPORT</Text>
-      {!data ? (
-        failed ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setFailed(false);
-              retry(attempt + 1);
-            }}
-          >
-            <Text style={s.body}>
-              Couldn’t load your report. Tap to retry ↻
-            </Text>
-          </Pressable>
-        ) : (
-          <Text style={s.body}>Comparing mornings…</Text>
-        )
-      ) : (
+      {showDemo && (
         <>
-          <Text style={s.title}>
-            Similar mornings{" "}
-            <Text style={{ color: colors.accentText }}>
-              {data.matches.length}
-            </Text>
-          </Text>
-          <View style={s.row}>
-            <Text style={s.metric}>HRV {data.today.hrv} ms</Text>
-            <Text style={s.metric}>Sleep {duration(data.today.sleep)}</Text>
-          </View>
-          <Text style={s.body}>
-            {data.trained
-              ? `You hit your power target in ${data.reached} of ${data.trained} ${data.trained === 1 ? "workout" : "workouts"}.`
-              : "No workouts to compare."}
-          </Text>
-          <View style={[s.row, { gap: 5 }]}>
-            {data.matches.map((day) => (
-              <View
-                key={day.date}
-                style={{
-                  flex: 1,
-                  height: 5,
-                  borderRadius: 3,
-                  backgroundColor:
-                    day.outcome === "target"
-                      ? colors.accent
-                      : day.outcome === "rest"
-                        ? colors.divider
-                        : colors.steel,
+          <Text style={s.tag}>DEMO / MORNING REPORT</Text>
+          {!data ? (
+            failed ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setFailed(false);
+                  retry(attempt + 1);
                 }}
-              />
-            ))}
-          </View>
-          <Text style={s.note}>Match criteria · HRV ±5 ms / Sleep ±30 min</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            style={s.button}
-            onPress={() => setExpanded(!expanded)}
-          >
-            <Text
-              style={{ color: colors.text, fontWeight: "700", fontSize: 16 }}
-            >
-              {expanded ? "Hide details   ↑" : "Compare mornings   ↓"}
-            </Text>
-          </Pressable>
-          {expanded &&
-            data.matches.map((day) => (
-              <View key={day.date} style={s.entry}>
-                <View style={s.row}>
-                  <Text style={s.metric}>{day.date}</Text>
-                  <Text style={s.metric}>{labels[day.outcome]}</Text>
-                </View>
-                <Text style={s.note}>
-                  HRV {day.hrv} ms / Sleep {duration(day.sleep)}
+              >
+                <Text style={s.body}>
+                  Couldn’t load your report. Tap to retry ↻
                 </Text>
+              </Pressable>
+            ) : (
+              <Text style={s.body}>Comparing mornings…</Text>
+            )
+          ) : (
+            <>
+              <Text style={s.title}>
+                Similar mornings{" "}
+                <Text style={{ color: colors.accentText }}>
+                  {data.matches.length}
+                </Text>
+              </Text>
+              <View style={s.row}>
+                <Text style={s.metric}>HRV {data.today.hrv} ms</Text>
+                <Text style={s.metric}>Sleep {duration(data.today.sleep)}</Text>
               </View>
-            ))}
+              <Text style={s.body}>
+                {data.trained
+                  ? `You hit your power target in ${data.reached} of ${data.trained} ${data.trained === 1 ? "workout" : "workouts"}.`
+                  : "No workouts to compare."}
+              </Text>
+              <View style={[s.row, { gap: 5 }]}>
+                {data.matches.map((day) => (
+                  <View
+                    key={day.date}
+                    style={{
+                      flex: 1,
+                      height: 5,
+                      borderRadius: 3,
+                      backgroundColor:
+                        day.outcome === "target"
+                          ? colors.accent
+                          : day.outcome === "rest"
+                            ? colors.divider
+                            : colors.steel,
+                    }}
+                  />
+                ))}
+              </View>
+              <Text style={s.note}>
+                Match criteria · HRV ±5 ms / Sleep ±30 min
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+                style={s.button}
+                onPress={() => setExpanded(!expanded)}
+              >
+                <Text
+                  style={{
+                    color: colors.text,
+                    fontWeight: "700",
+                    fontSize: 16,
+                  }}
+                >
+                  {expanded ? "Hide details   ↑" : "Compare mornings   ↓"}
+                </Text>
+              </Pressable>
+              {expanded &&
+                data.matches.map((day) => (
+                  <View key={day.date} style={s.entry}>
+                    <View style={s.row}>
+                      <Text style={s.metric}>{day.date}</Text>
+                      <Text style={s.metric}>{labels[day.outcome]}</Text>
+                    </View>
+                    <Text style={s.note}>
+                      HRV {day.hrv} ms / Sleep {duration(day.sleep)}
+                    </Text>
+                  </View>
+                ))}
+            </>
+          )}
         </>
       )}
     </ScrollView>
