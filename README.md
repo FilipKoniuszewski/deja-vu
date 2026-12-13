@@ -26,6 +26,8 @@ Rebuild the development client after changes to the iOS permission description. 
 
 Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
 
+Open **Trends** to compare seven days of HRV and resting heart rate. Tap a column on either chart to select the same date on both. Switch to **Daily** for details. Each chart has its own scale. Gaps indicate missing readings.
+
 Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day.
 
 ## Post-workout check-in

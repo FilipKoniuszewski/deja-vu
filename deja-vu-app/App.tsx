@@ -1,9 +1,12 @@
 import { MorningCheckIn } from "./src/checkin/MorningCheckIn";
 import { colors } from "./src/colors";
 import { HealthPanel } from "./src/health/HealthPanel";
-import { useEffect, useState } from "react";
+import { visibleBottom } from "./src/health/dayNavigation";
+import { useEffect, useRef, useState } from "react";
 import {
   Image,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +26,22 @@ const labels = {
 };
 
 export default function App() {
+  const bottom = useRef(0);
+  const [minHeight, setMinHeight] = useState(0);
+  function trackPosition({
+    nativeEvent: e,
+  }: NativeSyntheticEvent<NativeScrollEvent>) {
+    bottom.current = visibleBottom(
+      e.contentOffset.y,
+      e.layoutMeasurement.height,
+      e.contentSize.height,
+    );
+  }
+  function releaseSpace(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    trackPosition(event);
+    const limit = bottom.current;
+    setMinHeight((previous) => Math.min(previous, limit));
+  }
   const [data, setData] = useState<typeof demo>();
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -49,7 +68,12 @@ export default function App() {
     <ScrollView
       style={{ backgroundColor: colors.background }}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={s.content}
+      contentContainerStyle={[s.content, { minHeight }]}
+      scrollEventThrottle={16}
+      onScroll={trackPosition}
+      onScrollEndDrag={releaseSpace}
+      onMomentumScrollEnd={releaseSpace}
+      onScrollToTop={() => setMinHeight(0)}
     >
       <StatusBar style="light" />
       <Image
@@ -61,7 +85,7 @@ export default function App() {
         accessibilityLabel="Déjà Vu"
       />
       <MorningCheckIn />
-      <HealthPanel />
+      <HealthPanel onTabChange={() => setMinHeight(bottom.current)} />
       {showDemo && (
         <>
           <Text style={s.tag}>DEMO / MORNING REPORT</Text>

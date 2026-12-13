@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pageAtOffset } from "../dayNavigation";
+import { pageAtOffset, visibleBottom } from "../dayNavigation";
 
 test("the newest date is on the right and a right swipe moves back", () => {
   expect(pageAtOffset(6 * 315, 315, 7)).toBe(6);
@@ -14,4 +14,10 @@ test("elastic bounce cannot select a date outside the week", () => {
   expect(pageAtOffset(-200, 300, 7)).toBe(0);
   expect(pageAtOffset(2050, 300, 7)).toBe(6);
   expect(pageAtOffset(100, 0, 7)).toBe(0);
+});
+
+test("switching tabs holds only the visible extent, including a negative iOS inset", () => {
+  expect(visibleBottom(87.5, 844, 1430)).toBe(932);
+  expect(visibleBottom(-47, 844, 1430)).toBe(797);
+  expect(visibleBottom(720, 844, 1430)).toBe(1430);
 });

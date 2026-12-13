@@ -10,6 +10,16 @@
 8. **Training context** — Review activity heart rate, sport-specific zones and historical thresholds before comparing workout intensity and outcomes.
 9. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
 
+## Seven-day trends
+
+The **Trends** view shows two compact line charts with aligned dates and independent scales. Tap a date to highlight both values, then switch to **Daily** to open the corresponding day.
+
+- **HRV (ms)** — Mean SDNN from midnight to 6 am local time. Show sample count and mark incomplete windows.
+- **Resting HR (bpm)** — Latest daily HealthKit estimate. Today's value may change. Keep it out of same-morning matching.
+- Leave gaps for missing days. Keep the date axis fixed across both charts.
+
+Evaluate **Sleeping HR** separately by matching heart rate samples to confirmed sleep intervals. This requires an additional read permission. [Apple's resting heart rate definition](https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/restingheartrate)
+
 [AutoSleep](https://autosleepapp.tantsissa.com/faq/history-help) · [HealthKit sleep categories](https://developer.apple.com/documentation/healthkit/hkcategoryvaluesleepanalysis)
 
 [Long-term product vision and data flow](../product/target-diagram.md)

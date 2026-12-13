@@ -1,3 +1,4 @@
+import { WeeklyTrends } from "./WeeklyTrends";
 import { clock, workoutDuration, workoutDetails } from "./formatWorkout";
 import { SimilarMornings } from "../recall/SimilarMornings";
 import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
@@ -85,10 +86,12 @@ function DateLabel({
 }
 
 function Week({
+  onTabChange,
   rows,
   selected,
   onSelect,
 }: {
+  onTabChange: () => void;
   rows: Day[];
   selected: number | null;
   onSelect: (date: number) => void;
@@ -97,20 +100,48 @@ function Week({
   const index = days.findIndex((day) => day.date === selected);
   const current = index < 0 ? days.length - 1 : index;
   const [width, setWidth] = useState(0);
+  const [mode, setMode] = useState<"Daily" | "Trends">("Daily");
   return (
     <View
       style={{ gap: 12 }}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
     >
-      {width > 0 && (
-        <DayPager
-          key={width}
-          width={width}
-          days={days}
-          current={current}
-          onSelect={onSelect}
-        />
-      )}
+      <View style={s.tabs}>
+        {(["Daily", "Trends"] as const).map((tab) => (
+          <Pressable
+            key={tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === tab }}
+            onPress={() => {
+              if (tab === mode) return;
+              onTabChange();
+              setMode(tab);
+            }}
+            style={[s.tab, mode === tab && s.selectedTab]}
+          >
+            <Text style={[s.label, mode !== tab && { color: colors.muted }]}>
+              {tab}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {width > 0 &&
+        (mode === "Trends" ? (
+          <WeeklyTrends
+            days={days}
+            current={current}
+            width={width}
+            onSelect={onSelect}
+          />
+        ) : (
+          <DayPager
+            key={width}
+            width={width}
+            days={days}
+            current={current}
+            onSelect={onSelect}
+          />
+        ))}
     </View>
   );
 }
@@ -317,7 +348,7 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
     </View>
   );
 });
-export function HealthPanel() {
+export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
   const [rows, setRows] = useState<Day[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -366,7 +397,12 @@ export function HealthPanel() {
       </Text>
       <Text style={s.title}>Last seven days</Text>
       {rows.length ? (
-        <Week rows={rows} selected={selected} onSelect={setSelected} />
+        <Week
+          onTabChange={onTabChange}
+          rows={rows}
+          selected={selected}
+          onSelect={setSelected}
+        />
       ) : (
         <Text style={s.note}>
           {supported
@@ -404,6 +440,20 @@ export function HealthPanel() {
   );
 }
 const s = StyleSheet.create({
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: colors.background,
+    padding: 3,
+    borderRadius: 14,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 11,
+  },
+  selectedTab: { backgroundColor: colors.secondaryAction },
   panel: {
     backgroundColor: colors.panel,
     padding: 18,
