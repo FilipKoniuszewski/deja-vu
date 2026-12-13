@@ -76,7 +76,7 @@ Morning and evening check-ins belong to the local day. Each workout has its own 
 | One | One, labeled by sport and start time | Skipping leaves feedback unknown. |
 | Two or more | One per distinct workout | Feedback for one session never fills in another. Repeated syncs preserve responses and skips. |
 
-For example, after a tired morning, the athlete reports feeling worse after a ride and skips feedback after a swim. Count one morning, two sessions and one response. Show “Felt worse after 1 of 1 rated workouts · 1 unrated.” Keep evening feedback separate. Use only information available that morning to find matches. Later workouts and responses are outcomes.
+For example, after a tired morning, the athlete rates a ride as satisfying and harder than expected and skips feedback after a swim. Count one morning, two sessions and one response. Show “Satisfied with 1 of 1 rated workouts · 1 harder than expected · 1 unrated.” Keep evening feedback separate. Use only information available that morning to find matches. Later workouts and responses are outcomes.
 
 ## Example · What happened next?
 

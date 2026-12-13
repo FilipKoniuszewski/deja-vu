@@ -10,13 +10,14 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@kingstinct/react-native-healthkit": "16.2.0",
     "expo": "^58.0.0",
+    "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.23",
+    "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",
     "react": "19.3.0",
     "react-native": "0.88.2",
-    "@kingstinct/react-native-healthkit": "16.2.0",
-    "expo-constants": "~58.0.16",
-    "expo-dev-client": "~58.0.23",
     "react-native-nitro-modules": "0.37.2"
   },
   "devDependencies": {

@@ -1,7 +1,8 @@
+import { MorningCheckIn } from "./src/checkin/MorningCheckIn";
 import { colors } from "./src/colors";
 import { HealthPanel } from "./src/health/HealthPanel";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { demo } from "../deja-vu-bff/src/mornings";
 
@@ -42,9 +43,15 @@ export default function App() {
       contentContainerStyle={s.content}
     >
       <StatusBar style="light" />
-      <Text accessibilityRole="header" style={s.logo}>
-        déjà vu
-      </Text>
+      <Image
+        source={require("./assets/deja-vu.png")}
+        style={s.logo}
+        resizeMode="contain"
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel="Déjà Vu"
+      />
+      <MorningCheckIn />
       <HealthPanel />
       <Text style={s.tag}>DEMO / MORNING REPORT</Text>
       {!data ? (
@@ -137,13 +144,7 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
   },
-  logo: {
-    fontSize: 31,
-    letterSpacing: -1.6,
-    fontWeight: "900",
-    fontStyle: "italic",
-    color: colors.text,
-  },
+  logo: { width: 58, height: 38 },
   tag: {
     color: colors.accentText,
     fontSize: 11,

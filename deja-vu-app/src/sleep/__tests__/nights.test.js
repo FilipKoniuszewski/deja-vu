@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { nights } from "./nights";
+import { nights } from "../nights";
 
 const now = new Date(2026, 0, 1, 10);
 const hour = (h) => +new Date(2026, 0, 1, h);

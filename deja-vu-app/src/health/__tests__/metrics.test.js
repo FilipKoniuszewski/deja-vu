@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { heartMetrics } from "./metrics";
+import { heartMetrics } from "../metrics";
 const at = (hour, minute = 0) => new Date(2026, 0, 1, hour, minute);
 const sample = (hour, quantity, id = "com.apple.watch", minute = 0) => ({
   startDate: at(hour, minute),

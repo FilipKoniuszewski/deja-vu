@@ -29,7 +29,7 @@ mock.module("@kingstinct/react-native-healthkit", () => ({
   queryQuantitySamples,
 }));
 test("a failed HRV read preserves sleep and resting HR, with read-only permissions", async () => {
-  const { readHealth } = await import("./readHealth");
+  const { readHealth } = await import("../readHealth");
   const result = await readHealth();
   expect(result.failed).toEqual(["HRV"]);
   expect(result.rows).toHaveLength(7);
@@ -65,7 +65,7 @@ function session(uuid, hour, workoutActivityType = 13) {
 }
 
 test("multiple sessions use local start date, chronological order and distinct UUIDs", async () => {
-  const { readHealth } = await import("./readHealth");
+  const { readHealth } = await import("../readHealth");
   const run = session("run", 23, 37),
     ride = session("ride", 7);
   queryWorkoutSamples.mockResolvedValueOnce([
@@ -92,7 +92,7 @@ test("multiple sessions use local start date, chronological order and distinct U
   expect(run.getStatistic).not.toHaveBeenCalled();
 });
 test("failed power read preserves the workout with unknown distance and watts", async () => {
-  const { readHealth } = await import("./readHealth");
+  const { readHealth } = await import("../readHealth");
   const ride = session("ride", 10);
   ride.totalDistance = undefined;
   ride.getStatistic.mockRejectedValueOnce(new Error("Unavailable"));
@@ -102,7 +102,7 @@ test("failed power read preserves the workout with unknown distance and watts", 
   expect(rows[1].workouts[0]).toMatchObject({ meters: null, watts: null });
 });
 test("omit unsupported cycling power permission and keep sleep when workouts fail", async () => {
-  const { readHealth } = await import("./readHealth");
+  const { readHealth } = await import("../readHealth");
   isObjectTypeAvailable.mockReturnValueOnce(false);
   queryWorkoutSamples.mockRejectedValueOnce(new Error("Unavailable"));
   const { failed, rows } = await readHealth();

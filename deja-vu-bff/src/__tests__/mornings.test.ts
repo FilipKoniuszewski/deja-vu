@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compare, demo, type Morning } from "./mornings";
+import { compare, demo, type Morning } from "../mornings";
 
 test("rest is excluded from training totals", () => {
   expect([demo.matches.length, demo.trained, demo.reached]).toEqual([5, 4, 3]);

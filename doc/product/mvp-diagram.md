@@ -78,4 +78,45 @@ A session crossing midnight belongs to the day it started. Each refresh replaces
 
 Use the recorded duration and optional distance. Cycling power comes from the workout's average power statistic. The current import has no planned power target, so it cannot classify goal completion. These sessions stay in memory and do not enter the demo calculation.
 
+## Phase 5 · Optional morning check-in
+
+```mermaid
+flowchart TD
+  Today[Current local date] --> Read[Read SecureStore entry]
+  Read -->|Missing| Prompt[Offer check-in]
+  Prompt -->|Skip for today| Skip[Store skipped status only]
+  Prompt --> Form[Four ratings and optional note]
+  Skip -->|Check in now| Form
+  Form -->|Save| Store[Save one entry per local date]
+  Read -->|Saved| Summary[Display ratings and note]
+  Store --> Summary
+  Summary -->|Edit today| Form
+  Form -->|Confirm deletion| Prompt
+  History[Earlier calendar date] --> Review[Read-only local summary if available]
+```
+
+A skip carries no ratings. Cancelling leaves the last stored state unchanged. This flow has no dependency on the demo server or HealthKit permissions.
+
+## Phase 6 · Feedback by workout
+
+```mermaid
+flowchart TD
+  Day[Selected local day] --> Sessions{Any recorded workouts?}
+  Sessions -->|No| Done[No post-workout prompt]
+  Sessions -->|Yes| ID[For each HealthKit workout UUID]
+  ID --> Read[Look up feedback in SecureStore]
+  Read -->|Missing| Prompt[Offer rating or skip]
+  Prompt -->|Skip| Skip[Store skipped status only]
+  Prompt -->|Check in| Rate[Rate workout satisfaction and difficulty against expectations]
+  Read -->|Skipped| Skip
+  Skip -->|Check in now| Rate
+  Rate --> Save[Save both ratings, optional note and timestamps]
+  Save --> Summary[Display under that workout]
+  Read -->|Rated| Summary
+  Summary -->|Edit| Rate
+  Summary -->|Delete feedback| Prompt
+```
+
+The storage key uses the workout UUID, independently of its position in the list. A mirrored activity with a different UUID has its own check-in. No write is made to HealthKit. The response time may be later than the workout date. Skipped and unanswered sessions have no rating. Only version 2 responses contribute to satisfaction and difficulty statistics. Earlier feelings remain separate when ratings are added.
+
 [Long-term product vision and data flow](target-diagram.md)

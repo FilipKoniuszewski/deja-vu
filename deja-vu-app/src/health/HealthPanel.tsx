@@ -1,10 +1,13 @@
-import { dayAfterSwipe, isHorizontalSwipe } from "./dayNavigation";
+import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
+import { MorningCheckIn } from "../checkin/MorningCheckIn";
+import { pageAtOffset } from "./dayNavigation";
 import { colors } from "../colors";
 import Constants from "expo-constants";
-import { useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  PanResponder,
+  Image,
+  type ScrollView,
   Platform,
   Pressable,
   StyleSheet,
@@ -70,6 +73,7 @@ function Workouts({ sessions }: { sessions: Day["workouts"] }) {
               .filter(Boolean)
               .join(" · ")}
           </Text>
+          <WorkoutCheckIn session={item} />
         </View>
       ))}
     </View>
@@ -84,6 +88,31 @@ const fullDate = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
+function DateLabel({
+  date,
+  selected = false,
+}: {
+  date: number;
+  selected?: boolean;
+}) {
+  return (
+    <>
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={[s.weekday, selected && s.selectedText]}
+      >
+        {weekday.format(date).slice(0, 2).toUpperCase()}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={[s.number, selected && s.selectedText]}
+      >
+        {new Date(date).getDate()}
+      </Text>
+    </>
+  );
+}
+
 function Week({
   rows,
   selected,
@@ -96,38 +125,85 @@ function Week({
   const days = useMemo(() => [...rows].reverse(), [rows]);
   const index = days.findIndex((day) => day.date === selected);
   const current = index < 0 ? days.length - 1 : index;
-  const offset = useRef(new Animated.Value(0)).current;
-  const responder = useMemo(() => {
-    function reset() {
-      Animated.spring(offset, {
-        toValue: 0,
+  const [width, setWidth] = useState(0);
+  return (
+    <View
+      style={{ gap: 12 }}
+      onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+    >
+      {width > 0 && (
+        <DayPager
+          key={width}
+          width={width}
+          days={days}
+          current={current}
+          onSelect={onSelect}
+        />
+      )}
+    </View>
+  );
+}
+
+// Remount on width changes so native paging and the initial offset stay aligned.
+function DayPager({
+  days,
+  width,
+  current,
+  onSelect,
+}: {
+  days: Day[];
+  width: number;
+  current: number;
+  onSelect: (date: number) => void;
+}) {
+  const pager = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const initialOffset = useRef({ x: current * width, y: 0 }).current;
+  const scrollX = useRef(new Animated.Value(initialOffset.x)).current;
+  const trackScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
         useNativeDriver: true,
-        overshootClamping: true,
-        speed: 30,
-      }).start();
+      }),
+    [scrollX],
+  );
+  const indicators = useMemo(
+    () =>
+      days.map((_, i) =>
+        scrollX.interpolate({
+          inputRange: [(i - 1) * width, i * width, (i + 1) * width],
+          outputRange: [i === 0 ? 1 : 0, 1, i === days.length - 1 ? 1 : 0],
+          extrapolate: "clamp",
+        }),
+      ),
+    [days, scrollX, width],
+  );
+  const [heights, setHeights] = useState<number[]>([]);
+  const target = heights[current];
+  const height = useRef(new Animated.Value(0)).current;
+  const [measured, setMeasured] = useState(false);
+  useEffect(() => {
+    if (!target) return;
+    if (!measured) {
+      height.setValue(target);
+      setMeasured(true);
+      return;
     }
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => isHorizontalSwipe(g.dx, g.dy),
-      onPanResponderGrant: () => offset.stopAnimation(),
-      onPanResponderMove: (_, g) => {
-        const edge =
-          (current === 0 && g.dx > 0) ||
-          (current === days.length - 1 && g.dx < 0);
-        offset.setValue(
-          Math.sign(g.dx) * Math.min(32, Math.abs(g.dx) * (edge ? 0.08 : 0.35)),
-        );
-      },
-      onPanResponderRelease: (_, g) => {
-        const next = dayAfterSwipe(current, days.length, g.dx, g.dy, g.vx);
-        if (next !== current) {
-          offset.setValue(-Math.sign(g.dx) * 24);
-          onSelect(days[next].date);
-        }
-        reset();
-      },
-      onPanResponderTerminate: reset,
+    const animation = Animated.timing(height, {
+      toValue: target,
+      duration: 210,
+      useNativeDriver: false,
     });
-  }, [current, days, offset, onSelect]);
+    animation.start();
+    return () => animation.stop();
+  }, [target, measured, height]);
+
+  function select(index: number) {
+    onSelect(days[index].date);
+    pager.current?.scrollTo({ x: index * width, animated: true });
+  }
+  function settle(x: number) {
+    onSelect(days[pageAtOffset(x, width, days.length)].date);
+  }
   return (
     <>
       <View style={s.week}>
@@ -139,39 +215,75 @@ function Week({
               accessibilityRole="button"
               accessibilityLabel={fullDate.format(day.date)}
               accessibilityState={{ selected: active }}
-              onPress={() => onSelect(day.date)}
+              onPress={() => select(i)}
               style={({ pressed }) => [
                 s.dayButton,
-                active && s.active,
+
                 pressed && { opacity: 0.75 },
               ]}
             >
-              <Text
-                maxFontSizeMultiplier={1.2}
-                style={[s.weekday, active && s.selectedText]}
+              <DateLabel date={day.date} />
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  StyleSheet.absoluteFill,
+                  s.active,
+                  { opacity: indicators[i] },
+                ]}
               >
-                {weekday.format(day.date).slice(0, 2).toUpperCase()}
-              </Text>
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={[s.number, active && s.selectedText]}
-              >
-                {new Date(day.date).getDate()}
-              </Text>
+                <DateLabel date={day.date} selected />
+              </Animated.View>
             </Pressable>
           );
         })}
       </View>
-      <View style={{ overflow: "hidden" }} {...responder.panHandlers}>
-        <Animated.View style={{ transform: [{ translateX: offset }] }}>
-          <DayRow day={days[current]} />
-        </Animated.View>
-      </View>
+      <Animated.ScrollView
+        ref={pager}
+        horizontal
+        pagingEnabled
+        directionalLockEnabled
+        showsHorizontalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        contentOffset={initialOffset}
+        style={{ flexGrow: 0, height: measured ? height : undefined }}
+        contentContainerStyle={{ alignItems: "flex-start" }}
+        scrollEventThrottle={16}
+        onScroll={trackScroll}
+        onScrollEndDrag={({ nativeEvent }) => {
+          if (nativeEvent.targetContentOffset)
+            settle(nativeEvent.targetContentOffset.x);
+        }}
+        onMomentumScrollEnd={({ nativeEvent }) =>
+          settle(nativeEvent.contentOffset.x)
+        }
+      >
+        {days.map((day, i) => (
+          <View
+            key={day.date}
+            style={{ width }}
+            accessibilityElementsHidden={current !== i}
+            importantForAccessibility={
+              current === i ? "auto" : "no-hide-descendants"
+            }
+            onLayout={({ nativeEvent }) => {
+              const h = Math.ceil(nativeEvent.layout.height);
+              setHeights((prev) => {
+                if (prev[i] === h) return prev;
+                const next = prev.slice();
+                next[i] = h;
+                return next;
+              });
+            }}
+          >
+            <DayRow day={day} />
+          </View>
+        ))}
+      </Animated.ScrollView>
     </>
   );
 }
 
-function DayRow({ day }: { day: Day }) {
+const DayRow = memo(function DayRow({ day }: { day: Day }) {
   const {
     date,
     minutes,
@@ -198,7 +310,14 @@ function DayRow({ day }: { day: Day }) {
       {source && <Text style={s.note}>Sleep · {source}</Text>}
       <View style={s.line}>
         <View style={s.metric}>
-          <Text style={s.tag}>HRV{partial ? " · SO FAR" : ""}</Text>
+          <View style={s.metricHeading}>
+            <Image
+              accessible={false}
+              style={s.metricIcon}
+              source={require("../../assets/icons/variability.png")}
+            />
+            <Text style={s.tag}>HRV{partial ? " · SO FAR" : ""}</Text>
+          </View>
           <Text style={s.value}>{hrv === null ? "—" : hrv + " ms"}</Text>
           {hrvSource && (
             <Text style={s.note}>
@@ -207,17 +326,25 @@ function DayRow({ day }: { day: Day }) {
           )}
         </View>
         <View style={s.metric}>
-          <Text style={s.tag}>RESTING HR</Text>
+          <View style={s.metricHeading}>
+            <Image
+              accessible={false}
+              style={s.metricIcon}
+              source={require("../../assets/icons/heart.png")}
+            />
+            <Text style={s.tag}>RESTING HR</Text>
+          </View>
           <Text style={s.value}>
             {resting === null ? "—" : resting + " bpm"}
           </Text>
           {restingSource && <Text style={s.note}>{restingSource}</Text>}
         </View>
       </View>
+      <MorningCheckIn date={date} />
       <Workouts sessions={day.workouts} />
     </View>
   );
-}
+});
 export function HealthPanel() {
   const [rows, setRows] = useState<Day[]>([]);
   const [loading, setLoading] = useState(false);
@@ -267,13 +394,7 @@ export function HealthPanel() {
       </Text>
       <Text style={s.title}>Last seven days</Text>
       {rows.length ? (
-        <>
-          <Week rows={rows} selected={selected} onSelect={setSelected} />
-          <Text style={s.note}>
-            HRV · Mean SDNN from midnight to 6 am. Resting HR · Latest daily
-            reading. A dash means no reading is available.
-          </Text>
-        </>
+        <Week rows={rows} selected={selected} onSelect={setSelected} />
       ) : (
         <Text style={s.note}>
           {supported
@@ -337,6 +458,13 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
   },
+  metricHeading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  metricIcon: { width: 18, height: 18, tintColor: colors.muted },
   metric: { flexGrow: 1, flexBasis: 110, gap: 4, paddingTop: 8 },
   value: {
     color: colors.text,
@@ -372,7 +500,13 @@ const s = StyleSheet.create({
     justifyContent: "center",
     gap: 4,
   },
-  active: { backgroundColor: colors.accent },
+  active: {
+    backgroundColor: colors.accent,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
   weekday: {
     fontSize: 10,
     fontWeight: "700",

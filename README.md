@@ -4,6 +4,14 @@ The morning report shows how past workouts went after similar nights. Tap **Comp
 
 Use English for all interface copy, code comments, documentation, diagrams and architecture decision records.
 
+## Morning check-in
+
+Rebuild the iOS development client after installing Expo SecureStore. Tap **Check in** without connecting Apple Health or the demo server. Rate energy, muscle soreness, motivation and feeling rested from 1 to 5. Higher soreness means more discomfort. Add up to 240 characters or leave the note empty.
+
+Choose **Skip for today** to dismiss the prompt. **Check in now** reopens it. **Edit** lets you update or delete today's saved entry. Close and reopen the app to verify persistence. After loading the seven-day panel, select an earlier date to review a prior check-in. Only today's entry can be changed.
+
+[Local storage decision](doc/adr/0003-morning-check-in-storage.md)
+
 ## Read Apple Health data on an iPhone
 
 Use a development build with Xcode, CocoaPods and a signing team that supports HealthKit. Expo Go can only show the demo. From the project root, run the following and select your paired iPhone.
@@ -19,6 +27,14 @@ Rebuild the development client after changes to the iOS permission description. 
 Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
 
 Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day. The morning report below this panel still uses demo data.
+
+## Post-workout check-in
+
+Open a workout under **Last seven days** and tap **Post-workout check-in**. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now**.
+
+Older responses retain their original meaning. Use **Add ratings** to answer the two questions without discarding the earlier response. Deleting the check-in also removes that earlier response.
+
+For a two-session day, rate one session and skip the other. Refresh Apple Health, change dates and return. Confirm both states are preserved. Editing or deleting feedback leaves the workout and morning record intact. Only sessions accessible in the seven-day view can be edited. Feedback stays in SecureStore under each HealthKit workout UUID.
 
 ## Run the demo on the iOS simulator
 
@@ -41,6 +57,8 @@ The app connects to http://127.0.0.1:3017 by default. To use an iPhone on a trus
 The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Create a dedicated Déjà Vu collection before writing to Qdrant.
 
 ## Verify changes
+
+Keep tests in a `__tests__` directory inside the feature they cover. For example, `src/health/__tests__/metrics.test.js` covers `src/health/metrics.ts`. Modules directly under `src` use `src/__tests__`. Keep the `.test.js` or `.test.ts` suffix so Bun discovers the files.
 
 Run `bun run typecheck` and `bun test` in each package. Use `TZ=Europe/Warsaw bun test` in the app to exercise both daylight saving transitions.
 
