@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { pageAtOffset, visibleBottom } from "../dayNavigation";
+import {
+  shiftDay,
+  calendarDays,
+  monthStart,
+  pageAtOffset,
+  visibleBottom,
+} from "../dayNavigation";
 
 test("the newest date is on the right and a right swipe moves back", () => {
   expect(pageAtOffset(6 * 315, 315, 7)).toBe(6);
@@ -20,4 +26,20 @@ test("switching tabs holds only the visible extent, including a negative iOS ins
   expect(visibleBottom(87.5, 844, 1430)).toBe(932);
   expect(visibleBottom(-47, 844, 1430)).toBe(797);
   expect(visibleBottom(720, 844, 1430)).toBe(1430);
+});
+
+test("week jumps preserve local midnight across both clock changes", () => {
+  for (const month of [2, 9]) {
+    const start = +new Date(2025, month, 24);
+    const next = shiftDay(start, 7);
+    expect(next).toBe(+new Date(2025, month, 31));
+    expect(shiftDay(next, -7)).toBe(start);
+  }
+});
+test("calendar includes leap day and starts each row on Monday", () => {
+  const cells = calendarDays(+new Date(2024, 1, 15));
+  expect(cells).toHaveLength(42);
+  expect(cells[0]).toBe(+new Date(2024, 0, 29));
+  expect(cells).toContain(+new Date(2024, 1, 29));
+  expect(monthStart(cells[0], -1)).toBe(+new Date(2023, 11, 1));
 });

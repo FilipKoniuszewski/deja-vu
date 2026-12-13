@@ -1,3 +1,5 @@
+import { DateNavigator } from "./DateNavigator";
+
 import { WeeklyTrends } from "./WeeklyTrends";
 import { clock, workoutDuration, workoutDetails } from "./formatWorkout";
 import { SimilarMornings } from "../recall/SimilarMornings";
@@ -86,19 +88,27 @@ function DateLabel({
 }
 
 function Week({
+  revision,
+  onJump,
+  busy,
   onTabChange,
   rows,
   selected,
   onSelect,
 }: {
   onTabChange: () => void;
+  revision: number;
   rows: Day[];
+  busy: boolean;
+  onJump: (end: number, day: number) => void;
   selected: number | null;
   onSelect: (date: number) => void;
 }) {
   const days = useMemo(() => [...rows].reverse(), [rows]);
   const index = days.findIndex((day) => day.date === selected);
   const current = index < 0 ? days.length - 1 : index;
+
+  const end = days[days.length - 1].date;
   const [width, setWidth] = useState(0);
   const [mode, setMode] = useState<"Daily" | "Trends">("Daily");
   return (
@@ -115,6 +125,12 @@ function Week({
             onPress={() => {
               if (tab === mode) return;
               onTabChange();
+              if (
+                tab === "Daily" &&
+                selected !== null &&
+                selected < days[0].date
+              )
+                onJump(selected, selected);
               setMode(tab);
             }}
             style={[s.tab, mode === tab && s.selectedTab]}
@@ -125,17 +141,25 @@ function Week({
           </Pressable>
         ))}
       </View>
+      {mode === "Daily" && (
+        <DateNavigator
+          end={end}
+          current={days[current].date}
+          busy={busy}
+          onJump={onJump}
+        />
+      )}
       {width > 0 &&
         (mode === "Trends" ? (
           <WeeklyTrends
             days={days}
-            current={current}
+            selected={selected ?? days[current].date}
             width={width}
             onSelect={onSelect}
           />
         ) : (
           <DayPager
-            key={width}
+            key={String(width) + "-" + revision}
             width={width}
             days={days}
             current={current}
@@ -235,6 +259,18 @@ function DayPager({
               >
                 <DateLabel date={day.date} selected />
               </Animated.View>
+              {!!day.workouts?.length && (
+                <View
+                  style={[
+                    s.workoutDot,
+                    {
+                      backgroundColor: active
+                        ? colors.background
+                        : colors.accentText,
+                    },
+                  ]}
+                />
+              )}
             </Pressable>
           );
         })}
@@ -349,20 +385,25 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
   );
 });
 export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
+  const [revision, setRevision] = useState(0);
   const [rows, setRows] = useState<Day[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
-  async function load() {
+  async function load(end?: number, target?: number) {
+    if (loading) return;
+    onTabChange();
     setLoading(true);
     setMessage("");
-    setRows([]);
+
     try {
       const { readHealth } = await import("./readHealth");
-      const result = await readHealth();
+      const result = await readHealth(end);
       if (!result) setMessage("Apple Health is unavailable on this device.");
       else {
+        setRevision((v) => v + 1);
         setRows(result.rows);
+        setSelected(target ?? result.rows[0].date);
         if (result.failed.length)
           setMessage(
             "Couldn’t load " +
@@ -395,9 +436,24 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
       <Text style={[s.tag, { color: colors.accentText }]}>
         APPLE HEALTH / ON DEVICE
       </Text>
-      <Text style={s.title}>Last seven days</Text>
+      <View style={s.line}>
+        <Text style={s.title}>Overview</Text>
+        {!!rows.length && selected !== new Date().setHours(0, 0, 0, 0) && (
+          <Pressable
+            disabled={loading}
+            accessibilityRole="button"
+            hitSlop={10}
+            onPress={() => load()}
+          >
+            <Text style={[s.label, { color: colors.accentText }]}>Today</Text>
+          </Pressable>
+        )}
+      </View>
       {rows.length ? (
         <Week
+          revision={revision}
+          busy={loading}
+          onJump={(end, day) => load(end, day)}
           onTabChange={onTabChange}
           rows={rows}
           selected={selected}
@@ -419,7 +475,7 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
         <Pressable
           accessibilityRole="button"
           disabled={loading}
-          onPress={load}
+          onPress={() => load(rows[0]?.date, selected ?? undefined)}
           style={s.button}
         >
           <Text
@@ -507,6 +563,13 @@ const s = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     gap: 5,
+  },
+  workoutDot: {
+    position: "absolute",
+    bottom: 4,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   week: {
     flexDirection: "row",

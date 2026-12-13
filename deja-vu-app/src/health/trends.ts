@@ -3,8 +3,9 @@ export function plot(
   width: number,
   height: number,
   minSpan: number,
+  domain = values,
 ) {
-  const present = values.filter((value): value is number => value !== null);
+  const present = domain.filter((value): value is number => value !== null);
   if (!present.length) return null;
   const low = Math.min(...present),
     high = Math.max(...present);
@@ -36,4 +37,52 @@ export function plot(
     ];
   });
   return { low, high, points, segments };
+}
+
+export type TrendDay = {
+  date: number;
+  hrv: number | null;
+  resting: number | null;
+  count: number;
+  partial: boolean;
+};
+export const spans = [7, 30, 90, 365] as const;
+export type Span = (typeof spans)[number];
+
+function mean(values: (number | null)[]) {
+  const valid = values.filter((v) => v !== null);
+  return valid.length
+    ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10
+    : null;
+}
+
+export function trendPoints(days: TrendDay[], weekly: boolean) {
+  const groups: TrendDay[][] = [];
+  for (const d of days) {
+    if (!weekly || !groups.length || new Date(d.date).getDay() === 1)
+      groups.push([]);
+    groups[groups.length - 1].push(d);
+  }
+  return groups.map((group) => {
+    const last = group[group.length - 1];
+    const hrv = group.map((d) => d.hrv),
+      resting = group.map((d) => d.resting);
+    return {
+      ...last,
+      start: group[0].date,
+      hrv: mean(hrv),
+      resting: mean(resting),
+      length: group.length,
+      hrvDays: hrv.filter((n) => n !== null).length,
+      restingDays: resting.filter((n) => n !== null).length,
+    };
+  });
+}
+
+export function movingMean(values: (number | null)[]) {
+  return values.map((_, i) => {
+    if (i < 6) return null;
+    const window = values.slice(i - 6, i + 1);
+    return window.includes(null) ? null : mean(window);
+  });
 }

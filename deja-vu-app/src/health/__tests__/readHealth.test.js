@@ -159,3 +159,56 @@ test("matched days include all unique workouts starting that local day only", as
   queryWorkoutSamples.mockRejectedValueOnce(new Error("Unavailable"));
   await expect(readMatchedWorkouts(+yesterday)).rejects.toThrow();
 });
+
+test("resting history takes the last reading before the reference date", async () => {
+  const { readRestingHistory } = await import("../readHealth");
+  queryQuantitySamples.mockResolvedValueOnce(
+    [session("late", 18), session("early", 8), session("outside", 24)].map(
+      (s, i) => ({ ...s, quantity: 52 + i }),
+    ),
+  );
+  const rates = await readRestingHistory(+yesterday, +startDate);
+  expect([...rates]).toEqual([[+yesterday, 52]]);
+  expect(queryQuantitySamples.mock.calls.at(-1)[0]).toBe(
+    "HKQuantityTypeIdentifierRestingHeartRate",
+  );
+});
+
+test("historical navigation reads exactly the selected week of workouts", async () => {
+  const { readHealth } = await import("../readHealth");
+  const end = +new Date(2025, 2, 31);
+  const { rows } = await readHealth(end);
+  expect(rows.map((d) => d.date)).toEqual(
+    Array.from({ length: 7 }, (_, i) => +new Date(2025, 2, 31 - i)),
+  );
+  expect(queryWorkoutSamples.mock.calls.at(-1)[0].filter.date).toMatchObject({
+    startDate: new Date(2025, 2, 25),
+    endDate: new Date(2025, 2, 31, 23, 59, 59, 999),
+  });
+});
+test("annual extension only reads heart samples before the visible week", async () => {
+  const { readTrendHistory } = await import("../readHealth");
+  const before = queryWorkoutSamples.mock.calls.length;
+  const sample = {
+    sourceRevision,
+    startDate: new Date(2025, 2, 30, 4),
+    quantity: 50,
+  };
+  const end = +new Date(2025, 2, 31);
+  queryQuantitySamples
+    .mockResolvedValueOnce([sample, { ...sample, startDate: new Date(end) }])
+    .mockResolvedValueOnce([{ ...sample, quantity: 55 }]);
+  const days = await readTrendHistory(end, 358);
+  expect(days).toHaveLength(358);
+  expect(days.at(-1)).toMatchObject({
+    date: +new Date(2025, 2, 30),
+    hrv: 50,
+    resting: 55,
+    count: 1,
+  });
+  expect(days[0].hrv).toBeNull();
+  expect(queryWorkoutSamples.mock.calls.length).toBe(before);
+  expect(+queryQuantitySamples.mock.calls.at(-1)[1].filter.date.endDate).toBe(
+    end,
+  );
+});

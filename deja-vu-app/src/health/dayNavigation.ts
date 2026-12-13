@@ -15,3 +15,23 @@ export function visibleBottom(
     Math.ceil(Math.min(contentHeight, offsetY + viewportHeight)),
   );
 }
+
+export function shiftDay(date: number, offset: number) {
+  const d = new Date(date);
+  return new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate() + offset,
+  ).getTime();
+}
+
+export function monthStart(date: number, offset = 0) {
+  const d = new Date(date);
+  return new Date(d.getFullYear(), d.getMonth() + offset, 1).getTime();
+}
+
+export function calendarDays(month: number) {
+  const first = monthStart(month);
+  const monday = shiftDay(first, -((new Date(first).getDay() + 6) % 7));
+  return Array.from({ length: 42 }, (_, i) => shiftDay(monday, i));
+}

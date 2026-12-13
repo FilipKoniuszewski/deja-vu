@@ -14,7 +14,7 @@ const sleep = "HKCategoryTypeIdentifierSleepAnalysis";
 const hrv = "HKQuantityTypeIdentifierHeartRateVariabilitySDNN";
 const resting = "HKQuantityTypeIdentifierRestingHeartRate";
 
-export async function readHealth() {
+export async function readHealth(endDay?: number) {
   if (!(await isHealthDataAvailableAsync())) return null;
   const powerAvailable = isObjectTypeAvailable(cyclingPower);
   await requestAuthorization({
@@ -26,7 +26,14 @@ export async function readHealth() {
       ...(powerAvailable ? ([cyclingPower] as const) : []),
     ],
   });
-  const now = new Date();
+  const now = new Date(
+    Math.min(
+      Date.now(),
+      endDay === undefined
+        ? Infinity
+        : new Date(endDay).setHours(23, 59, 59, 999),
+    ),
+  );
   const oldest = windows(now)[6];
   const options = (start: number) => ({
     limit: -1,
@@ -133,4 +140,76 @@ export async function readMatchedWorkouts(date: number) {
     isObjectTypeAvailable(cyclingPower),
   );
   return days.get(date) ?? [];
+}
+
+// Called only after matching, when the user opens historical outcomes.
+export async function readRestingHistory(start: number, end: number) {
+  const samples = await queryQuantitySamples(resting, {
+    limit: -1,
+    unit: "count/min",
+    filter: { date: { startDate: new Date(start), endDate: new Date(end) } },
+  });
+  const groups = groupByDay(samples, start, end);
+  const rates = new Map<number, number | null>();
+  for (const [date, group] of groups) {
+    rates.set(date, heartMetrics(date, new Date(end), [], group).resting);
+  }
+  return rates;
+}
+
+function groupByDay<T extends { startDate: Date }>(
+  samples: readonly T[],
+  start: number,
+  end: number,
+) {
+  const groups = new Map<number, T[]>();
+  for (const sample of samples) {
+    const date = new Date(sample.startDate).setHours(0, 0, 0, 0);
+    if (date < start || date >= end) continue;
+    const group = groups.get(date) ?? [];
+    group.push(sample);
+    groups.set(date, group);
+  }
+  return groups;
+}
+
+// Additional trend dates need only heart measurements. The visible week is reused.
+export async function readTrendHistory(endExclusive: number, count: number) {
+  const dates = windows(new Date(endExclusive - 1), count).reverse();
+  if (!dates.length) return [];
+  const options = {
+    limit: -1,
+    filter: {
+      date: {
+        startDate: new Date(dates[0].date),
+        endDate: new Date(endExclusive),
+      },
+    },
+  };
+  const [variability, rates] = await Promise.allSettled([
+    queryQuantitySamples(hrv, { ...options, unit: "ms" }),
+    queryQuantitySamples(resting, { ...options, unit: "count/min" }),
+  ]);
+  if (variability.status === "rejected" && rates.status === "rejected")
+    throw new Error("Missing heart history");
+  const byDay = <T extends { startDate: Date }>(
+    result: PromiseSettledResult<readonly T[]>,
+  ) =>
+    groupByDay(
+      result.status === "fulfilled" ? result.value : [],
+      dates[0].date,
+      endExclusive,
+    );
+  const hrvDays = byDay(variability);
+  const rateDays = byDay(rates);
+  const end = new Date(endExclusive - 1);
+  return dates.map(({ date }) => ({
+    date,
+    ...heartMetrics(
+      date,
+      end,
+      hrvDays.get(date) ?? [],
+      rateDays.get(date) ?? [],
+    ),
+  }));
 }

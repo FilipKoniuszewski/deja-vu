@@ -7,10 +7,13 @@
 5. **Morning check-in** — Save or skip one local entry per day and review earlier ratings alongside HealthKit data.
 6. **Post-workout check-in** — Collect optional feedback independently for each recorded workout. Track missing, skipped and rated sessions separately.
 7. **Similar mornings** — Compare sleep and overnight HRV locally over the previous 365 days. Show eligible counts, individual differences and workouts for each matched date.
-8. **Training context** — Review activity heart rate, sport-specific zones and historical thresholds before comparing workout intensity and outcomes.
-9. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
+8. **What happened next?** — Review paired changes in overnight HRV and resting HR after 1, 3 or 7 days. Verify individual changes and coverage before comparing training groups.
+9. **Training context** — Review activity heart rate, sport-specific zones and historical thresholds before comparing workout intensity and outcomes.
+10. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
 
-## Seven-day trends
+## History and trends
+
+**Daily** keeps seven days in memory. Move by week or choose a date from the calendar. **Trends** reuses the visible week and reads only additional heart measurements for longer ranges. The 7D and 30D ranges show daily values. The 90D range adds a trailing seven-day mean for complete windows. The 1Y range groups 365 local dates by calendar week and reports coverage for each metric.
 
 The **Trends** view shows two compact line charts with aligned dates and independent scales. Tap a date to highlight both values, then switch to **Daily** to open the corresponding day.
 

@@ -1,10 +1,12 @@
+import { OutcomePanel, OutcomeDetail } from "./OutcomePanel";
+import { outcomes, type DailyReading, type Horizon } from "./outcomes";
 import type { Session } from "../health/workouts";
 import {
   clock,
   workoutDetails,
   workoutDuration,
 } from "../health/formatWorkout";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   Modal,
   Pressable,
@@ -102,6 +104,37 @@ export function SimilarMornings({
 }) {
   const cache = useRef<WorkoutCache>(new Map());
   const [result, setResult] = useState<Result | null>(null);
+  const [history, setHistory] = useState<DailyReading[]>([]);
+  const [horizon, setHorizon] = useState<Horizon>(1);
+  const [showOutcomes, setShowOutcomes] = useState(false);
+  const [rates, setRates] = useState<"idle" | "loading" | "ready" | "failed">(
+    "idle",
+  );
+  const report = useMemo(
+    () =>
+      showOutcomes && result
+        ? outcomes(result.matches, history, day.date, horizon)
+        : null,
+    [showOutcomes, result, history, day.date, horizon],
+  );
+  async function loadRates() {
+    if (!result?.matches.length || rates === "loading" || rates === "ready")
+      return;
+    setRates("loading");
+    try {
+      const { readRestingHistory } = await import("../health/readHealth");
+      const values = await readRestingHistory(
+        Math.min(...result.matches.map((m) => m.date)),
+        day.date,
+      );
+      setHistory((prev) =>
+        prev.map((row) => ({ ...row, resting: values.get(row.date) ?? null })),
+      );
+      setRates("ready");
+    } catch {
+      setRates("failed");
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -128,6 +161,9 @@ export function SimilarMornings({
         new Date(Math.min(+day.refreshedAt, +cutoff)),
       );
       setResult(compareMornings(day, history));
+      setHistory(
+        history.map(({ date, hrv }) => ({ date, hrv, resting: null })),
+      );
     } catch {
       setFailed(true);
     } finally {
@@ -220,9 +256,50 @@ export function SimilarMornings({
                       </Text>
                     </>
                   )}
+                  {!!result?.matches.length && (
+                    <View style={s.card}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: showOutcomes }}
+                        style={s.line}
+                        hitSlop={8}
+                        onPress={() => {
+                          if (!showOutcomes) void loadRates();
+                          setShowOutcomes(!showOutcomes);
+                        }}
+                      >
+                        <Text style={s.value}>What happened next?</Text>
+                        <Text style={s.tag}>{showOutcomes ? "−" : "+"}</Text>
+                      </Pressable>
+                      {report && (
+                        <>
+                          <OutcomePanel
+                            ratesReady={rates === "ready"}
+                            data={report}
+                            horizon={horizon}
+                            onSelect={setHorizon}
+                          />
+                          {rates === "loading" && (
+                            <Text style={s.note}>Loading resting HR…</Text>
+                          )}
+                          {rates === "failed" && (
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={loadRates}
+                            >
+                              <Text style={s.link}>
+                                Resting HR unavailable. Tap to retry.
+                              </Text>
+                            </Pressable>
+                          )}
+                        </>
+                      )}
+                    </View>
+                  )}
                 </View>
               }
-              renderItem={({ item: match }) => (
+              extraData={report}
+              renderItem={({ item: match, index }) => (
                 <View key={match.date} style={s.match}>
                   <Text style={s.value}>{dateLabel.format(match.date)}</Text>
                   <View style={s.line}>
@@ -237,6 +314,13 @@ export function SimilarMornings({
                     <Text style={s.diff}>{signed(match.sleepDelta)} min</Text>
                   </View>
                   <MatchedWorkouts date={match.date} cache={cache.current} />
+                  {report && (
+                    <OutcomeDetail
+                      ratesReady={rates === "ready"}
+                      row={report.rows[index]}
+                      horizon={horizon}
+                    />
+                  )}
                 </View>
               )}
             />

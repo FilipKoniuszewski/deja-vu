@@ -1,8 +1,14 @@
 # Déjà Vu
 
-Select a date under **Last seven days** and tap **Find similar mornings**. The app reads sleep and HRV for the preceding 365 calendar days on demand. It ranks earlier mornings on the phone and shows differences from the selected date. The provisional limits are ±5 ms of HRV and ±30 minutes of sleep. Workouts for each matched date load as you scroll. They do not affect the ranking. A missing workout does not establish a rest day. Tap **Refresh data** to clear cached results.
+Select a date under **Overview** and tap **Find similar mornings**. The app reads sleep and HRV for the preceding 365 calendar days on demand. It ranks earlier mornings on the phone and shows differences from the selected date. The provisional limits are ±5 ms of HRV and ±30 minutes of sleep. Workouts for each matched date load as you scroll. They do not affect the ranking. A missing workout does not establish a rest day. Tap **Refresh data** to clear cached results.
 
 Use English for all interface copy, code comments, documentation, diagrams and architecture decision records.
+
+## What happened next?
+
+In **Similar mornings**, expand **What happened next?** and choose **+1 day**, **+3 days** or **+7 days**. The report compares each matched day with the exact local date that many days later. The reference date and all later dates are excluded. Open a different horizon to see how coverage changes.
+
+Each metric shows the mean of the paired differences and the number of usable pairs out of all matches. Check individual before and after values below each workout list. A missing measurement leaves a gap for that metric. The summary includes all matched days regardless of training and cannot establish a workout's effect.
 
 ## Morning check-in
 
@@ -26,17 +32,23 @@ Rebuild the development client after changes to the iOS permission description. 
 
 Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
 
-Open **Trends** to compare seven days of HRV and resting heart rate. Tap a column on either chart to select the same date on both. Switch to **Daily** for details. Each chart has its own scale. Gaps indicate missing readings.
+In **Overview → Daily**, use the arrows to move by a week or tap the date range to open the calendar. A dot marks days with recorded workouts. Choose **Today** to return to the latest week.
+
+**Trends** ends at the rightmost day of the displayed week. Tap or drag across either chart to inspect both metrics. Switch to **Daily** to open that date. Selecting a weekly point opens the last displayed day of that week. Each chart has its own scale. Gaps indicate missing readings.
+
+- **7D** and **30D** show daily HRV and resting heart rate.
+- **90D** adds a trailing mean where all seven daily readings are available.
+- **1Y** groups 365 days by Monday–Sunday weeks. The first and last weeks may be shorter. Each metric shows how many days contributed to its mean.
 
 Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day.
 
 ## Post-workout check-in
 
-Open a workout under **Last seven days** and tap **Post-workout check-in**. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now**.
+Open a workout under **Overview** and tap **Post-workout check-in**. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now**.
 
 Older responses retain their original meaning. Use **Add ratings** to answer the two questions without discarding the earlier response. Deleting the check-in also removes that earlier response.
 
-For a two-session day, rate one session and skip the other. Refresh Apple Health, change dates and return. Confirm both states are preserved. Editing or deleting feedback leaves the workout and morning record intact. Only sessions accessible in the seven-day view can be edited. Feedback stays in SecureStore under each HealthKit workout UUID.
+For a two-session day, rate one session and skip the other. Refresh Apple Health, change dates and return. Confirm both states are preserved. Editing or deleting feedback leaves the workout and morning record intact. Use the calendar to reopen a past session for editing. Feedback stays in SecureStore under each HealthKit workout UUID.
 
 ## Run the demo on the iOS simulator
 

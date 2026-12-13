@@ -61,7 +61,7 @@ The HRV window includes midnight and excludes 6 am. Before 6 am, the value is pa
 
 ```mermaid
 flowchart TD
-  A[Read or refresh Apple Health] --> B[Workouts starting in the last seven calendar days]
+  A[Read or refresh Apple Health] --> B[Workouts starting in the selected seven calendar days]
   B --> C[Keep one record per HealthKit UUID]
   C --> D{Cycling with power support?}
   D -->|Yes| E[Read average watts if available]
@@ -136,5 +136,47 @@ flowchart TD
 ```
 
 The reference date is excluded. Historical sleep is clipped at the same local refresh time as the reference morning, capped at noon. HRV uses the midnight to 6 am window. A single valid HRV sample is sufficient. Limits follow the demo and still need evaluation. Check-ins, resting heart rate and workout outcomes do not influence ranking. Refreshing the seven-day panel clears results. The optional BFF demo receives no personal data.
+
+## Phase 8 · What happened next?
+
+```mermaid
+flowchart TD
+  Matches[Ranked historical dates] --> Open[Expand What happened next?]
+  Open --> HRV[Reuse overnight HRV history]
+  Open --> RHR[Read resting HR locally for the matched period]
+  HRV --> Join[Pair each date with its exact local calendar offset]
+  RHR --> Join
+  Select[Choose 1, 3 or 7 days] --> Join
+  Join --> Cutoff{Before the reference date?}
+  Cutoff -->|No| Outside[Mark outside the historical window]
+  Cutoff -->|Yes| Pairs[Check both readings independently per metric]
+  Pairs --> Detail[Show dates, readings and signed differences]
+  Pairs --> Mean[Average complete differences and display pair counts]
+```
+
+Each difference equals the later reading minus the matched day's reading. Resting HR uses the latest daily estimate. HRV uses the midnight to 6 am mean. Follow-up sleep data is optional. Only matched dates need both sleep and HRV. Changing the horizon preserves the original ranking. A missing pair contributes neither zero nor an adjacent day's value. A resting HR query failure leaves HRV available.
+
+## History and trends on iPhone
+
+```mermaid
+flowchart TD
+  A[Week arrows, calendar or Today] --> B[Read seven local days from HealthKit]
+  B --> C[Daily sleep, heart metrics and workouts]
+  C --> D[Reuse seven days of heart metrics]
+  D --> E{Trend range}
+  E -->|7D| F[Daily readings]
+  E -->|30D, 90D or 1Y| G[Read earlier HRV and resting HR only]
+  G --> H[Combine by local day in memory]
+  H -->|30D| F
+  H -->|90D| I[Daily readings and trailing seven-day mean]
+  H -->|1Y| J[Weekly means and observed day counts]
+  F --> K[Select a point across both charts]
+  I --> K
+  J --> K
+  K -->|Open Daily within week| C
+  K -->|Open Daily on an earlier date| B
+```
+
+All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing readings leave gaps in the daily series and interrupt the rolling mean. The BFF receives no health samples.
 
 [Long-term product vision and data flow](target-diagram.md)
