@@ -35,4 +35,26 @@ Each row uses the current device time zone and covers 6 pm on the previous day t
 
 Count unspecified, core, deep and REM intervals. Ignore awake and in-bed entries. Merge overlaps within a source and split blocks at gaps longer than 90 minutes. Gaps never count as sleep. Use the longest block by time asleep. Identify AutoSleep by name or bundle ID, then fall back to an Apple bundle ID. Within the same priority, prefer the longest block. This heuristic can select a partial AutoSleep record over a longer Apple record. Show missing data if neither is available.
 
+## Phase 3 · Heart metrics on the device
+
+```mermaid
+flowchart TD
+  A[Read health data or refresh] --> B[Request read access to three HealthKit types]
+  B --> C[Sleep by wake date]
+  B --> D[SDNN samples in milliseconds]
+  B --> E[Resting heart rate samples in bpm]
+  D --> F[Local midnight to 6 am]
+  E --> G[Local calendar day]
+  F --> H[Mean and count from one source]
+  G --> I[Latest reading from one source]
+  C --> J[Join independently by local date]
+  H --> J
+  I --> J
+  J --> K[Display seven days in memory on iPhone]
+```
+
+All three queries share a refresh time. A failed query leaves the other results available. Heart readings use their local start date. Each metric independently prefers an Apple source, then the source with the most valid readings, breaking ties by bundle ID. Nonpositive or nonfinite values are excluded. Round only the final displayed values.
+
+The HRV window includes midnight and excludes 6 am. Before 6 am, the value is partial. This fixed window can include awake periods. Resting heart rate can change during the day. Keep these daily summaries out of historical morning matching until a common cutoff is defined.
+
 [Long-term product vision and data flow](target-diagram.md)

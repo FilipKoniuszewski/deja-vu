@@ -4,7 +4,7 @@ The morning report shows how past workouts went after similar nights. Tap **Comp
 
 Use English for all interface copy, code comments, documentation, diagrams and architecture decision records.
 
-## Read sleep on an iPhone
+## Read Apple Health data on an iPhone
 
 Use a development build with Xcode, CocoaPods and a signing team that supports HealthKit. Expo Go can only show the demo. From the project root, run the following and select your paired iPhone.
 
@@ -14,9 +14,9 @@ bun install
 bun run run:ios
 ```
 
-Tap **Read sleep** to request read-only access to Sleep. The panel works independently of the demo server. Tap **Refresh sleep** after new samples arrive. The app keeps the results in memory and sends no sleep data to the BFF.
+Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability and Resting Heart Rate. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
 
-Compare the displayed wake dates, durations and source labels with Apple Health and AutoSleep. Check a night recorded by both sources, a missing night and a denied permission. HealthKit does not distinguish denied reads from empty results. See [sleep selection rules](doc/product/mvp-diagram.md#phase-2--local-sleep-history).
+Tap **Show all seven days** to expand the latest day. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
 
 ## Run the demo on the iOS simulator
 

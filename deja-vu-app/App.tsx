@@ -1,4 +1,4 @@
-import { SleepPanel } from "./src/sleep/SleepPanel";
+import { HealthPanel } from "./src/health/HealthPanel";
 import { useEffect, useState } from "react";
 import {
   ImageBackground,
@@ -53,7 +53,7 @@ export default function App() {
         </View>
       </ImageBackground>
       <View style={s.sheet}>
-        <SleepPanel />
+        <HealthPanel />
         <Text style={s.tag}>DEMO / MORNING REPORT</Text>
         {!data ? (
           failed ? (

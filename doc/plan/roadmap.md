@@ -2,7 +2,7 @@
 
 1. **Morning report demo** — Show a report and expandable list from the BFF. The fixture contains five similar mornings, four workouts and three power targets met.
 2. **Sleep on iPhone** — Build an Expo development client with HealthKit as in Triathlon Coach. Read seven nights of sleepAnalysis samples. Display duration and source for each night and compare against AutoSleep. Prefer AutoSleep when available. Otherwise select one Apple source. Include unspecified, REM, deep and core sleep. Exclude awake and in-bed intervals. Test midnight crossings, daylight saving changes, naps and duplicates. Keep missing data distinct from zero sleep.
-3. **HRV** — Check sample availability and define a consistent measurement window.
+3. **Heart metrics** — Display mean SDNN from midnight to 6 am, sample count and the latest daily resting heart rate. Verify both against individual Apple Health samples on the device.
 4. **Workouts** — Check whether planned power targets and actual power are available. Mark missing targets as unknown before linking real mornings to workout outcomes.
 5. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
 
