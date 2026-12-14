@@ -1,3 +1,4 @@
+import "../../__tests__/secureStoreMock";
 import { expect, mock, test } from "bun:test";
 const startDate = new Date();
 startDate.setHours(0, 0, 0, 0);
@@ -290,4 +291,37 @@ test("every visible date has its own preceding 28 days including across DST", as
   });
   expect(rows[6].baseline.hrv).toBe(50);
   expect(history[0].date).toBe(+new Date(2025, 2, 31 - 34));
+});
+
+test("load history deduplicates workout UUIDs and keeps unscored sports", async () => {
+  const { readLoadRecords } = await import("../workouts");
+  const { saveZones, subscribeZones } = await import("../zoneStore");
+  const changed = mock(() => {});
+  const unsubscribe = subscribeZones(changed);
+  await saveZones(77, [110, 130, 150, 170]);
+  unsubscribe();
+  expect(changed).toHaveBeenCalledTimes(1);
+  const ride = session("ride", 9, 77),
+    other = session("other", 12, 99);
+  ride.duration.quantity = 60;
+  ride.endDate = new Date(+ride.startDate + 60000);
+  queryWorkoutSamples.mockResolvedValueOnce([
+    ride,
+    ride,
+    other,
+    session("today", 24),
+  ]);
+  queryQuantitySamples.mockResolvedValueOnce(
+    [0, 30000, 60000].map((offset) => ({
+      startDate: new Date(+ride.startDate + offset),
+      quantity: 120,
+    })),
+  );
+  const records = await readLoadRecords(
+    +yesterday,
+    +startDate,
+    new AbortController().signal,
+  );
+  expect(records.map((r) => r.points)).toEqual([2, null]);
+  expect(ride.getStatistic).not.toHaveBeenCalled();
 });

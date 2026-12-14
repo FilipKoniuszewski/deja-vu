@@ -64,6 +64,14 @@ The estimate requires at least 80% coverage and consistent duration. The cutoff 
 
 **Training load** awards one point per covered minute for each zone level. For example, 30 minutes entirely in Z2 earn 60 points and three hours earn 360. Both sessions have the same HR intensity. Only observed intervals count, so missing coverage may reduce the score. Totals use full precision before display rounding. This provisional score describes one workout and does not estimate recovery or account for power.
 
+### Recent training load
+
+In **Daily**, **7D Training Load** sums estimated points from the seven local calendar days before the selected date. The selected day is excluded. Compare a morning after a double session with the individual workout scores. The total is rounded once.
+
+**vs usual** compares this week with the mean of the four preceding, non-overlapping weeks. Each of the five weeks needs a recorded workout and a score for every recorded session. A missing profile, insufficient heart rate coverage or an unfinished session at midnight prevents a full comparison. A fraction such as **3/4 workouts** marks a subtotal. No recorded workouts means unknown load.
+
+Current zone settings apply to all dates. Saving zones recalculates the row. This is a descriptive estimate and does not change similar morning rankings.
+
 ## Post-workout check-in
 
 Open a workout under **Overview** and tap **Post-workout check-in**. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now**.

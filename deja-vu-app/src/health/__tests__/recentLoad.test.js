@@ -1,0 +1,50 @@
+import { expect, test } from "bun:test";
+import { loadBefore } from "../recentLoad";
+
+const date = +new Date(2025, 2, 31);
+function workout(days, points = 100, hour = 8) {
+  const start = +new Date(2025, 2, 31 - days, hour);
+  return { start, end: start + 3600000, points };
+}
+const prior = [8, 15, 22, 35].map((n) => workout(n));
+test("counts two sessions, excludes the selected day and keeps calendar boundaries through DST", () => {
+  const load = loadBefore(date, [
+    ...prior,
+    workout(1, 40),
+    workout(1, 60, 14),
+    workout(3, 10, 0),
+    workout(7, 15, 0),
+    workout(0, 200, 0),
+    workout(-1),
+    workout(36),
+  ]);
+  expect(load.week).toEqual({
+    sessions: 4,
+    measured: 4,
+    points: 125,
+    complete: true,
+  });
+  expect(load.threeDays.points).toBe(110);
+  expect(load.fourWeeks.points).toBe(425);
+  expect(load.usual).toBe(100);
+  expect(load.change).toBe(25);
+});
+test("no observed workouts does not imply zero load", () => {
+  expect(loadBefore(date, prior).week.points).toBeNull();
+  expect(loadBefore(date, [workout(1), ...prior.slice(1)]).change).toBeNull();
+});
+test("missing HR or zones and sessions crossing the cutoff suppress comparisons", () => {
+  for (const missing of [workout(1, null), { ...workout(1), end: date + 1 }]) {
+    const result = loadBefore(date, [...prior, missing, workout(2, 56)]);
+    expect(result.week).toEqual({
+      sessions: 2,
+      measured: 1,
+      points: 56,
+      complete: false,
+    });
+    expect(result.change).toBeNull();
+  }
+  expect(
+    loadBefore(date, [...prior, workout(12, null), workout(1)]).change,
+  ).toBeNull();
+});

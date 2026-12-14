@@ -104,6 +104,25 @@ flowchart TD
 
 Heart samples stay on the phone. A missing series leaves the workout and any summary statistics available. Zone estimates do not affect morning similarity.
 
+## Recent training load
+
+```mermaid
+flowchart TD
+  A[Load a week or save zones] --> B[Fetch workout history for the seven visible mornings]
+  B --> C[Deduplicate by UUID and load current boundaries per sport]
+  C --> D[Read linked HR in batches of up to three workouts]
+  D --> E[Keep per-session points or missing status in memory]
+  E --> F[For each morning, exclude sessions starting that day or later]
+  F --> G[Compute prior 3, 7 and 28 day totals and coverage]
+  F --> H[Compute four weekly totals preceding the recent seven days]
+  G --> I[Show seven-day points or coverage status]
+  H --> J{All five weeks observed and all sessions scored?}
+  J -->|Yes| K[Compare recent points with the four-week mean]
+  J -->|No| I
+```
+
+Each morning requires 35 earlier dates. The seven pages share one 41-day lookup. Sessions are grouped by local start date. A workout ending after the selected midnight is marked unscored. Different UUIDs remain distinct, including possible mirrored workouts. All calculations stay on the phone.
+
 ## Phase 5 · Optional morning check-in
 
 ```mermaid

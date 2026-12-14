@@ -5,7 +5,10 @@ import {
   WorkoutActivityType,
 } from "@kingstinct/react-native-healthkit";
 
-import { bpm, heartSeries } from "./zones";
+import { readZones } from "./zoneStore";
+import { estimateIntensity } from "./intensity";
+import type { LoadRecord } from "./recentLoad";
+import { bpm, heartSeries, timeInZones } from "./zones";
 
 export const heartRate = "HKQuantityTypeIdentifierHeartRate";
 export const cyclingPower = "HKQuantityTypeIdentifierCyclingPower";
@@ -88,6 +91,21 @@ export async function readWorkouts(
   now: Date,
   powerAvailable: boolean,
 ) {
+  const workouts = await uniqueWorkouts(start, now);
+  const sessions = await Promise.all(
+    workouts.map((w) => summarize(w, powerAvailable)),
+  );
+  const days = new Map<number, Session[]>();
+  for (const session of sessions.sort((a, b) => a.start - b.start)) {
+    const date = new Date(session.start).setHours(0, 0, 0, 0);
+    const group = days.get(date) ?? [];
+    group.push(session);
+    days.set(date, group);
+  }
+  return days;
+}
+
+async function uniqueWorkouts(start: number, now: Date) {
   const samples = await queryWorkoutSamples({
     limit: -1,
     ascending: true,
@@ -98,15 +116,39 @@ export async function readWorkouts(
     if (+sample.startDate >= start && +sample.startDate <= +now)
       unique.set(sample.uuid, sample);
   }
-  const sessions = await Promise.all(
-    [...unique.values()].map((w) => summarize(w, powerAvailable)),
-  );
-  const days = new Map<number, Session[]>();
-  for (const session of sessions.sort((a, b) => a.start - b.start)) {
-    const date = new Date(session.start).setHours(0, 0, 0, 0);
-    const group = days.get(date) ?? [];
-    group.push(session);
-    days.set(date, group);
+  return [...unique.values()];
+}
+
+// Share one history read across all seven pages. Retain scores, not raw samples.
+export async function readLoadRecords(
+  start: number,
+  end: number,
+  signal: AbortSignal,
+) {
+  const workouts = await uniqueWorkouts(start, new Date(end - 1));
+  const profiles = new Map<number, ReturnType<typeof readZones>>();
+  async function score(workout: Workout): Promise<LoadRecord> {
+    const record = { start: +workout.startDate, end: +workout.endDate };
+    try {
+      const sport = workout.workoutActivityType;
+      if (!profiles.has(sport)) profiles.set(sport, readZones(sport));
+      const limits = await profiles.get(sport);
+      if (limits && !signal.aborted && record.end <= end) {
+        const { intervals } = await readSeries(workout);
+        const estimate = estimateIntensity(
+          timeInZones(intervals, limits),
+          Math.round(workout.duration.quantity),
+        );
+        return { ...record, points: estimate?.load.points ?? null };
+      }
+    } catch {
+      // One unavailable profile or HR series leaves other workouts usable.
+    }
+    return { ...record, points: null };
   }
-  return days;
+  const records: LoadRecord[] = [];
+  for (let i = 0; i < workouts.length && !signal.aborted; i += 3) {
+    records.push(...(await Promise.all(workouts.slice(i, i + 3).map(score))));
+  }
+  return records;
 }

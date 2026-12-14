@@ -1,13 +1,6 @@
-import { expect, mock, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { complete, decode, localDay, makeEntry, noteLimit } from "../morning";
-const values = new Map();
-const setItemAsync = mock(async (key, value) => values.set(key, value));
-mock.module("expo-secure-store", () => ({
-  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 42,
-  getItemAsync: async (key) => values.get(key) ?? null,
-  setItemAsync,
-  deleteItemAsync: async (key) => values.delete(key),
-}));
+import { values, setItemAsync } from "../../__tests__/secureStoreMock";
 const now = new Date(2026, 0, 1, 0, 5);
 const day = "2026-01-01";
 const scores = { energy: 3, motivation: 4, rested: 5, soreness: 1 };

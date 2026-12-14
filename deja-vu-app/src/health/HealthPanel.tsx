@@ -1,3 +1,5 @@
+import { RecentLoadRow, useRecentLoad } from "./RecentLoadRow";
+import type { RecentLoad } from "./recentLoad";
 import { changePercent } from "./baseline";
 import type { TrendDay } from "./trends";
 import { WorkoutHeart } from "../health/WorkoutHeart";
@@ -111,6 +113,7 @@ function Week({
   onSelect: (date: number) => void;
 }) {
   const days = useMemo(() => [...rows].reverse(), [rows]);
+  const loads = useRecentLoad(days);
   const index = days.findIndex((day) => day.date === selected);
   const current = index < 0 ? days.length - 1 : index;
 
@@ -165,6 +168,7 @@ function Week({
           />
         ) : (
           <DayPager
+            loads={loads}
             key={String(width) + "-" + revision}
             width={width}
             days={days}
@@ -178,11 +182,13 @@ function Week({
 
 // Remount on width changes so native paging and the initial offset stay aligned.
 function DayPager({
+  loads,
   days,
   width,
   current,
   onSelect,
 }: {
+  loads: ReturnType<typeof useRecentLoad>;
   days: Day[];
   width: number;
   current: number;
@@ -319,7 +325,10 @@ function DayPager({
               });
             }}
           >
-            <DayRow day={day} />
+            <DayRow
+              day={day}
+              load={loads === null ? null : loads?.get(day.date)}
+            />
           </View>
         ))}
       </Animated.ScrollView>
@@ -356,7 +365,13 @@ function Comparison({
   );
 }
 
-const DayRow = memo(function DayRow({ day }: { day: Day }) {
+const DayRow = memo(function DayRow({
+  day,
+  load,
+}: {
+  day: Day;
+  load: RecentLoad | null | undefined;
+}) {
   const {
     date,
     minutes,
@@ -420,6 +435,7 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
           {restingSource && <Text style={s.note}>{restingSource}</Text>}
         </View>
       </View>
+      <RecentLoadRow load={load} />
       <MorningCheckIn date={date} />
       <Workouts sessions={day.workouts} />
       <SimilarMornings day={day} />

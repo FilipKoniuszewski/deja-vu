@@ -15,4 +15,16 @@ export async function saveZones(sport: number, values: Boundaries) {
   await store.setItemAsync(key(sport), JSON.stringify(values), {
     keychainAccessible: store.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
+  revision++;
+  listeners.forEach((listener) => listener());
+}
+
+let revision = 0;
+const listeners = new Set<() => void>();
+export const zoneRevision = () => revision;
+export function subscribeZones(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
