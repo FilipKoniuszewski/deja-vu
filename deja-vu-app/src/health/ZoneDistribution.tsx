@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { colors as c } from "../colors";
 import { workoutDuration, zoneDuration } from "./formatWorkout";
+import { estimateIntensity } from "./intensity";
 import { timeInZones, type Boundaries, type Interval } from "./zones";
 
 export const zoneColors = [
@@ -21,10 +22,12 @@ export const zoneColors = [
 ] as const;
 
 export function ZoneDistribution({
+  seconds,
   intervals,
   zones,
   coverage,
 }: {
+  seconds: number;
   intervals: Interval[];
   zones: Boundaries;
   coverage: number;
@@ -56,8 +59,36 @@ export function ZoneDistribution({
   }, [progress]);
 
   const totals = timeInZones(intervals, zones);
+  const intensity = estimateIntensity(totals, seconds);
   return (
     <View style={s.list}>
+      {intensity ? (
+        <View style={s.summary}>
+          <View style={s.summaryLine}>
+            <Text style={s.caption}>HR INTENSITY</Text>
+            <Text style={[s.level, { color: zoneColors[intensity.index] }]}>
+              {intensity.label}
+            </Text>
+          </View>
+          <View style={s.summaryLine}>
+            <Text style={s.detail}>Avg zone {intensity.mean.toFixed(2)}</Text>
+            <Text style={s.detail}>
+              {zoneDuration(intensity.highTime)} in Z4–Z5
+            </Text>
+          </View>
+          <View style={[s.summaryLine, s.load]}>
+            <Text style={s.caption}>TRAINING LOAD</Text>
+            <Text style={[s.level, { color: c.text }]}>
+              {formatPoints(intensity.load.points)} pts
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <Text style={s.detail}>
+          HR intensity and training load unavailable. Estimates require
+          consistent timing and at least 80% coverage.
+        </Text>
+      )}
       {[4, 3, 2, 1, 0].map((i) => {
         const ms = totals[i];
         const share = ms / coverage;
@@ -119,7 +150,35 @@ export function ZoneDistribution({
   );
 }
 
+function formatPoints(points: number) {
+  return points > 0 && points < 0.1
+    ? "<0.1"
+    : String(Math.round(points * 10) / 10);
+}
+
 const s = StyleSheet.create({
+  load: {
+    borderTopColor: c.tileEdge,
+    borderTopWidth: 1,
+    marginTop: 4,
+    paddingTop: 12,
+  },
+  summary: { backgroundColor: c.panel, borderRadius: 14, padding: 14, gap: 8 },
+  summaryLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  caption: {
+    fontSize: 11,
+    color: c.muted,
+    fontWeight: "700",
+    letterSpacing: 1,
+  },
+  level: { fontSize: 17, fontWeight: "700" },
+  detail: { fontSize: 13, color: c.muted, fontVariant: ["tabular-nums"] },
   list: { gap: 18, paddingVertical: 6 },
   zone: { gap: 7 },
   row: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },

@@ -95,6 +95,11 @@ flowchart TD
   J --> K
   G --> K
   K --> L[Show covered time and distribution across five zones]
+  L --> M{Consistent duration and coverage at least 80%?}
+  M -->|Yes| N[Show time-weighted mean zone, HR intensity and time in Z4–Z5]
+  M -->|Yes| P[Multiply covered minutes by zone number and sum training load points]
+  P --> Q[Display total training load in points]
+  M -->|No| O[Keep zone breakdown without intensity or load]
 ```
 
 Heart samples stay on the phone. A missing series leaves the workout and any summary statistics available. Zone estimates do not affect morning similarity.

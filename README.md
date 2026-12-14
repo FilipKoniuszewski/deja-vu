@@ -50,6 +50,14 @@ Choose **Set cycling zones** or **Set running zones** and enter the first bpm fo
 
 Each bar shows the percentage of covered time in one zone, from Z5 down to Z1. Durations use m:ss or h:mm:ss. Recorded pauses, intervals over 30 seconds and time outside the first and last linked readings are excluded. A summary can exist without enough samples for a breakdown. [Calculation and storage decision](doc/adr/0004-workout-heart-rate.md)
 
+### HR intensity and training load
+
+Open **Zones** to see a provisional estimate for a single workout. The app weights each zone number by covered time and rounds the mean to the nearest zone, with ties going up. Z1 through Z5 map to Recovery, Easy, Moderate, Hard and Very hard. The label describes heart rate intensity only. Check the separate time in Z4–Z5 for intervals that the mean can hide.
+
+The estimate requires at least 80% coverage and consistent duration. The cutoff is a product assumption. Current sport settings apply even to older sessions. Power, daily load, subjective feedback and morning matching remain independent.
+
+**Training load** awards one point per covered minute for each zone level. For example, 30 minutes entirely in Z2 earn 60 points and three hours earn 360. Both sessions have the same HR intensity. Only observed intervals count, so missing coverage may reduce the score. Totals use full precision before display rounding. This provisional score describes one workout and does not estimate recovery or account for power.
+
 ## Post-workout check-in
 
 Open a workout under **Overview** and tap **Post-workout check-in**. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now**.

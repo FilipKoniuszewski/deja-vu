@@ -238,6 +238,7 @@ function Details({ session, close }: { session: Session; close: () => void }) {
                 <>
                   {zones && (
                     <ZoneDistribution
+                      seconds={session.seconds}
                       intervals={series.intervals}
                       zones={zones}
                       coverage={coverage}
