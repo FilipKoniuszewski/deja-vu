@@ -30,3 +30,12 @@ export function workoutDetails(item: Session) {
     .filter(Boolean)
     .join(" · ");
 }
+
+export function zoneDuration(milliseconds: number) {
+  const seconds = Math.round(milliseconds / 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const prefix = hours ? hours + ":" + two(minutes) : String(minutes);
+  return prefix + ":" + two(seconds % 60);
+}

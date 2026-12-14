@@ -1,3 +1,4 @@
+import { WorkoutHeart } from "../health/WorkoutHeart";
 import { OutcomePanel, OutcomeDetail } from "./OutcomePanel";
 import { outcomes, type DailyReading, type Horizon } from "./outcomes";
 import type { Session } from "../health/workouts";
@@ -91,6 +92,7 @@ function MatchedWorkouts({
             <Text style={s.link}>{workoutDuration(item.seconds)}</Text>
           </View>
           <Text style={s.note}>{workoutDetails(item)}</Text>
+          <WorkoutHeart session={item} />
         </View>
       ))}
     </>

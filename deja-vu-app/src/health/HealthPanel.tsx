@@ -1,3 +1,4 @@
+import { WorkoutHeart } from "../health/WorkoutHeart";
 import { DateNavigator } from "./DateNavigator";
 
 import { WeeklyTrends } from "./WeeklyTrends";
@@ -47,6 +48,7 @@ function Workouts({ sessions }: { sessions: Day["workouts"] }) {
             <Text style={s.label}>{workoutDuration(item.seconds)}</Text>
           </View>
           <Text style={s.note}>{workoutDetails(item)}</Text>
+          <WorkoutHeart session={item} />
           <WorkoutCheckIn session={item} />
         </View>
       ))}

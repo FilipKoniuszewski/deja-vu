@@ -1,8 +1,13 @@
 import {
   queryWorkoutSamples,
+  queryQuantitySamples,
+  WorkoutEventType,
   WorkoutActivityType,
 } from "@kingstinct/react-native-healthkit";
 
+import { bpm, heartSeries } from "./zones";
+
+export const heartRate = "HKQuantityTypeIdentifierHeartRate";
 export const cyclingPower = "HKQuantityTypeIdentifierCyclingPower";
 type Workout = Awaited<ReturnType<typeof queryWorkoutSamples>>[number];
 
@@ -18,6 +23,27 @@ function activityName(type: WorkoutActivityType) {
   );
 }
 
+async function readSeries(workout: Workout) {
+  const samples = await queryQuantitySamples(heartRate, {
+    unit: "count/min",
+    limit: -1,
+    ascending: true,
+    filter: { workout },
+  });
+  const changes = (workout.events ?? []).flatMap(({ type, startDate }) => {
+    const paused =
+      type === WorkoutEventType.pause || type === WorkoutEventType.motionPaused;
+    if (
+      !paused &&
+      type !== WorkoutEventType.resume &&
+      type !== WorkoutEventType.motionResumed
+    )
+      return [];
+    return [{ time: +startDate, paused }];
+  });
+  return heartSeries(samples, +workout.startDate, +workout.endDate, changes);
+}
+
 async function summarize(workout: Workout, powerAvailable: boolean) {
   const cycling = workout.workoutActivityType === WorkoutActivityType.cycling;
   let watts: number | null = null;
@@ -31,8 +57,21 @@ async function summarize(workout: Workout, powerAvailable: boolean) {
       // Power is optional. Preserve the session if its statistics are unavailable.
     }
   }
+  let averageHR = null,
+    maximumHR = null;
+  try {
+    const stats = await workout.getStatistic(heartRate, "count/min");
+    averageHR = bpm(stats?.averageQuantity?.quantity);
+    maximumHR = bpm(stats?.maximumQuantity?.quantity);
+  } catch {
+    // Workout metadata and on-demand samples can still be available.
+  }
   return {
     id: workout.uuid,
+    sport: workout.workoutActivityType,
+    averageHR,
+    maximumHR,
+    readHeartSeries: () => readSeries(workout),
     start: +workout.startDate,
     activity: activityName(workout.workoutActivityType),
     source: workout.sourceRevision.source.name,

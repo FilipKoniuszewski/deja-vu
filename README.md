@@ -28,7 +28,7 @@ bun install
 bun run run:ios
 ```
 
-Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability, Resting Heart Rate, Workouts and, where available, Cycling Power. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
+Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability, Resting Heart Rate, Heart Rate, Workouts and, where available, Cycling Power. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
 
 Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
 
@@ -41,6 +41,14 @@ In **Overview → Daily**, use the arrows to move by a week or tap the date rang
 - **1Y** groups 365 days by Monday–Sunday weeks. The first and last weeks may be shorter. Each metric shows how many days contributed to its mean.
 
 Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day.
+
+## Workout heart rate
+
+Rebuild the iOS client and allow **Heart Rate** when reading Apple Health. In **Daily** or **Similar mornings**, open **Zones** on a workout. Check the average and maximum against the source workout. If the summary is missing, the sheet can calculate the missing values from linked samples.
+
+Choose **Set cycling zones** or **Set running zones** and enter the first bpm for Z2 through Z5. Save, reopen the sheet, and check another sport to verify the settings are independent. **Edit** updates the boundaries for all sessions of that type, including older ones. No thresholds are assumed.
+
+Each bar shows the percentage of covered time in one zone, from Z5 down to Z1. Durations use m:ss or h:mm:ss. Recorded pauses, intervals over 30 seconds and time outside the first and last linked readings are excluded. A summary can exist without enough samples for a breakdown. [Calculation and storage decision](doc/adr/0004-workout-heart-rate.md)
 
 ## Post-workout check-in
 

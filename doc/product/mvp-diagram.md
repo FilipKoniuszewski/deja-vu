@@ -39,7 +39,7 @@ Count unspecified, core, deep and REM intervals. Ignore awake and in-bed entries
 
 ```mermaid
 flowchart TD
-  A[Read health data or refresh] --> B[Request read access to three HealthKit types]
+  A[Read health data or refresh] --> B[Request read access to Apple Health]
   B --> C[Sleep by wake date]
   B --> D[SDNN samples in milliseconds]
   B --> E[Resting heart rate samples in bpm]
@@ -77,6 +77,27 @@ flowchart TD
 A session crossing midnight belongs to the day it started. Each refresh replaces the list. Separate UUIDs remain separate, even when two apps export the same activity. A multisport workout saved as one HealthKit record appears once. No sessions means no evidence of training or rest.
 
 Use the recorded duration and optional distance. Cycling power comes from the workout's average power statistic. The current import has no planned power target, so it cannot classify goal completion. These sessions stay in memory and do not enter the demo calculation.
+
+## Workout intensity
+
+```mermaid
+flowchart TD
+  A[Daily or matched workout] --> B[Read workout average and maximum HR]
+  B --> C[Show available statistics on the card]
+  C --> D[Open Zones]
+  D --> E[Query heart samples linked to this workout]
+  E --> F[Exclude invalid readings, recorded pauses and gaps over 30 seconds]
+  F --> G[Estimate time between consecutive readings]
+  D --> H[Load boundaries for this activity type from Keychain]
+  H --> I{Configured?}
+  I -->|No| J[Enter and save the first bpm of Z2 through Z5]
+  I -->|Yes| K[Apply current boundaries]
+  J --> K
+  G --> K
+  K --> L[Show covered time and distribution across five zones]
+```
+
+Heart samples stay on the phone. A missing series leaves the workout and any summary statistics available. Zone estimates do not affect morning similarity.
 
 ## Phase 5 · Optional morning check-in
 

@@ -6,7 +6,7 @@ import {
   queryQuantitySamples,
   requestAuthorization,
 } from "@kingstinct/react-native-healthkit";
-import { cyclingPower, readWorkouts } from "./workouts";
+import { cyclingPower, heartRate, readWorkouts } from "./workouts";
 import { windows, nights, type Sample } from "../sleep/nights";
 import { heartMetrics } from "./metrics";
 
@@ -22,6 +22,7 @@ export async function readHealth(endDay?: number) {
       sleep,
       hrv,
       resting,
+      heartRate,
       WorkoutTypeIdentifier,
       ...(powerAvailable ? ([cyclingPower] as const) : []),
     ],

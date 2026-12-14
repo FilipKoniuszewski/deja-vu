@@ -8,7 +8,7 @@
 6. **Post-workout check-in** — Collect optional feedback independently for each recorded workout. Track missing, skipped and rated sessions separately.
 7. **Similar mornings** — Compare sleep and overnight HRV locally over the previous 365 days. Show eligible counts, individual differences and workouts for each matched date.
 8. **What happened next?** — Review paired changes in overnight HRV and resting HR after 1, 3 or 7 days. Verify individual changes and coverage before comparing training groups.
-9. **Training context** — Review activity heart rate, sport-specific zones and historical thresholds before comparing workout intensity and outcomes.
+9. **Training context** — Review average and maximum heart rate and estimated time in sport-specific zones. Validate coverage on device and add historical threshold versions before using intensity in outcome comparisons.
 10. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
 
 ## History and trends

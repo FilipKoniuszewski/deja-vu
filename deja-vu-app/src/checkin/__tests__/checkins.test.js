@@ -181,3 +181,16 @@ test("prior feedback stays intact and is never automatically scored", async () =
     expect((await readFeedback("older")).legacy).toEqual(earlier);
   }
 });
+
+test("running and cycling settings persist separately and reject invalid changes", async () => {
+  const { readZones, saveZones } = await import("../../health/zoneStore");
+  const limits = [110, 130, 150, 170];
+  expect(await readZones(13)).toBeNull();
+  await saveZones(13, limits);
+  expect(setItemAsync.mock.calls.at(-1)[2]).toEqual({ keychainAccessible: 42 });
+  expect(await readZones(37)).toBeNull();
+  await saveZones(37, [115, 135, 155, 175]);
+  await expect(saveZones(13, [100, 100, 100, 100])).rejects.toThrow();
+  expect(await readZones(13)).toEqual(limits);
+  expect(await readZones(37)).toEqual([115, 135, 155, 175]);
+});

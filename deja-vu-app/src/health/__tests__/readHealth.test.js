@@ -15,6 +15,7 @@ mock.module("@kingstinct/react-native-healthkit", () => ({
   queryWorkoutSamples,
   isObjectTypeAvailable,
   WorkoutTypeIdentifier: "HKWorkoutTypeIdentifier",
+  WorkoutEventType: { pause: 1, resume: 2, motionPaused: 5, motionResumed: 6 },
   WorkoutActivityType: { cycling: 13, 13: "cycling", 37: "running" },
   isHealthDataAvailableAsync: async () => true,
   requestAuthorization,
@@ -39,6 +40,7 @@ test("a failed HRV read preserves sleep and resting HR, with read-only permissio
       "HKCategoryTypeIdentifierSleepAnalysis",
       "HKQuantityTypeIdentifierHeartRateVariabilitySDNN",
       "HKQuantityTypeIdentifierRestingHeartRate",
+      "HKQuantityTypeIdentifierHeartRate",
       "HKWorkoutTypeIdentifier",
       "HKQuantityTypeIdentifierCyclingPower",
     ],
@@ -56,11 +58,19 @@ function session(uuid, hour, workoutActivityType = 13) {
   return {
     uuid,
     startDate: time,
+    endDate: new Date(+time + 3601000),
     workoutActivityType,
     sourceRevision,
     duration: { quantity: 3601 },
     totalDistance: { quantity: 23456 },
-    getStatistic: mock(async () => ({ averageQuantity: { quantity: 210.6 } })),
+    getStatistic: mock(async (id) =>
+      id.endsWith("Power")
+        ? { averageQuantity: { quantity: 210.6 } }
+        : {
+            averageQuantity: { quantity: 143.6 },
+            maximumQuantity: { quantity: 179.1 },
+          },
+    ),
   };
 }
 
@@ -84,12 +94,17 @@ test("multiple sessions use local start date, chronological order and distinct U
     seconds: 3601,
     watts: 211,
   });
-  expect(ride.getStatistic).toHaveBeenCalledTimes(1);
+  expect(ride.getStatistic).toHaveBeenCalledTimes(2);
   expect(ride.getStatistic).toHaveBeenCalledWith(
     "HKQuantityTypeIdentifierCyclingPower",
     "W",
   );
-  expect(run.getStatistic).not.toHaveBeenCalled();
+  expect(run.getStatistic).toHaveBeenCalledTimes(1);
+  expect(run.getStatistic).toHaveBeenCalledWith(
+    "HKQuantityTypeIdentifierHeartRate",
+    "count/min",
+  );
+  expect(rows[1].workouts[1]).toMatchObject({ averageHR: 144, maximumHR: 179 });
 });
 test("failed power read preserves the workout with unknown distance and watts", async () => {
   const { readHealth } = await import("../readHealth");
@@ -211,4 +226,46 @@ test("annual extension only reads heart samples before the visible week", async 
   expect(+queryQuantitySamples.mock.calls.at(-1)[1].filter.date.endDate).toBe(
     end,
   );
+});
+
+test("heart samples are requested on demand for the exact workout even without statistics", async () => {
+  const { readHealth } = await import("../readHealth");
+  const ride = session("morning", 6),
+    run = session("evening", 18, 37);
+  run.getStatistic.mockRejectedValueOnce(new Error("Missing HR"));
+  run.events = [
+    { type: 5, startDate: new Date(+run.startDate + 6000) },
+    { type: 6, startDate: new Date(+run.startDate + 14000) },
+  ];
+  queryWorkoutSamples.mockResolvedValueOnce([ride, run]);
+  const before = queryQuantitySamples.mock.calls.length;
+  const { rows } = await readHealth();
+  expect(queryQuantitySamples.mock.calls.length - before).toBe(2);
+  const workout = rows[1].workouts[1];
+  expect(workout).toMatchObject({
+    id: "evening",
+    averageHR: null,
+    maximumHR: null,
+  });
+  queryQuantitySamples.mockResolvedValueOnce(
+    [120, 130, 200, 140, 150].map((quantity, i) => ({
+      quantity,
+      startDate: new Date(+run.startDate + i * 5000),
+    })),
+  );
+  const series = await workout.readHeartSeries();
+  expect(queryQuantitySamples.mock.calls.at(-1)).toEqual([
+    "HKQuantityTypeIdentifierHeartRate",
+    { unit: "count/min", limit: -1, ascending: true, filter: { workout: run } },
+  ]);
+  expect(series).toEqual({
+    average: 135,
+    maximum: 150,
+    intervals: [
+      { rate: 120, milliseconds: 5000 },
+      { rate: 140, milliseconds: 5000 },
+    ],
+  });
+  queryQuantitySamples.mockRejectedValueOnce(new Error("Unavailable"));
+  await expect(workout.readHeartSeries()).rejects.toThrow();
 });
