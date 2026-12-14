@@ -186,9 +186,11 @@ Each difference equals the later reading minus the matched day's reading. Restin
 
 ```mermaid
 flowchart TD
-  A[Week arrows, calendar or Today] --> B[Read seven local days from HealthKit]
+  A[Week arrows, calendar or Today] --> B[Read 35 days of sleep and heart data and seven days of workouts]
   B --> C[Daily sleep, heart metrics and workouts]
-  C --> D[Reuse seven days of heart metrics]
+  B --> R[Mean of the 28 dates before each day, at least 14 valid days per metric]
+  R --> C
+  B --> D[Reuse 35 days of heart metrics]
   D --> E{Trend range}
   E -->|7D| F[Daily readings]
   E -->|30D, 90D or 1Y| G[Read earlier HRV and resting HR only]
@@ -196,12 +198,15 @@ flowchart TD
   H -->|30D| F
   H -->|90D| I[Daily readings and trailing seven-day mean]
   H -->|1Y| J[Weekly means and observed day counts]
-  F --> K[Select a point across both charts]
-  I --> K
-  J --> K
+  F --> P[Overlay the prior 28-day mean for each day or week]
+  I --> P
+  J --> P
+  P --> K[Select a point across both charts]
   K -->|Open Daily within week| C
   K -->|Open Daily on an earlier date| B
 ```
+
+The reference window ends before the first displayed date of each point. Omit missing observations and incomplete HRV windows. The baseline never contributes to the observed min or max.
 
 All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing readings leave gaps in the daily series and interrupt the rolling mean. The BFF receives no health samples.
 

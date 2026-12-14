@@ -1,3 +1,4 @@
+import { baselineDays } from "./baseline";
 import { useRef, useState, useEffect, useMemo } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
@@ -46,17 +47,18 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
   const day = days[current];
   const value = day[metric];
   const values = useMemo(() => days.map((d) => d[metric]), [days, metric]);
-  const chart = useMemo(
-    () => plot(values, width, height, isHrv ? 20 : 10),
-    [values, width, isHrv],
-  );
-  const smooth = useMemo(
-    () =>
-      span === 90
-        ? plot(movingMean(values), width, height, isHrv ? 20 : 10, values)
-        : null,
-    [span, values, width, isHrv],
-  );
+  const { chart, smooth, reference } = useMemo(() => {
+    const averages = days.map((d) => d.baseline[metric]);
+    const domain = [...values, ...averages];
+    const draw = (series: (number | null)[]) =>
+      plot(series, width, height, isHrv ? 20 : 10, domain);
+    return {
+      chart: draw(values),
+      smooth: span === 90 ? draw(movingMean(values)) : null,
+      reference: draw(averages),
+    };
+  }, [days, metric, values, width, isHrv, span]);
+  const average = day.baseline[metric];
   const detail =
     span === 365
       ? (isHrv ? day.hrvDays : day.restingDays) + " of " + day.length + " days"
@@ -106,6 +108,12 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
         </Text>
         <Text style={s.note}>{value === null ? "No reading" : detail}</Text>
       </View>
+      {chart && reference && (
+        <Text style={s.note}>
+          <Text style={{ color: c.improved }}>━ </Text> 28D avg ·{" "}
+          {average === null ? "—" : Math.round(average * 10) / 10 + " " + unit}
+        </Text>
+      )}
       {chart ? (
         <View>
           <Pressable
@@ -168,15 +176,16 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
                   },
                 ]}
               />
-              {[chart, smooth].map((path, line) =>
+              {[chart, smooth, reference].map((path, line) =>
                 path?.segments.map((seg) => (
                   <View
                     key={line + "-" + seg.index}
                     style={{
                       position: "absolute",
-                      height: line ? 2.5 : 2,
-                      opacity: span === 90 && !line ? 0.34 : 1,
-                      backgroundColor: color,
+                      height: line === 2 ? 1.5 : line ? 2.5 : 2,
+                      opacity:
+                        line === 2 ? 0.76 : span === 90 && !line ? 0.34 : 1,
+                      backgroundColor: line === 2 ? c.improved : color,
                       width: seg.width,
                       top: seg.top,
                       left: seg.left,
@@ -247,7 +256,7 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
   } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
-  const need = span - days.length;
+  const need = span + baselineDays - days.length;
   const available = extra?.base === days ? extra.items.length : 0;
   const loading = available < need;
   useEffect(() => {
@@ -273,6 +282,7 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
           ? [...extra.items.slice(-need), ...days]
           : days,
         span === 365,
+        baselineDays,
       ),
     [days, extra, need, span],
   );

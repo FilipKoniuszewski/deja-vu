@@ -1,3 +1,4 @@
+import { baselineDays, baselineBefore } from "./baseline";
 import {
   isHealthDataAvailableAsync,
   isObjectTypeAvailable,
@@ -35,7 +36,9 @@ export async function readHealth(endDay?: number) {
         : new Date(endDay).setHours(23, 59, 59, 999),
     ),
   );
-  const oldest = windows(now)[6];
+  const count = 7 + baselineDays;
+  const dates = windows(now, count);
+  const oldest = dates[count - 1];
   const options = (start: number) => ({
     limit: -1,
     filter: { date: { startDate: new Date(start), endDate: now } },
@@ -48,26 +51,42 @@ export async function readHealth(endDay?: number) {
         ...options(oldest.date),
         unit: "count/min",
       }),
-      readWorkouts(oldest.date, now, powerAvailable),
+      readWorkouts(dates[6].date, now, powerAvailable),
     ]);
   const samples = sleepResult.status === "fulfilled" ? sleepResult.value : [];
   const variability = hrvResult.status === "fulfilled" ? hrvResult.value : [];
   const rates = restResult.status === "fulfilled" ? restResult.value : [];
-  const rows = nights(sleepSamples(samples), now).map((night) => ({
-    ...night,
-    refreshedAt: now,
-    workouts:
-      workoutResult.status === "fulfilled"
-        ? (workoutResult.value.get(night.date) ?? [])
-        : null,
-    ...heartMetrics(night.date, now, variability, rates),
-  }));
+  const hrvDays = groupByDay(variability, oldest.date, +now + 1);
+  const rateDays = groupByDay(rates, oldest.date, +now + 1);
+  const history = nights(sleepSamples(samples), now, count)
+    .reverse()
+    .map((night) => ({
+      ...night,
+      ...heartMetrics(
+        night.date,
+        now,
+        hrvDays.get(night.date) ?? [],
+        rateDays.get(night.date) ?? [],
+      ),
+    }));
+  const rows = history
+    .slice(-7)
+    .map((night, i) => ({
+      ...night,
+      baseline: baselineBefore(history, baselineDays + i),
+      refreshedAt: now,
+      workouts:
+        workoutResult.status === "fulfilled"
+          ? (workoutResult.value.get(night.date) ?? [])
+          : null,
+    }))
+    .reverse();
   const failed = ["sleep", "HRV", "resting heart rate", "workouts"].filter(
     (_, i) =>
       [sleepResult, hrvResult, restResult, workoutResult][i].status ===
       "rejected",
   );
-  return { rows, failed };
+  return { rows, failed, history };
 }
 
 function sleepSamples(

@@ -269,3 +269,25 @@ test("heart samples are requested on demand for the exact workout even without s
   queryQuantitySamples.mockRejectedValueOnce(new Error("Unavailable"));
   await expect(workout.readHeartSeries()).rejects.toThrow();
 });
+
+test("every visible date has its own preceding 28 days including across DST", async () => {
+  const { readHealth } = await import("../readHealth");
+  const readings = Array.from({ length: 35 }, (_, i) => ({
+    sourceRevision,
+    startDate: new Date(2025, 2, 31 - i, 4),
+    quantity: i === 0 ? 100 : 50,
+  }));
+  queryQuantitySamples
+    .mockResolvedValueOnce(readings)
+    .mockResolvedValueOnce(readings);
+  const { rows, history } = await readHealth(+new Date(2025, 2, 31));
+  expect(history).toHaveLength(35);
+  expect(rows).toHaveLength(7);
+  expect(rows[0]).toMatchObject({
+    hrv: 100,
+    resting: 100,
+    baseline: { hrv: 50, resting: 50 },
+  });
+  expect(rows[6].baseline.hrv).toBe(50);
+  expect(history[0].date).toBe(+new Date(2025, 2, 31 - 34));
+});

@@ -1,3 +1,4 @@
+import { baselineBefore } from "./baseline";
 export function plot(
   values: readonly (number | null)[],
   width: number,
@@ -5,6 +6,8 @@ export function plot(
   minSpan: number,
   domain = values,
 ) {
+  const observed = values.filter((value): value is number => value !== null);
+  if (!observed.length) return null;
   const present = domain.filter((value): value is number => value !== null);
   if (!present.length) return null;
   const low = Math.min(...present),
@@ -36,7 +39,12 @@ export function plot(
       },
     ];
   });
-  return { low, high, points, segments };
+  return {
+    low: Math.min(...observed),
+    high: Math.max(...observed),
+    points,
+    segments,
+  };
 }
 
 export type TrendDay = {
@@ -56,19 +64,22 @@ function mean(values: (number | null)[]) {
     : null;
 }
 
-export function trendPoints(days: TrendDay[], weekly: boolean) {
+export function trendPoints(days: TrendDay[], weekly: boolean, offset = 0) {
   const groups: TrendDay[][] = [];
-  for (const d of days) {
+  for (const d of days.slice(offset)) {
     if (!weekly || !groups.length || new Date(d.date).getDay() === 1)
       groups.push([]);
     groups[groups.length - 1].push(d);
   }
   return groups.map((group) => {
+    const baseline = baselineBefore(days, offset);
+    offset += group.length;
     const last = group[group.length - 1];
     const hrv = group.map((d) => d.hrv),
       resting = group.map((d) => d.resting);
     return {
       ...last,
+      baseline,
       start: group[0].date,
       hrv: mean(hrv),
       resting: mean(resting),

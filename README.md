@@ -42,6 +42,12 @@ In **Overview → Daily**, use the arrows to move by a week or tap the date rang
 
 Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day.
 
+## Personal baseline
+
+In **Daily**, compare sleep duration, HRV and resting HR with the mean of the preceding 28 local dates. Each metric needs at least 14 valid days. Missing dates do not extend the window. The signed percentage is relative to the unrounded mean. Before 6 am, partial HRV has no percentage. Today's sleep and resting HR can still change.
+
+In **Trends**, the mint line shows the corresponding rolling mean. In **1Y**, each weekly point uses the 28 dates before the first displayed date of that week. In **90D**, the bold series remains a separate seven-day mean. The baseline does not change the morning ranking.
+
 ## Workout heart rate
 
 Rebuild the iOS client and allow **Heart Rate** when reading Apple Health. In **Daily** or **Similar mornings**, open **Zones** on a workout. Check the average and maximum against the source workout. If the summary is missing, the sheet can calculate the missing values from linked samples.

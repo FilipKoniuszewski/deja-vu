@@ -13,7 +13,7 @@
 
 ## History and trends
 
-**Daily** keeps seven days in memory. Move by week or choose a date from the calendar. **Trends** reuses the visible week and reads only additional heart measurements for longer ranges. The 7D and 30D ranges show daily values. The 90D range adds a trailing seven-day mean for complete windows. The 1Y range groups 365 local dates by calendar week and reports coverage for each metric.
+**Daily** displays seven days and keeps 28 additional days of sleep and heart metrics for personal baselines. Each mean requires at least 14 valid prior days for that metric. Move by week or choose a date from the calendar. **Trends** reuses all 35 dates and reads only additional heart measurements for longer ranges. The 7D and 30D ranges show daily values. The 90D range adds a trailing seven-day mean for complete windows. The 1Y range groups 365 local dates by calendar week and reports coverage for each metric.
 
 The **Trends** view shows two compact line charts with aligned dates and independent scales. Tap a date to highlight both values, then switch to **Daily** to open the corresponding day.
 

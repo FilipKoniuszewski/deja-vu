@@ -1,3 +1,5 @@
+import { changePercent } from "./baseline";
+import type { TrendDay } from "./trends";
 import { WorkoutHeart } from "../health/WorkoutHeart";
 import { DateNavigator } from "./DateNavigator";
 
@@ -90,6 +92,7 @@ function DateLabel({
 }
 
 function Week({
+  history,
   revision,
   onJump,
   busy,
@@ -101,6 +104,7 @@ function Week({
   onTabChange: () => void;
   revision: number;
   rows: Day[];
+  history: TrendDay[];
   busy: boolean;
   onJump: (end: number, day: number) => void;
   selected: number | null;
@@ -154,7 +158,7 @@ function Week({
       {width > 0 &&
         (mode === "Trends" ? (
           <WeeklyTrends
-            days={days}
+            days={history}
             selected={selected ?? days[current].date}
             width={width}
             onSelect={onSelect}
@@ -323,6 +327,35 @@ function DayPager({
   );
 }
 
+function Comparison({
+  mean,
+  value,
+  unit,
+}: {
+  mean: number | null;
+  value: number | null;
+  unit: "ms" | "bpm" | "sleep";
+}) {
+  if (mean === null) return null;
+  const rounded = Math.round(mean);
+  const avg =
+    unit === "sleep"
+      ? Math.floor(rounded / 60) + "h " + (rounded % 60) + "m"
+      : Math.round(mean * 10) / 10 + " " + unit;
+  const change = changePercent(value, mean);
+  return (
+    <View style={s.comparison}>
+      <Text style={s.average}>28D avg {avg}</Text>
+      {change !== null && (
+        <Text style={s.change}>
+          {change > 0 ? "+" : ""}
+          {change}%
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const DayRow = memo(function DayRow({ day }: { day: Day }) {
   const {
     date,
@@ -347,6 +380,7 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
             : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min"}
         </Text>
       </View>
+      <Comparison value={minutes} mean={day.baseline.minutes} unit="sleep" />
       {source && <Text style={s.note}>Sleep · {source}</Text>}
       <View style={s.line}>
         <View style={s.metric}>
@@ -359,6 +393,11 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
             <Text style={s.tag}>HRV{partial ? " · SO FAR" : ""}</Text>
           </View>
           <Text style={s.value}>{hrv === null ? "—" : hrv + " ms"}</Text>
+          <Comparison
+            value={partial ? null : hrv}
+            mean={day.baseline.hrv}
+            unit="ms"
+          />
           {hrvSource && (
             <Text style={s.note}>
               {count} {count === 1 ? "sample" : "samples"} · {hrvSource}
@@ -377,6 +416,7 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
           <Text style={s.value}>
             {resting === null ? "—" : resting + " bpm"}
           </Text>
+          <Comparison value={resting} mean={day.baseline.resting} unit="bpm" />
           {restingSource && <Text style={s.note}>{restingSource}</Text>}
         </View>
       </View>
@@ -388,7 +428,9 @@ const DayRow = memo(function DayRow({ day }: { day: Day }) {
 });
 export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
   const [revision, setRevision] = useState(0);
-  const [rows, setRows] = useState<Day[]>([]);
+  const [data, setData] =
+    useState<Awaited<ReturnType<typeof readHealth>>>(null);
+  const rows = data?.rows ?? [];
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
@@ -404,7 +446,7 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
       if (!result) setMessage("Apple Health is unavailable on this device.");
       else {
         setRevision((v) => v + 1);
-        setRows(result.rows);
+        setData(result);
         setSelected(target ?? result.rows[0].date);
         if (result.failed.length)
           setMessage(
@@ -451,8 +493,9 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
           </Pressable>
         )}
       </View>
-      {rows.length ? (
+      {data && rows.length ? (
         <Week
+          history={data.history}
           revision={revision}
           busy={loading}
           onJump={(end, day) => load(end, day)}
@@ -545,6 +588,19 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   metricIcon: { width: 18, height: 18, tintColor: colors.muted },
+  comparison: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    columnGap: 6,
+  },
+  average: { fontSize: 12, color: colors.muted, lineHeight: 17 },
+  change: {
+    fontSize: 12,
+    color: colors.text,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
   metric: { flexGrow: 1, flexBasis: 110, gap: 4, paddingTop: 8 },
   value: {
     color: colors.text,
