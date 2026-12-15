@@ -17,7 +17,7 @@ export function workoutDuration(seconds: number) {
     .join(" ");
 }
 
-export function workoutDetails(item: Session) {
+export function workoutDetails(item: Session, includeSource = true) {
   return [
     item.meters != null &&
       (item.meters < 1000
@@ -25,7 +25,7 @@ export function workoutDetails(item: Session) {
         : (item.meters / 1000).toFixed(2) + " km"),
     item.cycling &&
       (item.watts === null ? "Avg power unavailable" : item.watts + " W avg"),
-    item.source,
+    includeSource && item.source,
   ]
     .filter(Boolean)
     .join(" · ");

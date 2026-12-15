@@ -1,7 +1,21 @@
 const levels = ["Recovery", "Easy", "Moderate", "Hard", "Very hard"] as const;
 
 // Use only observed intervals for both HR metrics. Missing time earns no points.
-export function estimateIntensity(totals: number[], seconds: number) {
+export const standard = { minimum: 0.8, gap: 30, confidence: "High" } as const;
+export const swimFallback = {
+  minimum: 0.5,
+  gap: 90,
+  confidence: "Estimated",
+} as const;
+export type Policy =
+  | typeof standard
+  | (Omit<typeof swimFallback, "gap"> & { gap: 30 | 90 });
+
+export function intensityIssue(
+  totals: number[],
+  seconds: number,
+  policy: Policy = standard,
+) {
   const duration = seconds * 1000;
   if (
     totals.length !== 5 ||
@@ -9,10 +23,22 @@ export function estimateIntensity(totals: number[], seconds: number) {
     !Number.isFinite(duration) ||
     duration <= 0
   )
-    return null;
+    return "duration" as const;
   const covered = totals.reduce((sum, ms) => sum + ms, 0);
   // Session duration is rounded to the nearest second.
-  if (covered < duration * 0.8 || covered > duration + 500) return null;
+  if (covered > duration + 500) return "duration" as const;
+  if (!covered) return "intervals" as const;
+  if (covered < duration * policy.minimum) return "coverage" as const;
+  return null;
+}
+
+export function estimateIntensity(
+  totals: number[],
+  seconds: number,
+  policy: Policy = standard,
+) {
+  if (intensityIssue(totals, seconds, policy)) return null;
+  const covered = totals.reduce((sum, ms) => sum + ms, 0);
   const weighted = totals.map((ms, i) => ms * (i + 1));
   const sum = weighted.reduce((a, b) => a + b, 0);
   const mean = sum / covered;
@@ -22,6 +48,7 @@ export function estimateIntensity(totals: number[], seconds: number) {
   };
   const index = Math.round(mean) - 1;
   return {
+    confidence: policy.confidence,
     load,
     label: levels[index],
     index,

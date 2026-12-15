@@ -15,7 +15,7 @@ flowchart TD
   I --> B
 ```
 
-A past morning qualifies when HRV is within 5 ms and sleep duration is within 30 minutes of today's values. Divide each absolute difference by its threshold and add the two results. Lower scores rank first. The more recent morning wins a tie. Rest days count toward similar mornings but do not enter the workout total.
+In the BFF demo, a past morning qualifies when HRV is within 5 ms and sleep duration is within 30 minutes of today's values. Divide each absolute difference by its threshold and add the two results. Lower scores rank first. The more recent morning wins a tie. Rest days count toward similar mornings but do not enter the workout total.
 
 ## Phase 2 · Local sleep history
 
@@ -33,7 +33,7 @@ flowchart TD
 
 Each row uses the current device time zone and covers 6 pm on the previous day through noon on the wake date, capped at the time of refresh. The latest row can be partial. These windows assume overnight sleep and may miss shift work or daytime sleep.
 
-Count unspecified, core, deep and REM intervals. Ignore awake and in-bed entries. Merge overlaps within a source and split blocks at gaps longer than 90 minutes. Gaps never count as sleep. Use the longest block by time asleep. Identify AutoSleep by name or bundle ID, then fall back to an Apple bundle ID. Within the same priority, prefer the longest block. This heuristic can select a partial AutoSleep record over a longer Apple record. Show missing data if neither is available.
+Count unspecified, core, deep and REM intervals. Subtract awake intervals from the same source and ignore in-bed entries. Merge overlaps within a source and split blocks at gaps longer than 90 minutes. Gaps never count as sleep. Use the longest block by time asleep. Identify AutoSleep by name or bundle ID, then fall back to an Apple bundle ID. Within the same priority, prefer the longest block. This heuristic can select a partial AutoSleep record over a longer Apple record. Show missing data if neither is available.
 
 ## Phase 3 · Heart metrics on the device
 
@@ -43,19 +43,19 @@ flowchart TD
   B --> C[Sleep by wake date]
   B --> D[SDNN samples in milliseconds]
   B --> E[Resting heart rate samples in bpm]
-  D --> F[Local midnight to 6 am]
-  E --> G[Local calendar day]
-  F --> H[Mean and count from one source]
-  G --> I[Latest reading from one source]
-  C --> J[Join independently by local date]
-  H --> J
+  C --> F[Selected asleep intervals with wake gaps removed]
+  D --> H[Mean HRV and individual readings]
+  F --> H
+  F --> R[Read heart rate for each visible night]
+  R --> S[Mean Sleeping HR within asleep intervals]
+  E --> I[Latest Resting HR on the local calendar day]
+  H --> J[Daily and Trends]
   I --> J
-  J --> K[Display seven days in memory on iPhone]
+  S --> K[Daily]
+  H --> L[Morning comparisons with a shared cutoff]
 ```
 
-All three queries share a refresh time. A failed query leaves the other results available. Heart readings use their local start date. Each metric independently prefers an Apple source, then the source with the most valid readings, breaking ties by bundle ID. Nonpositive or nonfinite values are excluded. Round only the final displayed values.
-
-The HRV window includes midnight and excludes 6 am. Before 6 am, the value is partial. This fixed window can include awake periods. Resting heart rate can change during the day. Keep these daily summaries out of historical morning matching until a common cutoff is defined.
+[ADR 0007](../adr/0007-sleep-aligned-heart-metrics.md) defines sample selection. Missing sleep leaves both sleep-aligned metrics unavailable. Resting HR remains independent and can change during the day.
 
 ## Phase 4 · Workout history on the device
 
@@ -86,8 +86,17 @@ flowchart TD
   B --> C[Show available statistics on the card]
   C --> D[Open Zones]
   D --> E[Query heart samples linked to this workout]
-  E --> F[Exclude invalid readings, recorded pauses and gaps over 30 seconds]
-  F --> G[Estimate time between consecutive readings]
+  E --> Q{Multiple quantities in this sample?}
+  Q -->|Yes| R[Expand series by sample UUID on iPhone]
+  Q -->|No| V[Keep the original quantity]
+  R --> W[Preserve explicit intervals and clip overlaps]
+  V --> W
+  W --> F[Exclude invalid readings and recorded pauses]
+  F --> S{Swim below 80% coverage with 30-second gaps?}
+  S -->|Yes| T[Try 50% coverage and gaps up to 90 seconds]
+  S -->|No| G
+  T --> G
+  G[Estimate time between consecutive readings]
   D --> H[Load boundaries for this activity type from Keychain]
   H --> I{Configured?}
   I -->|No| J[Enter and save the first bpm of Z2 through Z5]
@@ -95,14 +104,14 @@ flowchart TD
   J --> K
   G --> K
   K --> L[Show covered time and distribution across five zones]
-  L --> M{Consistent duration and coverage at least 80%?}
+  L --> M{Consistent duration and sufficient coverage for the selected rule?}
   M -->|Yes| N[Show time-weighted mean zone, HR intensity and time in Z4–Z5]
   M -->|Yes| P[Multiply covered minutes by zone number and sum training load points]
-  P --> Q[Display total training load in points]
+  P --> Load[Display total training load in points]
   M -->|No| O[Keep zone breakdown without intensity or load]
 ```
 
-Heart samples stay on the phone. A missing series leaves the workout and any summary statistics available. Zone estimates do not affect morning similarity.
+Heart samples stay on the phone. A missing series leaves the workout and any summary statistics available. Earlier zone estimates inform training context.
 
 ## Recent training load
 
@@ -169,18 +178,25 @@ The storage key uses the workout UUID, independently of its position in the list
 ```mermaid
 flowchart TD
   A[Selected date] --> B{Sleep and complete HRV window?}
-  B -->|No| C[Explain missing data or wait until 6 am]
+  B -->|No| C[Explain missing data or refresh after sleep ends]
   B -->|Yes| D[Tap Find similar mornings]
-  D --> E[Read prior 365 days of sleep and HRV locally]
-  E --> F[Exclude dates missing either measurement]
-  F --> G[Apply both absolute limits]
-  G --> H[Sort by normalized differences then recency]
-  H --> I[Show coverage, matched dates and signed differences]
-  I --> J[Load workouts for displayed matches]
-  J --> K[Show sessions by local start time or mark missing data]
+  D --> E[Read 365 days and extra history for prior baselines]
+  E --> F[Require sleep and complete overnight HRV]
+  F --> G[Compare relative HRV, morning resting HR and sleep]
+  F --> H{Reference has complete 3D or 7D load?}
+  F --> I[Compare ratings saved by the common morning cutoff]
+  G --> J[Weight shared signals and rank by similarity]
+  H -->|Yes| N[Score earlier sessions in background]
+  N --> O[Require a shared load window and scale weight by coverage]
+  O -->|User applies refined results| J
+  I --> J
+  J --> K[Keep up to 20 scores of 75 or higher]
+  K --> L[Show compact cards with workout summaries]
+  L -->|Expand| P[Show group scores and load same-day workout details]
+  K --> M[Compute follow-up summaries separately]
 ```
 
-The reference date is excluded. Historical sleep is clipped at the same local refresh time as the reference morning, capped at noon. HRV uses the midnight to 6 am window. A single valid HRV sample is sufficient. Limits follow the demo and still need evaluation. Check-ins, resting heart rate and workout outcomes do not influence ranking. Refreshing the seven-day panel clears results. The optional BFF demo receives no personal data.
+Search uses the same local refresh time on every date, capped at noon. Resting HR samples must end by that time. Training windows end at the start of each date. Missing optional features are omitted. No personal data reaches the demo BFF. See [ADR 5](../adr/0005-personalized-morning-similarity.md).
 
 ## Phase 8 · What happened next?
 
@@ -199,7 +215,26 @@ flowchart TD
   Pairs --> Mean[Average complete differences and display pair counts]
 ```
 
-Each difference equals the later reading minus the matched day's reading. Resting HR uses the latest daily estimate. HRV uses the midnight to 6 am mean. Follow-up sleep data is optional. Only matched dates need both sleep and HRV. Changing the horizon preserves the original ranking. A missing pair contributes neither zero nor an adjacent day's value. A resting HR query failure leaves HRV available.
+Each difference equals the later reading minus the matched day's reading. Resting HR uses the latest daily estimate. HRV requires a sleep record and an eligible SDNN reading on both dates. Changing the horizon preserves the original ranking. A missing pair contributes neither zero nor an adjacent day's value. A resting HR query failure leaves HRV available.
+
+## Training outcomes by intensity
+
+```mermaid
+flowchart TD
+  A[Open What happened next on a fixed ranking] --> B[Filter workouts to matched local start dates and deduplicate UUIDs]
+  B --> C[Reuse cached intensity or read linked HR and apply current sport zones]
+  C --> D[Group sessions by rounded mean zone]
+  C --> L[Keep the first reason a session lacks intensity]
+  L --> M[Expand Why to see counts by reason and affected sessions]
+  D --> E[Read saved satisfaction and difficulty by UUID]
+  E --> F[Show counts among saved check-ins]
+  D --> G[Assign one group to each matched day]
+  G --> H[Keep mixed, unknown and no recorded workout days separate]
+  H --> I[Use the exact paired HRV difference at the selected horizon]
+  I --> J[Show mean change and paired day count]
+```
+
+Group Recovery with Easy and Very hard with Hard. A session on a mixed day still contributes its own rating. An overnight session or unknown intensity puts the day's HRV in Unclassified. Missing workout records leave activity unknown. Changing the horizon reuses the same session summaries. Ratings and follow-up measurements never enter similarity scoring.
 
 ## History and trends on iPhone
 
@@ -211,8 +246,12 @@ flowchart TD
   R --> C
   B --> D[Reuse 35 days of heart metrics]
   D --> E{Trend range}
+  E --> V[Read one year of Cardio Fitness estimates once per Trends visit]
+  V --> Z[Latest estimate per local date with gaps]
+  Z --> Y[Daily values or weekly averages for 1Y]
+  Y --> K
   E -->|7D| F[Daily readings]
-  E -->|30D, 90D or 1Y| G[Read earlier HRV and resting HR only]
+  E -->|30D, 90D or 1Y| G[Read earlier sleep, HRV and resting HR]
   G --> H[Combine by local day in memory]
   H -->|30D| F
   H -->|90D| I[Daily readings and trailing seven-day mean]
@@ -225,8 +264,10 @@ flowchart TD
   K -->|Open Daily on an earlier date| B
 ```
 
-The reference window ends before the first displayed date of each point. Omit missing observations and incomplete HRV windows. The baseline never contributes to the observed min or max.
+VO₂ max shares the selected date and has no rolling baseline. The line bridges missing estimates without adding values or markers. A dated previous result can appear beside the daily chart.
 
-All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing readings leave gaps in the daily series and interrupt the rolling mean. The BFF receives no health samples.
+The reference window for HRV and resting HR ends before the first displayed date of each point. Omit missing observations and incomplete HRV windows. The baseline never contributes to the observed min or max.
+
+All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing HRV and resting HR readings leave gaps in the daily series and interrupt the rolling mean. The BFF receives no health samples.
 
 [Long-term product vision and data flow](target-diagram.md)

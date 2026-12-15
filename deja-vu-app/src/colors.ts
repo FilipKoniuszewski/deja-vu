@@ -8,6 +8,7 @@ export const colors = {
   accent: "#DB5227",
   accentText: "#FF8056",
   easier: "#86BFF8",
+  fitness: "#D4B6FF",
   improved: "#6BD9AE",
   unchanged: "#B0BECB",
   worsened: "#FF888B",

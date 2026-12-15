@@ -17,8 +17,11 @@ const workoutKey = (uuid: string) => "dejavu.workout.v1." + uuid;
 export async function readMorning(day: string) {
   return decode(await read(morningKey(day)));
 }
-export function writeMorning(day: string, entry: Entry | null) {
-  return write(morningKey(day), entry);
+let version = 0;
+export const morningRevision = () => version;
+export async function writeMorning(day: string, entry: Entry | null) {
+  await write(morningKey(day), entry);
+  version++;
 }
 export async function readFeedback(uuid: string) {
   return decodeFeedback(await read(workoutKey(uuid)));

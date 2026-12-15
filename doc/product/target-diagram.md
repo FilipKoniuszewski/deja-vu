@@ -2,6 +2,15 @@
 
 **Product vision** · The athlete can find a familiar situation, inspect why it matches and see what happened 1, 3 and 7 days later. The [current demo](mvp-diagram.md) covers the morning report with fictional data.
 
+## Everyday use
+
+The morning view should answer “Have I felt like this before? What did I do, and how did it go?” Before putting a number on the first screen, identify the decision it helps with. Keep the underlying measurements accessible.
+
+- **Daily** gives a quick check-in, a short description of what stands out today and a way to open familiar mornings. Keep today's workouts and feedback easy to reach.
+- **Déjà Vu report** recalls relevant experiences, what the athlete chose, how it felt and what changed the next morning. Include the number of comparable observations. If evidence is sparse, offer a specific dated example or say what is missing. Avoid ranking choices by unreliable averages.
+- **Details and Trends** retain raw metrics, baseline differences, load, zones, longer follow-ups, score components and original notes. Show technical diagnostics on demand. Surface a data issue earlier when the athlete can act on it or it materially changes the interpretation.
+- **Optional semantic search** can retrieve relevant approved notes through embeddings and Qdrant. Compute metrics and counts in code. The report should be useful before semantic search is enabled.
+
 ## From today's context to historical outcomes
 
 Solid arrows show the proposed core flow. Dotted arrows show optional features. The placement of analytics on the BFF is provisional. The first HealthKit import stays on the phone.

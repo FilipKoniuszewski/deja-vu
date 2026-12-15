@@ -121,7 +121,7 @@ function Card({ day, history }: { day: string; history: boolean }) {
   return (
     <View style={history ? s.history : s.card}>
       <View style={s.line}>
-        <Text style={s.tag}>
+        <Text style={[s.tag, history && s.historyTag]}>
           {history ? "MORNING CHECK-IN" : "TODAY  /  MORNING CHECK-IN"}
         </Text>
         {saved && !history && (
@@ -293,7 +293,16 @@ function Card({ day, history }: { day: string; history: boolean }) {
 }
 const s = StyleSheet.create({
   card: { backgroundColor: c.panel, borderRadius: 22, padding: 18, gap: 12 },
-  history: { gap: 10, paddingTop: 14 },
+  history: {
+    backgroundColor: c.background,
+    borderLeftColor: c.easier,
+    borderLeftWidth: 2,
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 4,
+    gap: 10,
+  },
+  historyTag: { color: c.easier },
   sheet: { flex: 1, backgroundColor: c.background },
   form: { padding: 22, gap: 18, paddingBottom: 52 },
   tag: {

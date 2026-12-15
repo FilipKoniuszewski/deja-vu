@@ -7,22 +7,30 @@ import {
   queryQuantitySamples,
   requestAuthorization,
 } from "@kingstinct/react-native-healthkit";
-import { cyclingPower, heartRate, readWorkouts } from "./workouts";
+import {
+  cyclingPower,
+  heartRate,
+  readWorkouts,
+  resetLoadCache,
+} from "./workouts";
 import { windows, nights, type Sample } from "../sleep/nights";
-import { heartMetrics } from "./metrics";
+import { heartMetrics, restingMetrics, sleepingHeart } from "./metrics";
 
 const sleep = "HKCategoryTypeIdentifierSleepAnalysis";
 const hrv = "HKQuantityTypeIdentifierHeartRateVariabilitySDNN";
+const vo2Max = "HKQuantityTypeIdentifierVO2Max";
 const resting = "HKQuantityTypeIdentifierRestingHeartRate";
 
 export async function readHealth(endDay?: number) {
   if (!(await isHealthDataAvailableAsync())) return null;
+  resetLoadCache();
   const powerAvailable = isObjectTypeAvailable(cyclingPower);
   await requestAuthorization({
     toRead: [
       sleep,
       hrv,
       resting,
+      vo2Max,
       heartRate,
       WorkoutTypeIdentifier,
       ...(powerAvailable ? ([cyclingPower] as const) : []),
@@ -46,7 +54,7 @@ export async function readHealth(endDay?: number) {
   const [sleepResult, hrvResult, restResult, workoutResult] =
     await Promise.allSettled([
       queryCategorySamples(sleep, options(oldest.start)),
-      queryQuantitySamples(hrv, { ...options(oldest.date), unit: "ms" }),
+      queryQuantitySamples(hrv, { ...options(oldest.start), unit: "ms" }),
       queryQuantitySamples(resting, {
         ...options(oldest.date),
         unit: "count/min",
@@ -56,23 +64,36 @@ export async function readHealth(endDay?: number) {
   const samples = sleepResult.status === "fulfilled" ? sleepResult.value : [];
   const variability = hrvResult.status === "fulfilled" ? hrvResult.value : [];
   const rates = restResult.status === "fulfilled" ? restResult.value : [];
-  const hrvDays = groupByDay(variability, oldest.date, +now + 1);
-  const rateDays = groupByDay(rates, oldest.date, +now + 1);
-  const history = nights(sleepSamples(samples), now, count)
-    .reverse()
-    .map((night) => ({
-      ...night,
-      ...heartMetrics(
-        night.date,
-        now,
-        hrvDays.get(night.date) ?? [],
-        rateDays.get(night.date) ?? [],
-      ),
-    }));
-  const rows = history
-    .slice(-7)
+  const history = summarizeNights(
+    nights(sleepSamples(samples), now, count),
+    now,
+    variability,
+    rates,
+  ).reverse();
+  // Only the visible week needs raw heart rates. Avoid fetching daytime workouts.
+  const visible = history.slice(-7);
+  const sleeping = await Promise.allSettled(
+    visible.map(async ({ intervals }) => {
+      if (!intervals.length) return sleepingHeart([], [], now);
+      const samples = await queryQuantitySamples(heartRate, {
+        limit: -1,
+        unit: "count/min",
+        filter: {
+          date: {
+            startDate: new Date(intervals[0].start),
+            endDate: new Date(intervals[intervals.length - 1].end),
+          },
+        },
+      });
+      return sleepingHeart(intervals, samples, now);
+    }),
+  );
+  const rows = visible
     .map((night, i) => ({
       ...night,
+      ...(sleeping[i].status === "fulfilled"
+        ? sleeping[i].value
+        : sleepingHeart([], [], now)),
       baseline: baselineBefore(history, baselineDays + i),
       refreshedAt: now,
       workouts:
@@ -86,7 +107,31 @@ export async function readHealth(endDay?: number) {
       [sleepResult, hrvResult, restResult, workoutResult][i].status ===
       "rejected",
   );
+  if (sleeping.some((r) => r.status === "rejected"))
+    failed.push("sleeping heart rate");
   return { rows, failed, history };
+}
+
+function summarizeNights(
+  rows: ReturnType<typeof nights>,
+  now: Date,
+  variability: Parameters<typeof heartMetrics>[2],
+  rates: Parameters<typeof heartMetrics>[3],
+) {
+  const hrvDays = groupByDay(variability, -Infinity, Infinity);
+  const rateDays = groupByDay(rates, -Infinity, Infinity);
+  return rows.map((night) => {
+    const previous = new Date(night.date);
+    previous.setDate(previous.getDate() - 1);
+    const samples = [
+      ...(hrvDays.get(+previous) ?? []),
+      ...(hrvDays.get(night.date) ?? []),
+    ];
+    return {
+      ...night,
+      ...heartMetrics(night, now, samples, rateDays.get(night.date) ?? []),
+    };
+  });
 }
 
 function sleepSamples(
@@ -113,10 +158,12 @@ export async function readEarlierMornings(
   date: number,
   count: number,
   cutoff: Date,
+  signal?: AbortSignal,
 ) {
   const batches = [];
   const end = new Date(date);
   for (let remaining = count; remaining > 0; ) {
+    if (signal?.aborted) throw new Error("Search cancelled");
     const size = Math.min(31, remaining);
     const batch = await readMorningBatch(+end, size, cutoff);
     batches.push(...batch);
@@ -139,14 +186,14 @@ async function readMorningBatch(date: number, count: number, cutoff: Date) {
     queryQuantitySamples(hrv, {
       limit: -1,
       unit: "ms",
-      filter: { date: { startDate: new Date(first.date), endDate } },
+      filter: { date: { startDate: new Date(first.start), endDate } },
     }),
   ]);
-  return nights(sleepSamples(sleepRecords), previous, count, cutoff).map(
-    (night) => ({
-      ...night,
-      ...heartMetrics(night.date, previous, hrvRecords, []),
-    }),
+  return summarizeNights(
+    nights(sleepSamples(sleepRecords), previous, count, cutoff),
+    previous,
+    hrvRecords,
+    [],
   );
 }
 
@@ -172,7 +219,7 @@ export async function readRestingHistory(start: number, end: number) {
   const groups = groupByDay(samples, start, end);
   const rates = new Map<number, number | null>();
   for (const [date, group] of groups) {
-    rates.set(date, heartMetrics(date, new Date(end), [], group).resting);
+    rates.set(date, restingMetrics(date, new Date(end), group).resting);
   }
   return rates;
 }
@@ -193,43 +240,85 @@ function groupByDay<T extends { startDate: Date }>(
   return groups;
 }
 
-// Additional trend dates need only heart measurements. The visible week is reused.
+// Use the same sleep intervals for every trend range, including the oldest night.
 export async function readTrendHistory(endExclusive: number, count: number) {
-  const dates = windows(new Date(endExclusive - 1), count).reverse();
-  if (!dates.length) return [];
+  if (!count) return [];
+  const end = new Date(endExclusive - 1);
+  const first = windows(end, count)[count - 1];
   const options = {
     limit: -1,
     filter: {
       date: {
-        startDate: new Date(dates[0].date),
+        startDate: new Date(first.start),
         endDate: new Date(endExclusive),
       },
     },
   };
-  const [variability, rates] = await Promise.allSettled([
+  const [sleepRecords, variability, rates] = await Promise.allSettled([
+    queryCategorySamples(sleep, options),
     queryQuantitySamples(hrv, { ...options, unit: "ms" }),
     queryQuantitySamples(resting, { ...options, unit: "count/min" }),
   ]);
-  if (variability.status === "rejected" && rates.status === "rejected")
+  if (
+    (sleepRecords.status === "rejected" || variability.status === "rejected") &&
+    rates.status === "rejected"
+  )
     throw new Error("Missing heart history");
-  const byDay = <T extends { startDate: Date }>(
-    result: PromiseSettledResult<readonly T[]>,
-  ) =>
-    groupByDay(
-      result.status === "fulfilled" ? result.value : [],
-      dates[0].date,
-      endExclusive,
+  const rows = nights(
+    sleepSamples(sleepRecords.status === "fulfilled" ? sleepRecords.value : []),
+    end,
+    count,
+  );
+  return summarizeNights(
+    rows,
+    end,
+    variability.status === "fulfilled" ? variability.value : [],
+    rates.status === "fulfilled" ? rates.value : [],
+  ).reverse();
+}
+
+// Full-day resting HR stays separate for follow-up reports.
+export async function readMorningRates(start: number, cutoff: Date) {
+  const samples = await queryQuantitySamples(resting, {
+    limit: -1,
+    unit: "count/min",
+    filter: { date: { startDate: new Date(start), endDate: cutoff } },
+  });
+  const groups = groupByDay(samples, start, +cutoff + 1);
+  const rates = new Map<number, number | null>();
+  for (const [date, group] of groups) {
+    const limit = new Date(date);
+    limit.setHours(
+      cutoff.getHours(),
+      cutoff.getMinutes(),
+      cutoff.getSeconds(),
+      cutoff.getMilliseconds(),
     );
-  const hrvDays = byDay(variability);
-  const rateDays = byDay(rates);
-  const end = new Date(endExclusive - 1);
-  return dates.map(({ date }) => ({
-    date,
-    ...heartMetrics(
-      date,
-      end,
-      hrvDays.get(date) ?? [],
-      rateDays.get(date) ?? [],
-    ),
-  }));
+    const eligible = group.filter((r) => +r.endDate <= +limit);
+    rates.set(date, restingMetrics(date, limit, eligible).resting);
+  }
+  return rates;
+}
+
+// Cardio fitness estimates are sparse. Read once per Trends visit for all ranges.
+export async function readCardioFitness(start: number, end: number) {
+  const samples = await queryQuantitySamples(vo2Max, {
+    unit: "ml/(kg*min)",
+    limit: -1,
+    filter: { date: { startDate: new Date(start), endDate: new Date(end) } },
+  });
+  const latest = new Map<number, { time: number; value: number }>();
+  for (const { startDate, quantity } of samples) {
+    const time = +startDate;
+    if (
+      !(time >= start && time < end) ||
+      !Number.isFinite(quantity) ||
+      quantity <= 0
+    )
+      continue;
+    const date = new Date(time).setHours(0, 0, 0, 0);
+    if ((latest.get(date)?.time ?? -Infinity) < time)
+      latest.set(date, { time, value: quantity });
+  }
+  return new Map(Array.from(latest, ([date, { value }]) => [date, value]));
 }

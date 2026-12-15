@@ -1,3 +1,4 @@
+import { Skeleton } from "../Skeleton";
 import { useEffect, useState } from "react";
 import {
   Image,
@@ -226,30 +227,37 @@ function Details({ session, close }: { session: Session; close: () => void }) {
                 </Text>
               </Pressable>
             )}
-            {!failed &&
-              (!series ? (
-                <Text style={s.note}>Loading heart samples…</Text>
-              ) : !coverage ? (
-                <Text style={s.note}>
-                  Not enough linked heart rate samples. Check Heart Rate access
-                  in Apple Health and the workout source.
-                </Text>
-              ) : (
-                <>
-                  {zones && (
-                    <ZoneDistribution
-                      seconds={session.seconds}
-                      intervals={series.intervals}
-                      zones={zones}
-                      coverage={coverage}
-                    />
-                  )}
+            {!failed && (
+              <Skeleton
+                variant="zones"
+                label="Loading heart rate zones"
+                loading={!series || (zones === undefined && !storeError)}
+              >
+                {!series ? null : !coverage ? (
                   <Text style={s.note}>
-                    {workoutDuration(Math.round(coverage / 1000))} covered ·
-                    Estimates exclude recorded pauses and gaps over 30 s.
+                    Not enough linked heart rate samples. Check Heart Rate
+                    access in Apple Health and the workout source.
                   </Text>
-                </>
-              ))}
+                ) : (
+                  <>
+                    {zones && (
+                      <ZoneDistribution
+                        seconds={session.seconds}
+                        policy={series.policy}
+                        intervals={series.intervals}
+                        zones={zones}
+                        coverage={coverage}
+                      />
+                    )}
+                    <Text style={s.note}>
+                      {workoutDuration(Math.round(coverage / 1000))} covered ·
+                      Excludes recorded pauses and gaps over {series.policy.gap}{" "}
+                      s.
+                    </Text>
+                  </>
+                )}
+              </Skeleton>
+            )}
             {zones === null && (
               <Pressable
                 accessibilityRole="button"

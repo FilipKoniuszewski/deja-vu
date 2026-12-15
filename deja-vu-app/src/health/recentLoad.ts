@@ -1,13 +1,21 @@
 import { shiftDay } from "./dayNavigation";
 import { changePercent } from "./baseline";
 
-export type LoadRecord = { start: number; end: number; points: number | null };
+export type LoadRecord = {
+  seconds?: number;
+  mean?: number;
+  estimated?: boolean;
+  start: number;
+  end: number;
+  points: number | null;
+};
 export const lookback = 35;
 
 export function loadBefore(date: number, records: LoadRecord[]) {
   function window(from: number, to: number) {
     const start = shiftDay(date, -from);
     const end = shiftDay(date, -to);
+    let estimated = false;
     let total = 0,
       measured = 0,
       sessions = 0;
@@ -16,9 +24,11 @@ export function loadBefore(date: number, records: LoadRecord[]) {
       sessions++;
       if (workout.end > date || workout.points === null) continue;
       measured++;
+      if (workout.estimated) estimated = true;
       total += workout.points;
     }
     return {
+      estimated,
       points: measured ? total : null,
       measured,
       sessions,
@@ -36,6 +46,7 @@ export function loadBefore(date: number, records: LoadRecord[]) {
     week,
     fourWeeks: window(28, 0),
     usual,
+    estimatedChange: week.estimated || prior.some((w) => w.estimated),
     change: week.complete ? changePercent(week.points, usual) : null,
   };
 }

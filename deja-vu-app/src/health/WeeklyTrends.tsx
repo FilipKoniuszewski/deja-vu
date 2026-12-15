@@ -1,3 +1,4 @@
+import { Skeleton } from "../Skeleton";
 import { baselineDays } from "./baseline";
 import { useRef, useState, useEffect, useMemo } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
@@ -24,7 +25,7 @@ type ChartProps = {
   width: number;
   onSelect: (date: number) => void;
   span: Span;
-  metric: "hrv" | "resting";
+  metric: "hrv" | "resting" | "vo2";
 };
 const tickLabel = new Intl.DateTimeFormat("en-GB", {
   month: "short",
@@ -41,35 +42,51 @@ const padding = 12;
 function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
   const origin = useRef({ x: 0, y: 0 });
   const isHrv = metric === "hrv";
-  const label = isHrv ? "HRV" : "Resting HR";
-  const color = isHrv ? c.easier : c.accentText;
-  const unit = isHrv ? "ms" : "bpm";
+  const fitness = metric === "vo2";
+  const label = fitness ? "VO₂ max" : isHrv ? "HRV" : "Resting HR";
+  const color = fitness ? c.fitness : isHrv ? c.easier : c.accentText;
+  const unit = fitness ? "mL/kg/min" : isHrv ? "ms" : "bpm";
   const day = days[current];
   const value = day[metric];
+  const previous =
+    fitness && value === null && span !== 365 ? day.lastFitness : null;
+  const display = previous
+    ? previous.value.toFixed(1) + " " + unit
+    : value === null
+      ? "—"
+      : (fitness ? value.toFixed(1) : value) + " " + unit;
+  const lastLabel = previous
+    ? "Last · " + dateLabel.format(previous.date)
+    : null;
   const values = useMemo(() => days.map((d) => d[metric]), [days, metric]);
   const { chart, smooth, reference } = useMemo(() => {
-    const averages = days.map((d) => d.baseline[metric]);
+    const averages =
+      metric === "vo2" ? [] : days.map((d) => d.baseline[metric]);
     const domain = [...values, ...averages];
     const draw = (series: (number | null)[]) =>
-      plot(series, width, height, isHrv ? 20 : 10, domain);
+      plot(series, width, height, fitness ? 4 : isHrv ? 20 : 10, domain, {
+        connectGaps: fitness,
+      });
     return {
       chart: draw(values),
-      smooth: span === 90 ? draw(movingMean(values)) : null,
-      reference: draw(averages),
+      smooth: !fitness && span === 90 ? draw(movingMean(values)) : null,
+      reference: fitness ? null : draw(averages),
     };
-  }, [days, metric, values, width, isHrv, span]);
-  const average = day.baseline[metric];
+  }, [days, metric, values, width, isHrv, fitness, span]);
+  const average = metric === "vo2" ? null : day.baseline[metric];
   const detail =
     span === 365
-      ? (isHrv ? day.hrvDays : day.restingDays) + " of " + day.length + " days"
+      ? (fitness ? day.vo2Days : isHrv ? day.hrvDays : day.restingDays) +
+        " of " +
+        day.length +
+        " days"
       : isHrv
-        ? day.count +
-          " " +
-          (day.count === 1 ? "sample" : "samples") +
-          (day.partial ? " · Partial" : "")
-        : day.date === new Date().setHours(0, 0, 0, 0)
+        ? day.partial
+          ? "Partial"
+          : null
+        : !fitness && day.date === new Date().setHours(0, 0, 0, 0)
           ? "So far today"
-          : "Daily reading";
+          : null;
   function selectAt(x: number) {
     const i = Math.min(
       days.length - 1,
@@ -81,15 +98,19 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
     <View style={s.card}>
       <View style={s.line}>
         <View style={s.heading}>
-          <Image
-            accessible={false}
-            style={[s.icon, { tintColor: color }]}
-            source={
-              isHrv
-                ? require("../../assets/icons/variability.png")
-                : require("../../assets/icons/heart.png")
-            }
-          />
+          {fitness ? (
+            <Text style={{ color, fontSize: 18, fontWeight: "700" }}>↗</Text>
+          ) : (
+            <Image
+              accessible={false}
+              style={[s.icon, { tintColor: color }]}
+              source={
+                isHrv
+                  ? require("../../assets/icons/variability.png")
+                  : require("../../assets/icons/heart.png")
+              }
+            />
+          )}
           <Text style={s.name}>{label}</Text>
         </View>
         {chart && (
@@ -103,10 +124,12 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
         )}
       </View>
       <View style={s.line}>
-        <Text style={[s.value, { color }]}>
-          {value === null ? "—" : value + " " + unit}
-        </Text>
-        <Text style={s.note}>{value === null ? "No reading" : detail}</Text>
+        <Text style={[s.value, { color }]}>{display}</Text>
+        {(value === null || detail) && (
+          <Text style={s.note}>
+            {lastLabel ?? (value === null ? "No reading" : detail)}
+          </Text>
+        )}
       </View>
       {chart && reference && (
         <Text style={s.note}>
@@ -128,7 +151,11 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
               text:
                 dateLabel.format(day.date) +
                 ", " +
-                (value === null ? "No reading" : value + " " + unit),
+                (lastLabel
+                  ? lastLabel + ", " + display
+                  : value === null
+                    ? "No reading"
+                    : display),
             }}
             accessibilityActions={[
               { name: "increment" },
@@ -184,7 +211,11 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
                       position: "absolute",
                       height: line === 2 ? 1.5 : line ? 2.5 : 2,
                       opacity:
-                        line === 2 ? 0.76 : span === 90 && !line ? 0.34 : 1,
+                        line === 2
+                          ? 0.76
+                          : span === 90 && !fitness && !line
+                            ? 0.34
+                            : 1,
                       backgroundColor: line === 2 ? c.improved : color,
                       width: seg.width,
                       top: seg.top,
@@ -197,7 +228,17 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
               {chart.points.map((point, i) => {
                 if (!point) return null;
                 const radius =
-                  current === i ? 7 : span === 7 ? 4 : span === 30 ? 2.5 : 1.5;
+                  current === i
+                    ? 7
+                    : fitness
+                      ? span === 7
+                        ? 4
+                        : 3
+                      : span === 7
+                        ? 4
+                        : span === 30
+                          ? 2.5
+                          : 1.5;
                 return (
                   <View
                     key={i}
@@ -256,6 +297,29 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
   } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
+  const [fitness, setFitness] = useState<{
+    base: TrendDay[];
+    values: Map<number, number> | null;
+  }>();
+  const [fitnessAttempt, retryFitness] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const end = shiftDay(days[days.length - 1].date, 1);
+    import("./readHealth")
+      .then(({ readCardioFitness }) =>
+        readCardioFitness(shiftDay(end, -365), Math.min(end, Date.now() + 1)),
+      )
+      .then((values) => {
+        if (active) setFitness({ base: days, values });
+      })
+      .catch(() => {
+        if (active) setFitness({ base: days, values: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [days, fitnessAttempt]);
+  const estimates = fitness?.base === days ? fitness.values : undefined;
   const need = span + baselineDays - days.length;
   const available = extra?.base === days ? extra.items.length : 0;
   const loading = available < need;
@@ -283,8 +347,9 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
           : days,
         span === 365,
         baselineDays,
+        estimates ?? undefined,
       ),
-    [days, extra, need, span],
+    [days, extra, need, span, estimates],
   );
   const idx = points.findIndex(
     (d) => d.start <= selected && selected <= d.date,
@@ -314,37 +379,60 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
           </Pressable>
         ))}
       </View>
-      {loading ? (
-        <View style={{ minHeight: 450 }}>
-          {failed ? (
-            <Pressable
-              style={s.range}
-              onPress={() => retry(attempt + 1)}
-              accessibilityRole="button"
-            >
-              <Text style={s.note}>Couldn’t load trends. Tap to retry.</Text>
-            </Pressable>
-          ) : (
-            <Text style={s.note}>Loading heart history…</Text>
-          )}
-        </View>
+      {loading && failed ? (
+        <Pressable
+          style={s.range}
+          onPress={() => retry(attempt + 1)}
+          accessibilityRole="button"
+        >
+          <Text style={s.note}>Couldn’t load trends. Tap to retry.</Text>
+        </Pressable>
       ) : (
-        <>
-          <Text accessibilityRole="header" style={s.date}>
-            {span === 365 ? tickLabel.format(day.start) + " – " : ""}
-            {dateLabel.format(day.date)}
-          </Text>
-          {span === 90 && (
-            <Text style={s.note}>
-              Daily readings · Bold line shows a 7-day mean
-            </Text>
+        <Skeleton
+          variant="trends"
+          loading={loading}
+          label="Loading heart history"
+        >
+          {loading ? null : (
+            <>
+              <Text accessibilityRole="header" style={s.date}>
+                {span === 365 ? tickLabel.format(day.start) + " – " : ""}
+                {dateLabel.format(day.date)}
+              </Text>
+              {span === 90 && (
+                <Text style={s.note}>
+                  7-day mean for HRV and resting HR in bold
+                </Text>
+              )}
+              {span === 365 && (
+                <Text style={s.note}>Weekly averages · Monday to Sunday</Text>
+              )}
+              <Chart {...props} metric="hrv" />
+              <Chart {...props} metric="resting" />
+              <Skeleton
+                loading={estimates === undefined}
+                label="Loading VO₂ max"
+              >
+                {estimates === null ? (
+                  <Pressable
+                    style={s.range}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setFitness(undefined);
+                      retryFitness((v) => v + 1);
+                    }}
+                  >
+                    <Text style={s.note}>
+                      Couldn’t load VO₂ max. Tap to retry.
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Chart {...props} metric="vo2" />
+                )}
+              </Skeleton>
+            </>
           )}
-          {span === 365 && (
-            <Text style={s.note}>Weekly averages · Monday to Sunday</Text>
-          )}
-          <Chart {...props} metric="hrv" />
-          <Chart {...props} metric="resting" />
-        </>
+        </Skeleton>
       )}
     </>
   );

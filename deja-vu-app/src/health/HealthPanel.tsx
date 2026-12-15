@@ -51,7 +51,9 @@ function Workouts({ sessions }: { sessions: Day["workouts"] }) {
             </Text>
             <Text style={s.label}>{workoutDuration(item.seconds)}</Text>
           </View>
-          <Text style={s.note}>{workoutDetails(item)}</Text>
+          {(item.meters != null || item.cycling) && (
+            <Text style={s.note}>{workoutDetails(item, false)}</Text>
+          )}
           <WorkoutHeart session={item} />
           <WorkoutCheckIn session={item} />
         </View>
@@ -97,6 +99,8 @@ function Week({
   history,
   revision,
   onJump,
+  mode,
+  setMode,
   busy,
   onTabChange,
   rows,
@@ -107,6 +111,8 @@ function Week({
   revision: number;
   rows: Day[];
   history: TrendDay[];
+  mode: "Daily" | "Trends";
+  setMode: (mode: "Daily" | "Trends") => void;
   busy: boolean;
   onJump: (end: number, day: number) => void;
   selected: number | null;
@@ -119,7 +125,6 @@ function Week({
 
   const end = days[days.length - 1].date;
   const [width, setWidth] = useState(0);
-  const [mode, setMode] = useState<"Daily" | "Trends">("Daily");
   return (
     <View
       style={{ gap: 12 }}
@@ -365,6 +370,62 @@ function Comparison({
   );
 }
 
+function DataSources({ day }: { day: Day }) {
+  const [open, setOpen] = useState(false);
+  const { source, hrvSource, count, restingSource, workouts } = day;
+  const lines = [
+    source && "Sleep · " + source,
+    ...day.intervals.map(
+      ({ start, end }) => clock.format(start) + " – " + clock.format(end),
+    ),
+    day.sleepingSource &&
+      "Sleeping HR · " +
+        day.sleepingSource +
+        " · " +
+        day.sleepingCount +
+        (day.sleepingCount === 1 ? " sample" : " samples"),
+    hrvSource &&
+      "HRV · " +
+        hrvSource +
+        " · " +
+        count +
+        (count === 1 ? " sample" : " samples"),
+    ...day.hrvReadings.map(
+      ({ time, ms }) =>
+        clock.format(time) + " · " + Number(ms.toFixed(2)) + " ms",
+    ),
+    restingSource && "Resting HR · " + restingSource,
+    ...(workouts ?? []).map(
+      (item) =>
+        item.source &&
+        clock.format(item.start) + " " + item.activity + " · " + item.source,
+    ),
+  ].filter(Boolean);
+  if (!lines.length) return null;
+  return (
+    <View style={{ gap: 4 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={{
+          minHeight: 44,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Text style={s.note}>Data sources {open ? "−" : "+"}</Text>
+      </Pressable>
+      {open &&
+        lines.map((line, i) => (
+          <Text key={i} style={s.note}>
+            {line}
+          </Text>
+        ))}
+    </View>
+  );
+}
+
 const DayRow = memo(function DayRow({
   day,
   load,
@@ -372,17 +433,7 @@ const DayRow = memo(function DayRow({
   day: Day;
   load: RecentLoad | null | undefined;
 }) {
-  const {
-    date,
-    minutes,
-    source,
-    hrv,
-    resting,
-    count,
-    hrvSource,
-    restingSource,
-    partial,
-  } = day;
+  const { date, minutes, hrv, resting, partial } = day;
   return (
     <View style={s.row}>
       <View style={s.line}>
@@ -395,8 +446,15 @@ const DayRow = memo(function DayRow({
             : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min"}
         </Text>
       </View>
-      <Comparison value={minutes} mean={day.baseline.minutes} unit="sleep" />
-      {source && <Text style={s.note}>Sleep · {source}</Text>}
+      <View style={s.line}>
+        <Comparison value={minutes} mean={day.baseline.minutes} unit="sleep" />
+        {minutes !== null && (
+          <Text style={s.note}>
+            Sleeping HR · {day.sleeping === null ? "—" : day.sleeping + " bpm"}
+          </Text>
+        )}
+      </View>
+
       <View style={s.line}>
         <View style={s.metric}>
           <View style={s.metricHeading}>
@@ -413,11 +471,6 @@ const DayRow = memo(function DayRow({
             mean={day.baseline.hrv}
             unit="ms"
           />
-          {hrvSource && (
-            <Text style={s.note}>
-              {count} {count === 1 ? "sample" : "samples"} · {hrvSource}
-            </Text>
-          )}
         </View>
         <View style={s.metric}>
           <View style={s.metricHeading}>
@@ -432,13 +485,12 @@ const DayRow = memo(function DayRow({
             {resting === null ? "—" : resting + " bpm"}
           </Text>
           <Comparison value={resting} mean={day.baseline.resting} unit="bpm" />
-          {restingSource && <Text style={s.note}>{restingSource}</Text>}
         </View>
       </View>
       <RecentLoadRow load={load} />
       <MorningCheckIn date={date} />
       <Workouts sessions={day.workouts} />
-      <SimilarMornings day={day} />
+      <SimilarMornings day={day} load={load} />
     </View>
   );
 });
@@ -450,6 +502,8 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
+  const [mode, setMode] = useState<"Daily" | "Trends">("Daily");
+  const dailyRow = rows.find((row) => row.date === selected) ?? rows[0];
   async function load(end?: number, target?: number) {
     if (loading) return;
     onTabChange();
@@ -493,9 +547,6 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
   }
   return (
     <View style={s.panel}>
-      <Text style={[s.tag, { color: colors.accentText }]}>
-        APPLE HEALTH / ON DEVICE
-      </Text>
       <View style={s.line}>
         <Text style={s.title}>Overview</Text>
         {!!rows.length && selected !== new Date().setHours(0, 0, 0, 0) && (
@@ -511,6 +562,8 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
       </View>
       {data && rows.length ? (
         <Week
+          mode={mode}
+          setMode={setMode}
           history={data.history}
           revision={revision}
           busy={loading}
@@ -552,6 +605,9 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
                 : "READ HEALTH DATA"}
           </Text>
         </Pressable>
+      )}
+      {mode === "Daily" && dailyRow && (
+        <DataSources key={dailyRow.date} day={dailyRow} />
       )}
     </View>
   );

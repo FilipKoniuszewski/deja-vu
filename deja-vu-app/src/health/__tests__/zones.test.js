@@ -70,3 +70,77 @@ test("compact zone times round before splitting minutes and hours", () => {
   expect(zoneDuration(3599999)).toBe("1:00:00");
   expect(zoneDuration(3902000)).toBe("1:05:02");
 });
+
+test("swimming uses strict readings first and keeps pauses and long gaps out", async () => {
+  const { selectIntervals } = await import("../zones");
+  const { estimateIntensity } = await import("../intensity");
+  function swim(times, duration, events = []) {
+    const source = heartSeries(
+      times.map((t) => sample(t, 120)),
+      0,
+      500000,
+      events,
+      90,
+    );
+    const { intervals, policy } = selectIntervals(
+      source.intervals,
+      duration,
+      true,
+    );
+    return estimateIntensity(timeInZones(intervals, limits), duration, policy);
+  }
+  const clean = swim([0, 30, 60, 90, 120, 150, 180, 210, 240, 300], 300);
+  expect(clean.confidence).toBe("High");
+  expect(clean.load.points).toBe(8);
+  expect(swim([0, 30, 60], 120).confidence).toBe("Estimated");
+  expect(swim([0, 90], 181)).toBeNull();
+  expect(swim([0, 91], 120)).toBeNull();
+  expect(
+    swim([0, 90], 120, [
+      { time: 10000, paused: true },
+      { time: 70000, paused: false },
+    ]),
+  ).toBeNull();
+  expect(swim([], 120)).toBeNull();
+  expect(swim([0, 60, 120], 120).confidence).toBe("Estimated");
+});
+
+test("continuous HR intervals keep their duration even if longer than a point gap", async () => {
+  const { selectIntervals } = await import("../zones");
+  const series = heartSeries(
+    [{ ...sample(0, 120), measuredUntil: 120000 }],
+    0,
+    120000,
+    [],
+    90,
+  );
+  const selected = selectIntervals(series.intervals, 120, true);
+  expect(selected.policy.confidence).toBe("High");
+  expect(timeInZones(selected.intervals, limits)).toEqual([0, 120000, 0, 0, 0]);
+});
+test("coalesced readings are clipped to workout bounds and never count pauses or overlaps twice", () => {
+  const series = heartSeries(
+    [
+      { ...sample(-10, 120), measuredUntil: 90000 },
+      { ...sample(60, 150), measuredUntil: 140000 },
+    ],
+    0,
+    120000,
+    [
+      { time: 10000, paused: true },
+      { time: 30000, paused: false },
+    ],
+  );
+  expect(timeInZones(series.intervals, limits)).toEqual([
+    0, 40000, 0, 60000, 0,
+  ]);
+});
+test("a measured span never fills the gap to a distant next measurement", () => {
+  const series = heartSeries(
+    [{ ...sample(0, 120), measuredUntil: 40000 }, sample(90, 145)],
+    0,
+    150000,
+    [],
+  );
+  expect(timeInZones(series.intervals, limits)).toEqual([0, 40000, 0, 0, 0]);
+});

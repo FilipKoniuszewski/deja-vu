@@ -5,6 +5,7 @@ export function plot(
   height: number,
   minSpan: number,
   domain = values,
+  { connectGaps = false } = {},
 ) {
   const observed = values.filter((value): value is number => value !== null);
   if (!observed.length) return null;
@@ -24,8 +25,12 @@ export function plot(
         },
   );
   const segments = points.flatMap((p, i) => {
-    const next = points[i + 1];
-    if (!p || !next) return [];
+    if (!p) return [];
+    let j = i + 1;
+    // Bridge only the drawn line. Keep empty slots for selection and averages.
+    if (connectGaps) while (points[j] === null) j++;
+    const next = points[j];
+    if (!next) return [];
     const dx = next.x - p.x,
       dy = next.y - p.y;
     const length = Math.hypot(dx, dy);
@@ -64,23 +69,43 @@ function mean(values: (number | null)[]) {
     : null;
 }
 
-export function trendPoints(days: TrendDay[], weekly: boolean, offset = 0) {
+export function trendPoints(
+  days: TrendDay[],
+  weekly: boolean,
+  offset = 0,
+  fitness?: ReadonlyMap<number, number>,
+) {
   const groups: TrendDay[][] = [];
   for (const d of days.slice(offset)) {
     if (!weekly || !groups.length || new Date(d.date).getDay() === 1)
       groups.push([]);
     groups[groups.length - 1].push(d);
   }
+  let lastFitness: { date: number; value: number } | null = null;
+  if (fitness && groups.length) {
+    for (const [date, value] of fitness) {
+      if (date < groups[0][0].date && (!lastFitness || date > lastFitness.date))
+        lastFitness = { date, value };
+    }
+  }
   return groups.map((group) => {
     const baseline = baselineBefore(days, offset);
     offset += group.length;
     const last = group[group.length - 1];
+    const estimates = group.map(({ date }) => {
+      const value = fitness?.get(date) ?? null;
+      if (value !== null) lastFitness = { date, value };
+      return value;
+    });
     const hrv = group.map((d) => d.hrv),
       resting = group.map((d) => d.resting);
     return {
       ...last,
       baseline,
       start: group[0].date,
+      vo2: mean(estimates),
+      vo2Days: estimates.filter((v) => v !== null).length,
+      lastFitness,
       hrv: mean(hrv),
       resting: mean(resting),
       length: group.length,

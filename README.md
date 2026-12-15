@@ -1,14 +1,30 @@
 # Déjà Vu
 
-Select a date under **Overview** and tap **Find similar mornings**. The app reads sleep and HRV for the preceding 365 calendar days on demand. It ranks earlier mornings on the phone and shows differences from the selected date. The provisional limits are ±5 ms of HRV and ±30 minutes of sleep. Workouts for each matched date load as you scroll. They do not affect the ranking. A missing workout does not establish a rest day. Tap **Refresh data** to clear cached results.
+Select a date under **Overview** and tap **Find similar mornings**. The app searches the preceding 365 calendar days locally. It shows up to 20 mornings scoring at least 75/100. Compare the available Body, Sleep, Training and Check-in scores. The first results use morning measurements and available ratings. Expand a card for differences and full workout details. When the reference has complete three-day or seven-day load, the app checks prior training in the background. Select **Show matches with training context** to apply the updated ranking without interrupting the current list. The score measures similarity, not the probability of an outcome.
+
+Open **Data sources** below **Refresh data** in **Daily** to inspect the sleep intervals, individual HRV timestamps and values, Sleeping HR sample count, and sources for heart readings and workouts.
+
+Use **Refresh data** after new readings or a morning check-in. The comparison cutoff is the refresh time capped at noon. Each result uses only earlier training history. Reopening a completed search can reuse its refined results until a refresh or a change to ratings or zones. See [personalized similarity](doc/adr/0005-personalized-morning-similarity.md) for scoring and missing data rules.
+
+For UI changes, follow the [everyday use principles](doc/product/target-diagram.md#everyday-use).
 
 Use English for all interface copy, code comments, documentation, diagrams and architecture decision records.
 
 ## What happened next?
 
-In **Similar mornings**, expand **What happened next?** and choose **+1 day**, **+3 days** or **+7 days**. The report compares each matched day with the exact local date that many days later. The reference date and all later dates are excluded. Open a different horizon to see how coverage changes.
+In **Similar mornings**, tap **View 20 mornings** below the report to browse individual dates. The count varies with the results. Each date can include multiple workouts. The list starts collapsed on each search. The short report counts workouts on matched dates and summarizes next-morning HRV across all matched dates with paired readings. It requires at least three pairs to describe direction and shows all counts if no direction has a majority. This summary stays on the next morning when you change the detailed comparison.
+
+In **Similar mornings**, expand **What happened next?** for the next-day comparison. Tap **More dates +** to choose **+3 days** or **+7 days**. Workout counts and feedback always refer to the matched dates. The report compares each matched day with the exact local date that many days later. The reference date and all later dates are excluded. Open a different horizon to see how coverage changes.
 
 Each metric shows the mean of the paired differences and the number of usable pairs out of all matches. Check individual before and after values below each workout list. A missing measurement leaves a gap for that metric. The summary includes all matched days regardless of training and cannot establish a workout's effect.
+
+### Workouts on matched days
+
+Expand **What happened next?** to see how matched sessions were rated. Easy includes Recovery, Moderate stands alone and Hard includes Very hard. Satisfaction and difficulty counts appear only for groups with saved version 2 responses. Missing, skipped and legacy ratings never count as negative responses.
+
+Open **Data quality** below the workout groups for estimates and missing intensity counts. Expand a reason to see dates, activities and, for low coverage, the measured percentage. Each session appears under its first blocking reason. If sport zones are missing, open **Zones** on a workout of that type. No usable readings can reflect either a missing association or limited Health access. A workout average alone cannot determine time in zones.
+
+HRV is averaged over matched **days** with both readings at the selected horizon. Each day contributes once. Different intensity groups on one date produce a Mixed day. Unknown intensity or a workout crossing midnight makes the day Unclassified. A date without recorded workouts is separate from all intensity groups. These observations cannot establish the effect of a workout.
 
 ## Morning check-in
 
@@ -28,25 +44,29 @@ bun install
 bun run run:ios
 ```
 
-Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability, Resting Heart Rate, Heart Rate, Workouts and, where available, Cycling Power. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
+The [local Swift module](doc/adr/0006-swift-healthkit-series.md) in `modules/workout-heart` reads historical heart rate series. For an existing iOS project, run `(cd ios && pod install --no-repo-update)` from the app directory before rebuilding. A Metro reload alone keeps the old reader. Verify an older workout in **Daily → Zones**, then compare the same reference date and ranking in **What happened next?**. Check exact dates as the refined ranking can change when more workouts qualify.
 
-Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from midnight up to 6 am from the displayed source. For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
+Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability, Resting Heart Rate, Heart Rate, Cardio Fitness (VO₂ max), Workouts and, where available, Cycling Power. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
+
+Tap a date to open its details. Swipe right on the daily metrics to move back one day or left to move forward. The latest day is on the right. Compare sleep with AutoSleep. For HRV, compare the sample count and mean against individual Apple Health SDNN entries from the displayed source during the listed sleep intervals. Sleeping HR averages heart rate samples during those same intervals. Both metrics require sleep records. See [ADR 0007](doc/adr/0007-sleep-aligned-heart-metrics.md). For resting heart rate, check the last entry for that date. Tap **Refresh data** after new samples arrive. Missing permissions can look like missing data. See the [selection rules](doc/product/mvp-diagram.md).
 
 In **Overview → Daily**, use the arrows to move by a week or tap the date range to open the calendar. A dot marks days with recorded workouts. Choose **Today** to return to the latest week.
 
-**Trends** ends at the rightmost day of the displayed week. Tap or drag across either chart to inspect both metrics. Switch to **Daily** to open that date. Selecting a weekly point opens the last displayed day of that week. Each chart has its own scale. Gaps indicate missing readings.
+**Trends** ends at the rightmost day of the displayed week. Tap or drag across a chart to inspect all three metrics. Switch to **Daily** to open that date. Selecting a weekly point opens the last displayed day of that week. Each chart has its own scale. HRV and resting HR lines break at missing readings.
 
-- **7D** and **30D** show daily HRV and resting heart rate.
-- **90D** adds a trailing mean where all seven daily readings are available.
+- **7D** and **30D** show daily HRV, resting heart rate and VO₂ max.
+- **90D** adds a trailing mean for HRV and resting HR where all seven daily readings are available.
 - **1Y** groups 365 days by Monday–Sunday weeks. The first and last weeks may be shorter. Each metric shows how many days contributed to its mean.
+
+**VO₂ max** uses the latest valid Cardio Fitness estimate per local day from Apple Health. On days without an estimate, **Last** identifies the latest available value on or before that date within the loaded year. The line connects consecutive estimates across gaps. Only observed dates have markers. The annual view averages only measured days per week.
 
 Within each day, compare the workout list with Apple Health. Check a day with multiple sessions, a day without any and a cycling workout with power data. Confirm sport, local start time, duration, distance and source. Refresh twice to check that sessions do not accumulate. A missing workout does not confirm a rest day.
 
 ## Personal baseline
 
-In **Daily**, compare sleep duration, HRV and resting HR with the mean of the preceding 28 local dates. Each metric needs at least 14 valid days. Missing dates do not extend the window. The signed percentage is relative to the unrounded mean. Before 6 am, partial HRV has no percentage. Today's sleep and resting HR can still change.
+In **Daily**, compare sleep duration, HRV and resting HR with the mean of the preceding 28 local dates. Each metric needs at least 14 valid days. Missing dates do not extend the window. The signed percentage is relative to the unrounded mean. When the sleep interval reaches the refresh time, partial HRV has no percentage. Today's sleep and resting HR can still change.
 
-In **Trends**, the mint line shows the corresponding rolling mean. In **1Y**, each weekly point uses the 28 dates before the first displayed date of that week. In **90D**, the bold series remains a separate seven-day mean. The baseline does not change the morning ranking.
+In **Trends**, the mint line shows the corresponding rolling mean. In **1Y**, each weekly point uses the 28 dates before the first displayed date of that week. In **90D**, the bold series remains a separate seven-day mean. Morning matching computes its own baselines at a common local cutoff.
 
 ## Workout heart rate
 
@@ -54,13 +74,15 @@ Rebuild the iOS client and allow **Heart Rate** when reading Apple Health. In **
 
 Choose **Set cycling zones** or **Set running zones** and enter the first bpm for Z2 through Z5. Save, reopen the sheet, and check another sport to verify the settings are independent. **Edit** updates the boundaries for all sessions of that type, including older ones. No thresholds are assumed.
 
-Each bar shows the percentage of covered time in one zone, from Z5 down to Z1. Durations use m:ss or h:mm:ss. Recorded pauses, intervals over 30 seconds and time outside the first and last linked readings are excluded. A summary can exist without enough samples for a breakdown. [Calculation and storage decision](doc/adr/0004-workout-heart-rate.md)
+Each bar shows the percentage of covered time in one zone, from Z5 down to Z1. Durations use m:ss or h:mm:ss. Recorded pauses and time outside the linked measurements are excluded. Explicit continuous readings retain their measured span. The normal gap limit is 30 seconds. A summary can exist without enough samples for a breakdown. [Calculation and storage decision](doc/adr/0004-workout-heart-rate.md)
 
 ### HR intensity and training load
 
 Open **Zones** to see a provisional estimate for a single workout. The app weights each zone number by covered time and rounds the mean to the nearest zone, with ties going up. Z1 through Z5 map to Recovery, Easy, Moderate, Hard and Very hard. The label describes heart rate intensity only. Check the separate time in Z4–Z5 for intervals that the mean can hide.
 
-The estimate requires at least 80% coverage and consistent duration. The cutoff is a product assumption. Current sport settings apply even to older sessions. Power, daily load, subjective feedback and morning matching remain independent.
+**High** means at least 80% coverage with gaps of at most 30 seconds. Only swimming gets a second pass with at least 50% coverage and gaps of at most 90 seconds. Successful second passes show **Estimated** in Zones, count toward the estimated swim total in What happened next and flag affected weekly loads. The earlier reading represents each accepted interval. No readings means no classification. These experimental cutoffs measure data coverage only.
+
+In refined morning matching, HR-based features that include estimated swims receive half weight. Duration and session count retain their usual weights. Current sport settings apply even to older sessions. Prior workout intensity contributes to training context when available.
 
 **Training load** awards one point per covered minute for each zone level. For example, 30 minutes entirely in Z2 earn 60 points and three hours earn 360. Both sessions have the same HR intensity. Only observed intervals count, so missing coverage may reduce the score. Totals use full precision before display rounding. This provisional score describes one workout and does not estimate recovery or account for power.
 
@@ -70,7 +92,7 @@ In **Daily**, **7D Training Load** sums estimated points from the seven local ca
 
 **vs usual** compares this week with the mean of the four preceding, non-overlapping weeks. Each of the five weeks needs a recorded workout and a score for every recorded session. A missing profile, insufficient heart rate coverage or an unfinished session at midnight prevents a full comparison. A fraction such as **3/4 workouts** marks a subtotal. No recorded workouts means unknown load.
 
-Current zone settings apply to all dates. Saving zones recalculates the row. This is a descriptive estimate and does not change similar morning rankings.
+Current zone settings apply to all dates. Saving zones recalculates the row. Complete prior windows contribute to similar morning rankings.
 
 ## Post-workout check-in
 

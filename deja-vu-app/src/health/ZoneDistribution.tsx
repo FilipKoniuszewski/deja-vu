@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { colors as c } from "../colors";
 import { workoutDuration, zoneDuration } from "./formatWorkout";
-import { estimateIntensity } from "./intensity";
+import { estimateIntensity, type Policy } from "./intensity";
 import { timeInZones, type Boundaries, type Interval } from "./zones";
 
 export const zoneColors = [
@@ -23,11 +23,13 @@ export const zoneColors = [
 
 export function ZoneDistribution({
   seconds,
+  policy,
   intervals,
   zones,
   coverage,
 }: {
   seconds: number;
+  policy: Policy;
   intervals: Interval[];
   zones: Boundaries;
   coverage: number;
@@ -59,7 +61,7 @@ export function ZoneDistribution({
   }, [progress]);
 
   const totals = timeInZones(intervals, zones);
-  const intensity = estimateIntensity(totals, seconds);
+  const intensity = estimateIntensity(totals, seconds, policy);
   return (
     <View style={s.list}>
       {intensity ? (
@@ -76,6 +78,10 @@ export function ZoneDistribution({
               {zoneDuration(intensity.highTime)} in Z4–Z5
             </Text>
           </View>
+          <Text style={s.detail}>
+            Confidence · {intensity.confidence} ·{" "}
+            {Math.min(100, Math.floor(coverage / (seconds * 10)))}% HR coverage
+          </Text>
           <View style={[s.summaryLine, s.load]}>
             <Text style={s.caption}>TRAINING LOAD</Text>
             <Text style={[s.level, { color: c.text }]}>
@@ -86,7 +92,8 @@ export function ZoneDistribution({
       ) : (
         <Text style={s.detail}>
           HR intensity and training load unavailable. Estimates require
-          consistent timing and at least 80% coverage.
+          consistent timing and at least {Math.round(policy.minimum * 100)}%
+          coverage.
         </Text>
       )}
       {[4, 3, 2, 1, 0].map((i) => {

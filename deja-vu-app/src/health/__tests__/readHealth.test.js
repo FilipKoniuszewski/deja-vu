@@ -1,5 +1,10 @@
 import "../../__tests__/secureStoreMock";
 import { expect, mock, test } from "bun:test";
+let reader = null;
+mock.module("expo", () => ({
+  requireOptionalNativeModule: (name) =>
+    name === "WorkoutHeart" ? reader : null,
+}));
 const startDate = new Date();
 startDate.setHours(0, 0, 0, 0);
 const sourceRevision = {
@@ -12,22 +17,35 @@ const queryQuantitySamples = mock(async (type, { unit }) => {
 });
 const queryWorkoutSamples = mock(async () => []);
 const isObjectTypeAvailable = mock(() => true);
+const queryCategorySamples = mock(async () => [
+  {
+    startDate: new Date(+startDate - 3600000),
+    endDate: startDate,
+    sourceRevision,
+    value: 1,
+  },
+]);
+const sleepAround = ({ startDate }) => ({
+  startDate: new Date(+startDate - 3600000),
+  endDate: new Date(+startDate + 3600000),
+  sourceRevision,
+  value: 1,
+});
 mock.module("@kingstinct/react-native-healthkit", () => ({
   queryWorkoutSamples,
   isObjectTypeAvailable,
   WorkoutTypeIdentifier: "HKWorkoutTypeIdentifier",
   WorkoutEventType: { pause: 1, resume: 2, motionPaused: 5, motionResumed: 6 },
-  WorkoutActivityType: { cycling: 13, 13: "cycling", 37: "running" },
+  WorkoutActivityType: {
+    swimming: 46,
+    46: "swimming",
+    cycling: 13,
+    13: "cycling",
+    37: "running",
+  },
   isHealthDataAvailableAsync: async () => true,
   requestAuthorization,
-  queryCategorySamples: async () => [
-    {
-      startDate: new Date(+startDate - 3600000),
-      endDate: startDate,
-      sourceRevision,
-      value: 1,
-    },
-  ],
+  queryCategorySamples,
   queryQuantitySamples,
 }));
 test("a failed HRV read preserves sleep and resting HR, with read-only permissions", async () => {
@@ -41,6 +59,7 @@ test("a failed HRV read preserves sleep and resting HR, with read-only permissio
       "HKCategoryTypeIdentifierSleepAnalysis",
       "HKQuantityTypeIdentifierHeartRateVariabilitySDNN",
       "HKQuantityTypeIdentifierRestingHeartRate",
+      "HKQuantityTypeIdentifierVO2Max",
       "HKQuantityTypeIdentifierHeartRate",
       "HKWorkoutTypeIdentifier",
       "HKQuantityTypeIdentifierCyclingPower",
@@ -48,7 +67,7 @@ test("a failed HRV read preserves sleep and resting HR, with read-only permissio
   });
   expect(
     queryQuantitySamples.mock.calls.map(([, options]) => options.unit),
-  ).toEqual(["ms", "count/min"]);
+  ).toEqual(["ms", "count/min", "count/min"]);
 });
 
 const yesterday = new Date(startDate);
@@ -134,6 +153,9 @@ test("historical search reads sleep and HRV without fetching workouts or the sel
   const before = queryWorkoutSamples.mock.calls.length;
   const previous = new Date(yesterday);
   previous.setHours(3);
+  queryCategorySamples.mockResolvedValueOnce([
+    sleepAround({ startDate: previous }),
+  ]);
   queryQuantitySamples.mockResolvedValueOnce([
     { startDate: previous, sourceRevision, quantity: 46 },
   ]);
@@ -202,7 +224,7 @@ test("historical navigation reads exactly the selected week of workouts", async 
     endDate: new Date(2025, 2, 31, 23, 59, 59, 999),
   });
 });
-test("annual extension only reads heart samples before the visible week", async () => {
+test("annual extension reads sleep and heart samples before the visible week", async () => {
   const { readTrendHistory } = await import("../readHealth");
   const before = queryWorkoutSamples.mock.calls.length;
   const sample = {
@@ -211,6 +233,7 @@ test("annual extension only reads heart samples before the visible week", async 
     quantity: 50,
   };
   const end = +new Date(2025, 2, 31);
+  queryCategorySamples.mockResolvedValueOnce([sleepAround(sample)]);
   queryQuantitySamples
     .mockResolvedValueOnce([sample, { ...sample, startDate: new Date(end) }])
     .mockResolvedValueOnce([{ ...sample, quantity: 55 }]);
@@ -241,7 +264,11 @@ test("heart samples are requested on demand for the exact workout even without s
   queryWorkoutSamples.mockResolvedValueOnce([ride, run]);
   const before = queryQuantitySamples.mock.calls.length;
   const { rows } = await readHealth();
-  expect(queryQuantitySamples.mock.calls.length - before).toBe(2);
+  expect(
+    queryQuantitySamples.mock.calls
+      .slice(before)
+      .some(([, options]) => options.filter.workout),
+  ).toBe(false);
   const workout = rows[1].workouts[1];
   expect(workout).toMatchObject({
     id: "evening",
@@ -260,6 +287,7 @@ test("heart samples are requested on demand for the exact workout even without s
     { unit: "count/min", limit: -1, ascending: true, filter: { workout: run } },
   ]);
   expect(series).toEqual({
+    policy: { minimum: 0.8, gap: 30, confidence: "High" },
     average: 135,
     maximum: 150,
     intervals: [
@@ -278,6 +306,7 @@ test("every visible date has its own preceding 28 days including across DST", as
     startDate: new Date(2025, 2, 31 - i, 4),
     quantity: i === 0 ? 100 : 50,
   }));
+  queryCategorySamples.mockResolvedValueOnce(readings.map(sleepAround));
   queryQuantitySamples
     .mockResolvedValueOnce(readings)
     .mockResolvedValueOnce(readings);
@@ -324,4 +353,374 @@ test("load history deduplicates workout UUIDs and keeps unscored sports", async 
   );
   expect(records.map((r) => r.points)).toEqual([2, null]);
   expect(ride.getStatistic).not.toHaveBeenCalled();
+});
+
+test("morning resting HR excludes samples that end after the common cutoff", async () => {
+  const { readMorningRates } = await import("../readHealth");
+  const at = (h) => new Date(new Date(yesterday).setHours(h));
+  queryQuantitySamples.mockResolvedValueOnce(
+    [
+      [5, 6, 47],
+      [7, 10, 52],
+      [14, 15, 62],
+    ].map(([a, b, quantity]) => ({
+      sourceRevision,
+      startDate: at(a),
+      endDate: at(b),
+      quantity,
+    })),
+  );
+  const rates = await readMorningRates(
+    +yesterday,
+    new Date(new Date(startDate).setHours(8)),
+  );
+  expect(rates.get(+yesterday)).toBe(47);
+});
+
+test("a saved morning check-in contributes only when saved and last edited by the cutoff", async () => {
+  const { values } = await import("../../__tests__/secureStoreMock");
+  const { localDay } = await import("../../checkin/morning");
+  const { checkIns } = await import("../../recall/search");
+  const cutoff = new Date(new Date(startDate).setHours(8));
+  const keys = [];
+  try {
+    for (let i = 0; i < 3; i++) {
+      const date = new Date(startDate);
+      date.setDate(date.getDate() - i);
+      const key = "dejavu.morning.v1." + localDay(date);
+      keys.push(key);
+      const recordedAt = new Date(date.setHours(7)).toISOString();
+      const updatedAt = new Date(date.setHours(i === 1 ? 10 : 7)).toISOString();
+      values.set(
+        key,
+        JSON.stringify({
+          status: "saved",
+          scores: { energy: 3, motivation: 4, rested: 5, soreness: 1 },
+          note: "",
+          recordedAt,
+          updatedAt,
+        }),
+      );
+    }
+    const scores = await checkIns(cutoff, new AbortController().signal);
+    expect(scores.size).toBe(2);
+    expect(scores.has(+yesterday)).toBe(false);
+  } finally {
+    keys.forEach((k) => values.delete(k));
+  }
+});
+
+test("initial morning ranking and collapsed summaries never read individual workout HR", async () => {
+  const { searchMornings } = await import("../../recall/search");
+  const { workoutSummaries } = await import("../workouts");
+  const before = queryWorkoutSamples.mock.calls.length;
+  const index = queryQuantitySamples.mock.calls.length;
+  for (let i = 0; i < 14; i++) queryQuantitySamples.mockResolvedValueOnce([]);
+  const reference = {
+    date: +startDate,
+    hrv: 55,
+    count: 1,
+    partial: false,
+    minutes: 420,
+    refreshedAt: new Date(+startDate + 9 * 3600000),
+  };
+  const { refine } = await searchMornings(
+    reference,
+    new AbortController().signal,
+  );
+  expect(queryWorkoutSamples.mock.calls.length).toBe(before);
+  const ride = session("summary", 7);
+  queryWorkoutSamples.mockResolvedValueOnce([
+    ride,
+    ride,
+    session("summary-run", 10, 37),
+  ]);
+  const summaries = await workoutSummaries(+yesterday, +startDate);
+  expect(summaries.get(+yesterday)).toEqual([
+    "Cycling · 60 min",
+    "Running · 60 min",
+  ]);
+  expect(ride.getStatistic).not.toHaveBeenCalled();
+  expect(
+    queryQuantitySamples.mock.calls
+      .slice(index)
+      .some(([type]) => type === "HKQuantityTypeIdentifierHeartRate"),
+  ).toBe(false);
+  const controller = new AbortController();
+  controller.abort();
+  expect(await refine(controller.signal)).toBeNull();
+  expect(queryWorkoutSamples.mock.calls.length).toBe(before + 1);
+});
+
+test("repeat load searches reuse scores until zones change or data refreshes", async () => {
+  const { readLoadRecords, resetLoadCache } = await import("../workouts");
+  const { saveZones } = await import("../zoneStore");
+  const ride = session("cache", 10, 78);
+  ride.duration.quantity = 60;
+  ride.endDate = new Date(+ride.startDate + 60000);
+  const read = async () => {
+    queryWorkoutSamples.mockResolvedValueOnce([ride]);
+    const records = await readLoadRecords(
+      +yesterday,
+      +startDate,
+      new AbortController().signal,
+    );
+    return records[0].points;
+  };
+  const samples = [0, 30000, 60000].map((offset) => ({
+    startDate: new Date(+ride.startDate + offset),
+    quantity: 120,
+  }));
+  await saveZones(78, [110, 130, 150, 170]);
+  queryQuantitySamples.mockResolvedValueOnce(samples);
+  expect(await read()).toBe(2);
+  const calls = queryQuantitySamples.mock.calls.length;
+  expect(await read()).toBe(2);
+  expect(queryQuantitySamples.mock.calls.length).toBe(calls);
+  await saveZones(78, [125, 135, 150, 170]);
+  queryQuantitySamples.mockResolvedValueOnce(samples);
+  expect(await read()).toBe(1);
+  resetLoadCache();
+  queryQuantitySamples.mockResolvedValueOnce([]);
+  expect(await read()).toBeNull();
+});
+
+test("training outcomes read only matched sessions and use only current saved ratings", async () => {
+  const { readTrainingOutcomes } = await import(
+    "../../recall/readTrainingOutcomes"
+  );
+  const { writeFeedback } = await import("../../checkin/store");
+  const { makeFeedback } = await import("../../checkin/workout");
+  const { saveZones } = await import("../zoneStore");
+  await saveZones(79, [110, 130, 150, 170]);
+  await writeFeedback(
+    "rated",
+    makeFeedback("Satisfied", "As expected", "private", null, new Date()),
+  );
+  await writeFeedback("skipped", { status: "skipped" });
+  const ride = session("rated", 9, 79);
+  ride.duration.quantity = 60;
+  ride.endDate = new Date(+ride.startDate + 60000);
+  const other = session("other", -16, 79);
+  const earlier = new Date(yesterday);
+  earlier.setDate(earlier.getDate() - 2);
+  queryWorkoutSamples.mockResolvedValueOnce([
+    other,
+    ride,
+    ride,
+    session("skipped", 13, 80),
+  ]);
+  const count = queryQuantitySamples.mock.calls.length;
+  queryQuantitySamples.mockResolvedValueOnce(
+    [0, 30000, 60000].map((offset) => ({
+      startDate: new Date(+ride.startDate + offset),
+      quantity: 120,
+    })),
+  );
+  const rows = await readTrainingOutcomes(
+    [{ date: +earlier }, { date: +yesterday }],
+    new AbortController().signal,
+  );
+  expect(queryQuantitySamples.mock.calls.length - count).toBe(1);
+  expect(rows).toHaveLength(2);
+  expect(rows[0].mean).toBe(2);
+  expect(rows[0].rating).toEqual({
+    satisfaction: "Satisfied",
+    difficulty: "As expected",
+  });
+  expect(rows[1].rating).toBeNull();
+});
+
+test("workout diagnostics distinguish missing zones, read failures, sample gaps and insufficient coverage", async () => {
+  const { readLoadRecords } = await import("../workouts");
+  const { saveZones } = await import("../zoneStore");
+  await saveZones(81, [110, 130, 150, 170]);
+  const workouts = Array.from({ length: 8 }, (_, i) => {
+    const w = session("issue-" + i, 8 + i, i === 0 ? 82 : 81);
+    w.duration.quantity = 60;
+    w.endDate = new Date(+w.startDate + 60000);
+    return w;
+  });
+  const readings = (i, ...offsets) =>
+    offsets.map((s) => ({
+      startDate: new Date(+workouts[i].startDate + s * 1000),
+      quantity: 120,
+    }));
+  workouts[5].duration.quantity = 40;
+  workouts[7].endDate = new Date(+startDate + 1000);
+  queryWorkoutSamples.mockResolvedValueOnce(workouts);
+  queryQuantitySamples
+    .mockResolvedValueOnce([])
+    .mockRejectedValueOnce(new Error("locked"))
+    .mockResolvedValueOnce(readings(3, 0, 45))
+    .mockResolvedValueOnce(readings(4, 0, 30))
+    .mockResolvedValueOnce(readings(5, 0, 30, 60))
+    .mockResolvedValueOnce(readings(6, 0, 24, 48));
+  const rows = await readLoadRecords(
+    +yesterday,
+    +startDate,
+    new AbortController().signal,
+  );
+  expect(rows.map((r) => r.issue)).toEqual([
+    "zones",
+    "noHR",
+    "heartRead",
+    "intervals",
+    "coverage",
+    "duration",
+    undefined,
+    "cutoff",
+  ]);
+  expect(rows[4].coverage).toBe(0.5);
+  expect(rows[6].mean).toBe(2);
+});
+
+test("only swimming can recover a 90-second gap at exactly 50% coverage, including in outcomes", async () => {
+  const { readTrainingOutcomes } = await import(
+    "../../recall/readTrainingOutcomes"
+  );
+  const { saveZones } = await import("../zoneStore");
+  await saveZones(46, [110, 130, 150, 170]);
+  await saveZones(35, [110, 130, 150, 170]);
+  const swim = session("swim-sparse", 9, 46),
+    rowing = session("rowing-sparse", 11, 35);
+  for (const workout of [swim, rowing]) {
+    workout.duration.quantity = 180;
+    workout.endDate = new Date(+workout.startDate + 180000);
+    queryQuantitySamples.mockResolvedValueOnce(
+      [0, 90000].map((offset) => ({
+        startDate: new Date(+workout.startDate + offset),
+        quantity: 140,
+      })),
+    );
+  }
+  queryWorkoutSamples.mockResolvedValueOnce([swim, rowing]);
+  const rows = await readTrainingOutcomes(
+    [{ date: +yesterday }],
+    new AbortController().signal,
+  );
+  expect(rows[0]).toMatchObject({
+    activity: "Swimming",
+    mean: 3,
+    estimated: true,
+  });
+  expect(rows[1].issue).toBe("intervals");
+});
+
+test("native HR detail and load use the same workout UUID and never add parent samples", async () => {
+  const { readLoadRecords, readWorkouts } = await import("../workouts");
+  const { saveZones } = await import("../zoneStore");
+  await saveZones(83, [110, 130, 150, 170]);
+  const workout = session("series-activity", 7, 83);
+  const from = +workout.startDate;
+  workout.duration.quantity = 120;
+  workout.endDate = new Date(from + 120000);
+  const read = mock(async () => [
+    [from, from + 70000, 125],
+    [from + 70000, from + 120000, 140],
+  ]);
+  reader = { read };
+  const before = queryQuantitySamples.mock.calls.length;
+  try {
+    queryWorkoutSamples
+      .mockResolvedValueOnce([workout])
+      .mockResolvedValueOnce([workout]);
+    const days = await readWorkouts(+yesterday, startDate, false);
+    const detail = await days.get(+yesterday)[0].readHeartSeries();
+    expect(detail.intervals.map((i) => i.milliseconds)).toEqual([70000, 50000]);
+    const [record] = await readLoadRecords(
+      +yesterday,
+      +startDate,
+      new AbortController().signal,
+    );
+    expect(record.estimated).toBe(false);
+    expect(record.points).toBeCloseTo((70 * 2 + 50 * 3) / 60);
+    expect(read.mock.calls).toEqual([[workout.uuid], [workout.uuid]]);
+    expect(queryQuantitySamples.mock.calls.length).toBe(before);
+  } finally {
+    reader = null;
+  }
+});
+test("failed native series expansion cannot become a workout average masquerading as a reading", async () => {
+  const { readLoadRecords } = await import("../workouts");
+  const { saveZones } = await import("../zoneStore");
+  await saveZones(84, [110, 130, 150, 170]);
+  queryWorkoutSamples.mockResolvedValueOnce([session("broken-series", 10, 84)]);
+  reader = {
+    read: async () => {
+      throw new Error("Missing series");
+    },
+  };
+  try {
+    const [record] = await readLoadRecords(
+      +yesterday,
+      +startDate,
+      new AbortController().signal,
+    );
+    expect(record).toMatchObject({ points: null, issue: "heartRead" });
+  } finally {
+    reader = null;
+  }
+});
+
+test("Daily, Trends and Recall agree on overnight HRV across midnight and a wake gap", async () => {
+  const { readHealth, readEarlierMornings, readTrendHistory } = await import(
+    "../readHealth"
+  );
+  const at = (h) => new Date(2025, 0, 15, h);
+  const segments = [
+    [-2, 2],
+    [3, 8],
+  ].map(([from, to]) => ({
+    sourceRevision,
+    startDate: at(from),
+    endDate: at(to),
+    value: 1,
+  }));
+  const readings = [
+    [-1, 120],
+    [2, 190],
+    [7, 160],
+    [8, 100],
+  ].map(([h, quantity]) => ({ sourceRevision, startDate: at(h), quantity }));
+  for (let i = 0; i < 3; i++)
+    queryCategorySamples.mockResolvedValueOnce(segments);
+  queryQuantitySamples
+    .mockResolvedValueOnce(readings)
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ sourceRevision, startDate: at(7), quantity: 47 }])
+    .mockResolvedValueOnce(readings)
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(readings);
+  const daily = (await readHealth(+at(0))).rows[0];
+  const [trend] = await readTrendHistory(+at(24), 1);
+  const [match] = await readEarlierMornings(+at(24), 1, at(9));
+  for (const row of [daily, trend, match])
+    expect(row).toMatchObject({ hrv: 140, count: 2, minutes: 540 });
+  expect(daily).toMatchObject({ sleeping: 47, resting: null });
+  expect(
+    queryQuantitySamples.mock.calls.at(-1)[1].filter.date.startDate,
+  ).toEqual(at(-6));
+});
+
+test("cardio fitness keeps the latest valid daily estimate without filling gaps", async () => {
+  const { readCardioFitness } = await import("../readHealth");
+  const at = (h) => new Date(2026, 0, 1, h);
+  queryQuantitySamples.mockResolvedValueOnce(
+    [
+      [15, 61.24],
+      [10, 60],
+      [18, NaN],
+      [19, 0],
+      [-1, 62],
+      [48, 64],
+    ].map(([h, quantity]) => ({ startDate: at(h), quantity })),
+  );
+  expect(await readCardioFitness(+at(0), +at(48))).toEqual(
+    new Map([[+at(0), 61.24]]),
+  );
+  expect(queryQuantitySamples.mock.calls.at(-1)).toMatchObject([
+    "HKQuantityTypeIdentifierVO2Max",
+    { unit: "ml/(kg*min)" },
+  ]);
 });

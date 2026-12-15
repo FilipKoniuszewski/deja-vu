@@ -67,3 +67,21 @@ test("uses actual elapsed time across clock changes", () => {
     ).toBe(expected);
   }
 });
+
+test("explicit awake records split overlapping sleep only for the selected source", () => {
+  expect(
+    first(
+      sample(-2, 8),
+      sample(1, 2, 2),
+      sample(4, 5, 2, "com.apple.other"),
+      sample(-6, -5),
+    ),
+  ).toMatchObject({
+    minutes: 540,
+    intervals: [
+      { start: hour(-2), end: hour(1) },
+      { start: hour(2), end: hour(8) },
+    ],
+  });
+  expect(first(sample(1, 4), sample(1, 4, 2)).minutes).toBeNull();
+});

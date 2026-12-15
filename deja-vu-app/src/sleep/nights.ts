@@ -37,51 +37,86 @@ export function windows(now: Date, count = 7, cutoff?: Date) {
 const asleep = new Set([1, 3, 4, 5]);
 const minute = 60_000;
 
-function longestBlock(samples: Sample[]) {
-  let total = 0,
-    best = 0,
-    lastEnd = 0;
-  for (const { start, end } of samples.sort((a, b) => a.start - b.start)) {
-    if (start - lastEnd > 90 * minute) total = 0;
-    total += Math.max(0, end - Math.max(lastEnd, start));
-    lastEnd = Math.max(lastEnd, end);
-    best = Math.max(best, total);
+export type Interval = { start: number; end: number };
+
+// An explicit awake interval from this same source overrides a broad asleep record.
+function subtractAwake(samples: Sample[]) {
+  const awake = samples.filter((s) => s.value === 2);
+  let intervals: Interval[] = samples.filter((s) => asleep.has(s.value));
+  for (const gap of awake) {
+    intervals = intervals.flatMap(({ start, end }) => {
+      if (end <= gap.start || start >= gap.end) return [{ start, end }];
+      const parts: Interval[] = [];
+      if (start < gap.start) parts.push({ start, end: gap.start });
+      if (end > gap.end) parts.push({ start: gap.end, end });
+      return parts;
+    });
   }
-  return best;
+  return intervals;
+}
+
+function longestBlock(samples: Interval[]) {
+  const blocks: { ms: number; intervals: Interval[] }[] = [];
+  for (const { start, end } of samples.sort((a, b) => a.start - b.start)) {
+    const block = blocks.at(-1);
+    const last = block?.intervals.at(-1);
+    if (!block || !last || start - last.end > 90 * minute) {
+      blocks.push({ ms: end - start, intervals: [{ start, end }] });
+    } else {
+      block.ms += Math.max(0, end - Math.max(start, last.end));
+      if (start > last.end) block.intervals.push({ start, end });
+      else last.end = Math.max(last.end, end);
+    }
+  }
+  return blocks.sort((a, b) => b.ms - a.ms)[0];
 }
 
 export function nights(samples: Sample[], now: Date, count = 7, cutoff?: Date) {
-  return windows(now, count, cutoff).map(({ start, end, date }) => {
-    const groups = new Map<string, Sample[]>();
-    for (const sample of samples) {
-      if (!asleep.has(sample.value)) continue;
-      const from = Math.max(start, sample.start),
-        to = Math.min(end, sample.end);
-      if (!(from < to)) continue;
-      const group = groups.get(sample.bundle) ?? [];
-      group.push({ ...sample, start: from, end: to });
-      groups.set(sample.bundle, group);
-    }
-    const candidates = Array.from(groups, ([bundle, group]) => {
-      const name = group[0].name;
-      const priority = /autosleep/i.test(bundle + " " + name)
-        ? 2
-        : bundle.startsWith("com.apple.")
-          ? 1
-          : 0;
-      return { name, bundle, priority, ms: longestBlock(group) };
-    }).filter((x) => x.priority > 0);
-    candidates.sort(
-      (a, b) =>
-        b.priority - a.priority ||
-        b.ms - a.ms ||
-        a.bundle.localeCompare(b.bundle),
-    );
-    const selected = candidates[0];
-    return {
-      date,
-      source: selected?.name ?? null,
-      minutes: selected ? Math.round(selected.ms / minute) : null,
-    };
-  });
+  const ordered = samples
+    .filter((s) => asleep.has(s.value) || s.value === 2)
+    .sort((a, b) => a.start - b.start);
+  let first = 0;
+  return windows(now, count, cutoff)
+    .reverse()
+    .map(({ start, end, date }) => {
+      while (first < ordered.length && ordered[first].end <= start) first++;
+      const groups = new Map<string, Sample[]>();
+      for (let i = first; i < ordered.length && ordered[i].start < end; i++) {
+        const sample = ordered[i];
+        const from = Math.max(start, sample.start),
+          to = Math.min(end, sample.end);
+        if (!(from < to)) continue;
+        const group = groups.get(sample.bundle) ?? [];
+        group.push({ ...sample, start: from, end: to });
+        groups.set(sample.bundle, group);
+      }
+      const candidates = Array.from(groups, ([bundle, group]) => {
+        const name = group[0].name;
+        const priority = /autosleep/i.test(bundle + " " + name)
+          ? 2
+          : bundle.startsWith("com.apple.")
+            ? 1
+            : 0;
+        return {
+          name,
+          bundle,
+          priority,
+          ...longestBlock(subtractAwake(group)),
+        };
+      }).filter((x) => x.priority > 0 && x.ms > 0);
+      candidates.sort(
+        (a, b) =>
+          b.priority - a.priority ||
+          b.ms - a.ms ||
+          a.bundle.localeCompare(b.bundle),
+      );
+      const selected = candidates[0];
+      return {
+        date,
+        intervals: selected?.intervals ?? [],
+        source: selected?.name ?? null,
+        minutes: selected ? Math.round(selected.ms / minute) : null,
+      };
+    })
+    .reverse();
 }

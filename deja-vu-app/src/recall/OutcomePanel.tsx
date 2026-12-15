@@ -1,3 +1,5 @@
+import { Skeleton } from "../Skeleton";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { horizons, type Horizon, type Outcomes } from "./outcomes";
@@ -15,48 +17,91 @@ export function OutcomePanel({
   data,
   horizon,
   onSelect,
-  ratesReady,
+  rates,
+  onRetry,
 }: {
-  ratesReady: boolean;
+  rates: "idle" | "loading" | "ready" | "failed";
+  onRetry: () => void;
   data: Outcomes;
   horizon: Horizon;
   onSelect: (h: Horizon) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   return (
     <>
-      <View style={s.tabs}>
-        {horizons.map((n) => (
-          <Pressable
-            key={n}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: n === horizon }}
-            style={[s.tab, n === horizon && s.active]}
-            onPress={() => onSelect(n)}
-          >
-            <Text style={s.label}>
-              +{n} {n === 1 ? "day" : "days"}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <Text style={s.note}>
-        Average change from each matched day to{" "}
-        {horizon === 1 ? "the next day" : horizon + " days later"}.
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        style={s.dateRow}
+        onPress={() => {
+          if (expanded) onSelect(1);
+          setExpanded(!expanded);
+        }}
+      >
+        <Text style={[s.label, { flexShrink: 1 }]}>
+          {horizon === 1
+            ? "Avg change next day"
+            : "Avg change after " + horizon + " days"}
+        </Text>
+        <Text style={[s.label, s.dateAction]}>
+          {expanded ? "Back to next day" : "More dates +"}
+        </Text>
+      </Pressable>
+      {expanded && (
+        <>
+          <View style={s.tabs}>
+            {horizons.map((n) => (
+              <Pressable
+                key={n}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: n === horizon }}
+                style={[s.tab, n === horizon && s.active]}
+                onPress={() => onSelect(n)}
+              >
+                <Text style={s.label}>
+                  {n === 1 ? "Next day" : "+" + n + " days"}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={s.note}>
+            Only the follow-up date changes. The workouts stay the same.
+          </Text>
+        </>
+      )}
       <View style={s.metrics}>
         {(["hrv", "resting"] as const).map((key) => {
           const { count, mean } = data[key];
           const hrv = key === "hrv";
-          if (!hrv && !ratesReady) return null;
+
           return (
             <View style={s.metric} key={key}>
               <Text style={s.label}>{hrv ? "HRV" : "Resting HR"}</Text>
-              <Text style={[s.value, { color: hrv ? c.easier : c.accentText }]}>
-                {mean === null ? "—" : signed(mean) + (hrv ? " ms" : " bpm")}
-              </Text>
-              <Text style={s.note}>
-                {count} of {data.rows.length} paired
-              </Text>
+              {!hrv && rates === "failed" ? (
+                <Pressable
+                  style={s.toggle}
+                  accessibilityRole="button"
+                  onPress={onRetry}
+                >
+                  <Text style={s.action}>Unavailable · Retry</Text>
+                </Pressable>
+              ) : (
+                <Skeleton
+                  loading={!hrv && rates !== "ready"}
+                  label="Loading resting heart rate"
+                >
+                  <Text
+                    style={[s.value, { color: hrv ? c.easier : c.accentText }]}
+                  >
+                    {mean === null
+                      ? "—"
+                      : signed(mean) + (hrv ? " ms" : " bpm")}
+                  </Text>
+                  <Text style={s.note}>
+                    {count} of {data.rows.length} days
+                  </Text>
+                </Skeleton>
+              )}
             </View>
           );
         })}
@@ -104,6 +149,21 @@ export function OutcomeDetail({
   );
 }
 const s = StyleSheet.create({
+  dateRow: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  dateAction: { color: c.accentText, textAlign: "right", flexShrink: 1 },
+  toggle: { minHeight: 44, justifyContent: "center" },
+  action: {
+    lineHeight: 20,
+    color: c.accentText,
+    fontSize: 13,
+    fontWeight: "600",
+  },
   tabs: {
     flexDirection: "row",
     backgroundColor: c.background,
@@ -119,6 +179,7 @@ const s = StyleSheet.create({
   },
   active: { backgroundColor: c.secondaryAction },
   label: {
+    lineHeight: 20,
     fontSize: 14,
     color: c.text,
     fontWeight: "600",
@@ -130,6 +191,7 @@ const s = StyleSheet.create({
   value: { fontSize: 22, fontWeight: "700", fontVariant: ["tabular-nums"] },
   detail: { padding: 12, borderRadius: 12, gap: 7, backgroundColor: c.panel },
   line: {
+    alignItems: "center",
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 6,

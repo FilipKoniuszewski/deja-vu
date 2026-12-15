@@ -1,3 +1,4 @@
+import type { Interval } from "../sleep/nights";
 type Reading = {
   startDate: Date;
   quantity: number;
@@ -33,28 +34,73 @@ function selectSource(
   return ranked[0]?.[1] ?? [];
 }
 
-export function heartMetrics(
+export function restingMetrics(
   date: number,
   now: Date,
-  variability: readonly Reading[],
   resting: readonly Reading[],
 ) {
-  const six = new Date(date).setHours(6);
   const tomorrow = new Date(date).setHours(24);
-  const values = selectSource(variability, date, six, +now);
   const latest = selectSource(resting, date, tomorrow, +now).sort(
     (a, b) => +b.startDate - +a.startDate,
   )[0];
   return {
-    hrv: values.length
-      ? Math.round(
-          values.reduce((sum, r) => sum + r.quantity, 0) / values.length,
-        )
-      : null,
-    count: values.length,
-    hrvSource: values[0]?.sourceRevision.source.name,
     resting: latest ? Math.round(latest.quantity) : null,
     restingSource: latest?.sourceRevision.source.name,
-    partial: +now < six,
+  };
+}
+
+function duringSleep(
+  intervals: readonly Interval[],
+  samples: readonly Reading[],
+  now: Date,
+) {
+  if (!intervals.length) return [];
+  const eligible = samples.filter(({ startDate }) =>
+    intervals.some(({ start, end }) => +startDate >= start && +startDate < end),
+  );
+  return selectSource(
+    eligible,
+    intervals[0].start,
+    intervals[intervals.length - 1].end,
+    +now,
+  ).sort((a, b) => +a.startDate - +b.startDate);
+}
+function mean(values: readonly Reading[]) {
+  return values.length
+    ? Math.round(values.reduce((sum, r) => sum + r.quantity, 0) / values.length)
+    : null;
+}
+
+export function sleepingHeart(
+  intervals: readonly Interval[],
+  samples: readonly Reading[],
+  now: Date,
+) {
+  const values = duringSleep(intervals, samples, now);
+  return {
+    sleeping: mean(values),
+    sleepingSource: values[0]?.sourceRevision.source.name,
+    sleepingCount: values.length,
+  };
+}
+
+export function heartMetrics(
+  night: { date: number; intervals: readonly Interval[] },
+  now: Date,
+  variability: readonly Reading[],
+  resting: readonly Reading[],
+) {
+  const values = duringSleep(night.intervals, variability, now);
+  const end = night.intervals.at(-1)?.end;
+  return {
+    hrv: mean(values),
+    count: values.length,
+    hrvSource: values[0]?.sourceRevision.source.name,
+    hrvReadings: values.map(({ startDate, quantity }) => ({
+      time: +startDate,
+      ms: quantity,
+    })),
+    ...restingMetrics(night.date, now, resting),
+    partial: end !== undefined && end >= +now,
   };
 }

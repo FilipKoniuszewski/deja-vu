@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from "expo";
 import {
   queryWorkoutSamples,
   queryQuantitySamples,
@@ -5,10 +6,15 @@ import {
   WorkoutActivityType,
 } from "@kingstinct/react-native-healthkit";
 
-import { readZones } from "./zoneStore";
-import { estimateIntensity } from "./intensity";
+import { readZones, zoneRevision } from "./zoneStore";
+import {
+  estimateIntensity,
+  intensityIssue,
+  standard,
+  swimFallback,
+} from "./intensity";
 import type { LoadRecord } from "./recentLoad";
-import { bpm, heartSeries, timeInZones } from "./zones";
+import { bpm, heartSeries, timeInZones, selectIntervals } from "./zones";
 
 export const heartRate = "HKQuantityTypeIdentifierHeartRate";
 export const cyclingPower = "HKQuantityTypeIdentifierCyclingPower";
@@ -26,13 +32,31 @@ function activityName(type: WorkoutActivityType) {
   );
 }
 
-async function readSeries(workout: Workout) {
-  const samples = await queryQuantitySamples(heartRate, {
+type NativeSeries = { read(uuid: string): Promise<[number, number, number][]> };
+
+async function linkedReadings(workout: Workout) {
+  const reader = requireOptionalNativeModule<NativeSeries>("WorkoutHeart");
+  if (reader) {
+    const rows = await reader.read(workout.uuid);
+    return rows.map(([start, end, quantity]) => ({
+      startDate: new Date(start),
+      measuredUntil: end,
+      quantity,
+    }));
+  }
+
+  // Older development clients expose only summary samples. Never interpret a
+  // parent sample's duration as continuous HR without a series-aware reader.
+  return queryQuantitySamples(heartRate, {
     unit: "count/min",
     limit: -1,
     ascending: true,
     filter: { workout },
   });
+}
+
+async function readSeries(workout: Workout) {
+  const samples = await linkedReadings(workout);
   const changes = (workout.events ?? []).flatMap(({ type, startDate }) => {
     const paused =
       type === WorkoutEventType.pause || type === WorkoutEventType.motionPaused;
@@ -44,7 +68,22 @@ async function readSeries(workout: Workout) {
       return [];
     return [{ time: +startDate, paused }];
   });
-  return heartSeries(samples, +workout.startDate, +workout.endDate, changes);
+  const swimming = workout.workoutActivityType === WorkoutActivityType.swimming;
+  const series = heartSeries(
+    samples,
+    +workout.startDate,
+    +workout.endDate,
+    changes,
+    swimming ? swimFallback.gap : standard.gap,
+  );
+  return {
+    ...series,
+    ...selectIntervals(
+      series.intervals,
+      Math.round(workout.duration.quantity),
+      swimming,
+    ),
+  };
 }
 
 async function summarize(workout: Workout, powerAvailable: boolean) {
@@ -119,34 +158,107 @@ async function uniqueWorkouts(start: number, now: Date) {
   return [...unique.values()];
 }
 
-// Share one history read across all seven pages. Retain scores, not raw samples.
+// Read only enough metadata for collapsed cards, without querying HR or power.
+export async function workoutSummaries(start: number, end: number) {
+  const days = new Map<number, string[]>();
+  for (const w of await uniqueWorkouts(start, new Date(end - 1))) {
+    const date = new Date(w.startDate).setHours(0, 0, 0, 0);
+    const group = days.get(date) ?? [];
+    group.push(
+      activityName(w.workoutActivityType) +
+        " · " +
+        Math.round(w.duration.quantity / 60) +
+        " min",
+    );
+    days.set(date, group);
+  }
+  return days;
+}
+
+// A refresh creates a new generation. In-flight reads can only populate their old map.
+export type MissingIntensity =
+  | NonNullable<ReturnType<typeof intensityIssue>>
+  | "zones"
+  | "settings"
+  | "heartRead"
+  | "noHR"
+  | "cutoff";
+type ScoredWorkout = LoadRecord & {
+  id: string;
+  activity: string;
+  issue?: MissingIntensity;
+  coverage?: number;
+};
+let scores = new Map<string, ScoredWorkout>();
+export function resetLoadCache() {
+  scores = new Map();
+}
+
+// Retain only computed summaries in memory, never the linked HR samples.
+
 export async function readLoadRecords(
   start: number,
   end: number,
   signal: AbortSignal,
+  dates?: ReadonlySet<number>,
 ) {
-  const workouts = await uniqueWorkouts(start, new Date(end - 1));
+  const cache = scores;
+  const revision = zoneRevision();
+  const all = await uniqueWorkouts(start, new Date(end - 1));
+  const workouts = dates
+    ? all.filter((w) => dates.has(new Date(w.startDate).setHours(0, 0, 0, 0)))
+    : all;
   const profiles = new Map<number, ReturnType<typeof readZones>>();
-  async function score(workout: Workout): Promise<LoadRecord> {
-    const record = { start: +workout.startDate, end: +workout.endDate };
-    try {
-      const sport = workout.workoutActivityType;
-      if (!profiles.has(sport)) profiles.set(sport, readZones(sport));
-      const limits = await profiles.get(sport);
-      if (limits && !signal.aborted && record.end <= end) {
-        const { intervals } = await readSeries(workout);
-        const estimate = estimateIntensity(
-          timeInZones(intervals, limits),
-          Math.round(workout.duration.quantity),
-        );
-        return { ...record, points: estimate?.load.points ?? null };
-      }
-    } catch {
-      // One unavailable profile or HR series leaves other workouts usable.
+  async function score(workout: Workout): Promise<ScoredWorkout> {
+    const record = {
+      id: workout.uuid,
+      activity: activityName(workout.workoutActivityType),
+      start: +workout.startDate,
+      end: +workout.endDate,
+    };
+    const key = revision + "-" + workout.uuid;
+    const cached = cache.get(key);
+    if (cached && cached.end <= end) return cached;
+    function missing(
+      issue: MissingIntensity,
+      coverage?: number,
+    ): ScoredWorkout {
+      return { ...record, points: null, issue, coverage };
     }
-    return { ...record, points: null };
+    if (record.end > end) return missing("cutoff");
+    const sport = workout.workoutActivityType;
+    if (!profiles.has(sport)) profiles.set(sport, readZones(sport));
+    const limits = await profiles.get(sport)!.catch(() => undefined);
+    if (limits === undefined) return missing("settings");
+    if (!limits) return missing("zones");
+    if (signal.aborted) throw new Error("Load cancelled");
+    const series = await readSeries(workout).catch(() => null);
+    if (!series) return missing("heartRead");
+    if (series.average === null) return missing("noHR");
+    const seconds = Math.round(workout.duration.quantity);
+    const totals = timeInZones(series.intervals, limits);
+    const estimate = estimateIntensity(totals, seconds, series.policy);
+    if (!estimate) {
+      const issue =
+        intensityIssue(totals, seconds, series.policy) ?? "duration";
+      return missing(
+        issue,
+        issue === "coverage"
+          ? totals.reduce((a, b) => a + b, 0) / (seconds * 1000)
+          : undefined,
+      );
+    }
+    const scored = {
+      ...record,
+      seconds,
+      mean: estimate.mean,
+      estimated: estimate.confidence === "Estimated",
+      points: estimate.load.points,
+    };
+    if (!signal.aborted) cache.set(key, scored);
+    return scored;
   }
-  const records: LoadRecord[] = [];
+  const records: ScoredWorkout[] = [];
   for (let i = 0; i < workouts.length && !signal.aborted; i += 3) {
     records.push(...(await Promise.all(workouts.slice(i, i + 3).map(score))));
   }

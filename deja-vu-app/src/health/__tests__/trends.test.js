@@ -61,3 +61,38 @@ test("trailing mean requires seven consecutive readings and shares the daily sca
     plot(values, 150, 60, 1).points[14],
   );
 });
+
+test("VO2 max retains gaps and never shows a later estimate for a past date", () => {
+  const days = Array.from({ length: 5 }, (_, i) => ({
+    date: +new Date(2026, 0, 5 + i),
+    hrv: null,
+    resting: null,
+  }));
+  const estimates = new Map([
+    [days[4].date, 63.4],
+    [days[1].date, 61.2],
+  ]);
+  const daily = trendPoints(days, false, 0, estimates);
+  expect(daily.map((d) => d.vo2)).toEqual([null, 61.2, null, null, 63.4]);
+  expect(daily[0].lastFitness).toBeNull();
+  expect(daily[3].lastFitness).toEqual({ date: days[1].date, value: 61.2 });
+  expect(trendPoints(days, true, 0, estimates)[0]).toMatchObject({
+    vo2: 62.3,
+    vo2Days: 2,
+  });
+  expect(trendPoints(days, false, 2, estimates)[0]).toMatchObject({
+    vo2: null,
+    lastFitness: { date: days[1].date, value: 61.2 },
+  });
+});
+test("VO2 max connects measured dates at their actual spacing without adding readings", () => {
+  const values = [null, 60, null, null, 60, 62, null];
+  const chart = plot(values, 280, 80, 4, values, { connectGaps: true });
+  expect(chart.segments.map((s) => s.index)).toEqual([1, 4]);
+  expect(chart.segments[0]).toMatchObject({ left: 60, width: 120, angle: 0 });
+  expect(chart.points.map((p) => !!p)).toEqual(values.map((v) => v !== null));
+  expect(
+    plot([null, 61, null], 120, 80, 4, undefined, { connectGaps: true })
+      .segments,
+  ).toEqual([]);
+});

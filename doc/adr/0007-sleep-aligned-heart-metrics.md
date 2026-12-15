@@ -1,0 +1,19 @@
+# 7. Align overnight heart metrics with recorded sleep
+
+## Status
+Accepted for on-device evaluation. Updates the HRV window in [ADR 0005](0005-personalized-morning-similarity.md).
+
+## Context
+A fixed midnight to 6 am window misses early and late sleep and can include wake periods. The athlete wants to compare mornings after nights of different lengths and verify the underlying samples.
+
+## Decision
+Read sleep analysis from HealthKit on the phone. Prefer AutoSleep, falling back to one Apple source. Use the [main sleep block](../product/mvp-diagram.md#phase-2--local-sleep-history) between 6 pm and noon local time. Merge overlaps, subtract explicit wake intervals from that source and retain gaps. A gap longer than 90 minutes separates blocks. Attribute the longest block to the wake date.
+
+Include a sample when its start falls inside an asleep interval, including the start and excluding the end. Select one source per metric, preferring Apple, then the most valid samples and finally bundle ID. Average positive finite values with equal weight and round the mean once. Missing sleep or missing readings leave the corresponding metric empty.
+
+- **HRV** uses SDNN in milliseconds across Daily, Trends, personal baselines, matching and follow-ups. A sleep interval reaching the refresh time marks the current HRV as partial. Historical matching clips intervals at the common morning cutoff, so a later wake time can produce a different value in Daily.
+- **Sleeping HR** uses heart rate samples in bpm. Limit raw queries to the visible seven nights. Evaluate coverage before using this metric in ranking.
+- **Resting HR** keeps the latest daily HealthKit estimate. Morning ranking retains its existing timestamp cutoff.
+
+## Consequences
+The Apple Health overview may aggregate different samples. Daily exposes the sleep intervals, HRV readings and source information under Data sources. Recorded sleep can be incomplete or revised after sync. Older HRV values and match ordering can change on refresh. No stored check-ins are modified. Longer trend ranges now need sleep history.

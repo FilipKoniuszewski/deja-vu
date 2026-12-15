@@ -60,6 +60,8 @@ export function RecentLoadRow({
       else
         detail =
           score + " · " + (change > 0 ? "+" : "") + change + "% vs usual";
+      if (week.estimated || (change !== null && load.estimatedChange))
+        detail += " · Estimated";
     }
   }
   return (

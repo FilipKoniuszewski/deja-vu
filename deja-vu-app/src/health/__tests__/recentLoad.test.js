@@ -23,6 +23,7 @@ test("counts two sessions, excludes the selected day and keeps calendar boundari
     measured: 4,
     points: 125,
     complete: true,
+    estimated: false,
   });
   expect(load.threeDays.points).toBe(110);
   expect(load.fourWeeks.points).toBe(425);
@@ -41,6 +42,7 @@ test("missing HR or zones and sessions crossing the cutoff suppress comparisons"
       measured: 1,
       points: 56,
       complete: false,
+      estimated: false,
     });
     expect(result.change).toBeNull();
   }

@@ -1,28 +1,58 @@
 import { expect, test } from "bun:test";
-import { heartMetrics } from "../metrics";
+import { heartMetrics, sleepingHeart } from "../metrics";
 const at = (hour, minute = 0) => new Date(2026, 0, 1, hour, minute);
 const sample = (hour, quantity, id = "com.apple.watch", minute = 0) => ({
   startDate: at(hour, minute),
   quantity,
   sourceRevision: { source: { name: id, bundleIdentifier: id } },
 });
+const interval = (from, to) => ({ start: +at(from), end: +at(to) });
+const night = { date: +at(0), intervals: [interval(-2, 2), interval(3, 8)] };
 const read = (hrv = [], rest = [], now = at(23, 59)) =>
-  heartMetrics(+at(0), now, hrv, rest);
+  heartMetrics(night, now, hrv, rest);
 
-test("mean uses local midnight inclusive to 6 am exclusive, rounded once", () => {
-  expect(
-    read([
-      sample(-1, 30),
-      sample(0, 40.4),
-      sample(5, 42.7, undefined, 59),
-      sample(6, 70),
-    ]),
-  ).toMatchObject({ hrv: 42, count: 2, partial: false });
+test("sleep HRV includes the evening and late morning, skips wake gaps and rounds once", () => {
+  const result = read([
+    sample(8, 10),
+    sample(2, 100),
+    sample(7, 42.7),
+    sample(-2, 40.4),
+    sample(-3, 30),
+  ]);
+  expect(result).toMatchObject({ hrv: 42, count: 2, partial: false });
+  expect(result.hrvReadings).toEqual([
+    { time: +at(-2), ms: 40.4 },
+    { time: +at(7), ms: 42.7 },
+  ]);
 });
-test("early refresh excludes later readings and marks partial HRV", () => {
+test("early refresh excludes later readings and marks ongoing sleep", () => {
   expect(
     read([sample(1, 40), sample(4, 70)], [sample(8, 50)], at(3)),
   ).toMatchObject({ hrv: 40, count: 1, partial: true, resting: null });
+});
+test("no fixed window fallback without sleep and resting HR remains independent", () => {
+  expect(
+    heartMetrics(
+      { date: +at(0), intervals: [] },
+      at(9),
+      [sample(1, 80)],
+      [sample(8, 50)],
+    ),
+  ).toMatchObject({ hrv: null, resting: 50, count: 0 });
+  expect(sleepingHeart([], [sample(1, 45)], at(9)).sleeping).toBeNull();
+});
+test("sleeping HR uses only the preferred source during sleep", () => {
+  expect(
+    sleepingHeart(
+      night.intervals,
+      [sample(-1, 46), sample(2, 110), sample(7, 50), sample(1, 90, "other")],
+      at(9),
+    ),
+  ).toMatchObject({
+    sleeping: 48,
+    sleepingCount: 2,
+    sleepingSource: "com.apple.watch",
+  });
 });
 test("resting HR is the latest reading on the local calendar day", () => {
   expect(
@@ -59,6 +89,13 @@ test("clock changes keep the same local boundaries", () => {
       ...sample(0, 45),
       startDate: local(h),
     }));
-    expect(heartMetrics(+local(0), local(7), readings, []).count).toBe(1);
+    expect(
+      heartMetrics(
+        { date: +local(0), intervals: [{ start: +local(0), end: +local(6) }] },
+        local(7),
+        readings,
+        [],
+      ).count,
+    ).toBe(1);
   }
 });
