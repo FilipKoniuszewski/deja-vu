@@ -16,11 +16,11 @@ flowchart TD
     B --> C["Build a separate baseline for each date"]
     C --> D["Score body, sleep and paired morning ratings"]
     D --> E["Show up to 20 matches scoring at least 75"]
-    C --> F["If load is available, read earlier workouts in the background"]
-    F --> G["Rescore all eligible dates with shared training data"]
+    C --> F["Read eligible sleep heart rates and prior workouts in the background"]
+    F --> G["Rescore all eligible dates with available context"]
     G --> H["Offer refined ranking"]
     E --> I["Active matches"]
-    H -->|User selects training context| I
+    H -->|User selects Refine matches| I
     I --> J["Summarize workouts on matched dates and changes after 1, 3 or 7 days"]
 ```
 
@@ -38,12 +38,18 @@ For each shared feature use `1 / (1 + (difference / scale)^2)`. At a gap of one 
 
 | Group | Weight | Features and half-credit differences |
 | --- | ---: | --- |
-| Body | 35 | HRV deviation 15 percentage points, falling back to 8 ms when either baseline is missing (triple weight). Resting HR deviation 10 points. HRV change from the preceding three-day mean 20 points. |
+| Body | 35 | HRV deviation 15 percentage points, falling back to 8 ms when either baseline is missing (triple weight). Resting HR deviation 10 points. Sleeping HR difference 5 bpm in the refined pass. HRV change from the preceding three-day mean 20 points. |
 | Sleep | 20 | Duration 60 minutes and deviation 15 percentage points (both double weight). Shortfall across three nights including this morning 90 minutes. |
 | Training | 25 | Prior three-day and seven-day load 250 and 500 points (both double weight). Weekly change against the preceding four weeks 50 percentage points. Previous day's total minutes 60 and duration-weighted intensity one zone. Seven-day recorded session count four. |
 | Check-in | 20 | Two rating steps for each of energy, soreness, motivation and feeling rested. |
 
 The HRV trend requires all three preceding mornings. Sleep shortfall requires all three nights and equals `max(0, 3 × baseline sleep minutes − total minutes slept)`. The weekly load change uses the rounded percentage difference from the mean of four complete, non-overlapping weeks immediately before the latest week.
+
+### Sleeping HR in the refined ranking
+
+Compare the rounded overnight means in bpm when each night has at least three valid readings from its selected heart rate source. The feature has weight one within Body, compared with three for HRV. A difference of 5 bpm earns half credit for this feature. Missing or sparse readings leave it out. This threshold and scale are provisional. Three readings alone cannot establish even coverage across a night.
+
+Use the same sleep intervals and morning cutoff as HRV. Query up to 21 overnight windows per HealthKit request and filter out wake breaks locally. Keep this independent of training coverage. Only the expanded match shows the difference, calculated as the earlier mean minus the reference mean.
 
 ### Training coverage
 
@@ -56,10 +62,22 @@ When either side includes an estimated swim, halve the weight of each affected H
 Let B, S, T and C be the Body, Sleep, Training and Check-in scores from 0 to 1. Set wT to 25 times the supported training weight divided by 8, or zero without a shared load window. Set wC to 20 when both mornings have eligible check-ins and zero otherwise. Omit terms with zero weight.
 
 ```text
-score = 100 × (35 × B + 20 × S + wT × T + wC × C) / (55 + wT + wC)
+similarity = 100 × (35 × B + 20 × S + wT × T + wC × C) / (55 + wT + wC)
 ```
 
-Return the morning ranking before reading individual workout heart series. Show one-line workout summaries from metadata and load full details only on expansion. Skip background scoring if the selected date lacks both load windows. Otherwise, offer the refined list when ready and keep the first list stable while reading. Cancel outstanding batches on dismissal. Reuse scored sessions by UUID and zone revision in memory until health data reloads. A missing check-in does not earn automatic agreement. Show the closest 20 results scoring at least 75 before rounding. Prefer more recent dates on ties. Use the same result set for follow-up summaries.
+### Coverage adjustment
+
+First require an unrounded similarity of at least 75. For each eligible pair, scale the margin above 75 by the share of the reference context that the pair supports. Apply this adjustment before sorting and selecting 20 dates.
+
+```text
+paired weight = 55 + wT + wC
+possible weight = paired weight when comparing the reference with itself
+score = 75 + (similarity − 75) × paired weight / possible weight
+```
+
+Body and Sleep retain their combined 55 points. This first iteration adjusts for optional morning ratings and previous training only. An absent reference check-in creates no penalty. Before training refinement both training weights are zero. During refinement both use the same completeness and swim rules. No unsupported feature can push a candidate below the cutoff. The order and membership of the top 20 can change. This is a ranking heuristic for evaluation on device.
+
+Return the morning ranking before reading individual workout heart series. Show one-line workout summaries from metadata and load full details only on expansion. Skip background scoring when the reference lacks both a usable Sleeping HR and a complete training window. Otherwise, offer the refined list when ready and keep the first list stable while reading. Cancel outstanding batches on dismissal. Reuse scored sessions by UUID and zone revision in memory until health data reloads. A missing check-in does not earn automatic agreement. Show the closest 20 results scoring at least 75 before rounding. Prefer more recent dates on ties. Use the same result set for follow-up summaries.
 
 The refined pass scores every eligible morning again, including dates outside the initial top 20. A previously completed refinement can be reused on reopening. Switching follow-up dates never reranks the mornings.
 
@@ -69,10 +87,10 @@ The [missing ratings test](../../deja-vu-app/src/recall/__tests__/compare.test.j
 
 | Earlier morning | Body | Sleep | Check-in | Calculation | Score |
 | --- | ---: | ---: | ---: | --- | ---: |
-| 10 days ago, no ratings | 1 | 1 | Omitted | 100 × 55 / 55 | 100 |
+| 10 days ago, no ratings | 1 | 1 | Omitted | 75 + (100 − 75) × 55 / 75 | 93.33 |
 | Yesterday, four ratings of 3 | 1 | 1 | 0.5 | 100 × (55 + 20 × 0.5) / 75 | 86.67 |
 
-Both pass the cutoff. The older match ranks first because all observed features agree. Its score says nothing about how the athlete felt. A perfect score can therefore have sparse evidence. Check this case when evaluating the ranking on device.
+Both pass the cutoff. The older match ranks first because all observed features agree. Its score says nothing about how the athlete felt. If yesterday instead differs by one step on energy alone, its score is 98.67 and it ranks above the older morning. Verify this trade-off with actual check-ins before changing the cutoff.
 
 ## Implementation
 
@@ -82,4 +100,4 @@ Both pass the cutoff. The older match ranks first because all observed features 
 - [Follow-up calculations](../../deja-vu-app/src/recall/outcomes.ts)
 
 ## Consequences
-The score is descriptive. The weights, scales and cutoff are provisional. Comparisons with fewer shared signals may rank highly. Show available group scores to make differences in coverage visible. Sample time cannot prove when a record first synced. Reassess coverage, performance and ranking on the athlete's device before drawing conclusions. All personal data stays on the phone.
+The score is descriptive. The weights, scales and cutoff are provisional. Comparisons with fewer shared signals may rank highly. Keep group scores internal. Show the overall similarity and paired measurement differences to avoid confusing similarity with sleep quality or recovery. Sample time cannot prove when a record first synced. Reassess coverage, performance and ranking on the athlete's device before drawing conclusions. All personal data stays on the phone.

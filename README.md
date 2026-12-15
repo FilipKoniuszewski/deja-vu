@@ -1,6 +1,8 @@
 # Déjà Vu
 
-Select a date under **Overview** and tap **Find similar mornings**. The app searches the preceding 365 calendar days locally. It shows up to 20 mornings scoring at least 75/100. Compare the available Body, Sleep, Training and Check-in scores. The first results use morning measurements and available ratings. Expand a card for differences and full workout details. When the reference has complete three-day or seven-day load, the app checks prior training in the background. Select **Show matches with training context** to apply the updated ranking without interrupting the current list. The score measures similarity, not the probability of an outcome.
+[Current state and next steps](doc/plan/current-state.md) · [Working agreements](AGENTS.md)
+
+Select a date under **Overview** and tap **Find similar mornings**. The app searches the preceding 365 calendar days locally. It shows up to 20 mornings scoring at least 75/100. The first results use morning measurements and available ratings. Each date includes its weekday. Expand a card for differences and full workout details. **Compared with** shows the earlier value minus the selected morning’s value. Equal readings show zero and missing pairs are omitted. The app checks Sleeping HR and previous training in the background when available. Select **Refine matches** to apply the updated ranking without interrupting the current list. Expand a refined match to see its Sleeping HR difference from the reference when both nights have at least three readings. Above the 75-point cutoff, the score gives more credit to matches that also cover the selected morning’s available ratings and prior training. It measures similarity, not the probability of an outcome.
 
 Open **Data sources** below **Refresh data** in **Daily** to inspect the sleep intervals, individual HRV timestamps and values, Sleeping HR sample count, and sources for heart readings and workouts.
 
@@ -22,7 +24,7 @@ Each metric shows the mean of the paired differences and the number of usable pa
 
 Expand **What happened next?** to see how matched sessions were rated. Easy includes Recovery, Moderate stands alone and Hard includes Very hard. Satisfaction and difficulty counts appear only for groups with saved version 2 responses. Missing, skipped and legacy ratings never count as negative responses.
 
-Open **Data quality** below the workout groups for estimates and missing intensity counts. Expand a reason to see dates, activities and, for low coverage, the measured percentage. Each session appears under its first blocking reason. If sport zones are missing, open **Zones** on a workout of that type. No usable readings can reflect either a missing association or limited Health access. A workout average alone cannot determine time in zones.
+Each intensity group shows how many workouts used estimated intensity when applicable. If sport zones are missing, open **Zones** on a workout of that type. No usable readings can reflect either a missing association or limited Health access. A workout average alone cannot determine time in zones.
 
 HRV is averaged over matched **days** with both readings at the selected horizon. Each day contributes once. Different intensity groups on one date produce a Mixed day. Unknown intensity or a workout crossing midnight makes the day Unclassified. A date without recorded workouts is separate from all intensity groups. These observations cannot establish the effect of a workout.
 
@@ -80,7 +82,7 @@ Each bar shows the percentage of covered time in one zone, from Z5 down to Z1. D
 
 Open **Zones** to see a provisional estimate for a single workout. The app weights each zone number by covered time and rounds the mean to the nearest zone, with ties going up. Z1 through Z5 map to Recovery, Easy, Moderate, Hard and Very hard. The label describes heart rate intensity only. Check the separate time in Z4–Z5 for intervals that the mean can hide.
 
-**High** means at least 80% coverage with gaps of at most 30 seconds. Only swimming gets a second pass with at least 50% coverage and gaps of at most 90 seconds. Successful second passes show **Estimated** in Zones, count toward the estimated swim total in What happened next and flag affected weekly loads. The earlier reading represents each accepted interval. No readings means no classification. These experimental cutoffs measure data coverage only.
+**High** means at least 80% coverage with gaps of at most 30 seconds. Only swimming gets a second pass with at least 50% coverage and gaps of at most 90 seconds. Successful second passes show **Estimated** in Zones, appear in the estimated count for their intensity group and flag affected weekly loads. The earlier reading represents each accepted interval. No readings means no classification. These experimental cutoffs measure data coverage only.
 
 In refined morning matching, HR-based features that include estimated swims receive half weight. Duration and session count retain their usual weights. Current sport settings apply even to older sessions. Prior workout intensity contributes to training context when available.
 

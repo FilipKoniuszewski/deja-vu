@@ -6,10 +6,11 @@
 4. **Workouts** — Show all sessions per day with optional average cycling power. Verify multi-session days and mirrored records on device. Planned power targets remain unknown until a source is verified. Keep outcome comparisons separate.
 5. **Morning check-in** — Save or skip one local entry per day and review earlier ratings alongside HealthKit data.
 6. **Post-workout check-in** — Collect optional feedback independently for each recorded workout. Track missing, skipped and rated sessions separately.
-7. **[Similar mornings](../adr/0005-personalized-morning-similarity.md)** — Rank 365 prior mornings using personal baselines, earlier training and optional ratings. Evaluate group scores and missing-data behavior on device.
+7. **[Similar mornings](../adr/0005-personalized-morning-similarity.md)** — Rank 365 prior mornings using personal baselines, earlier training and optional ratings. Evaluate overall similarity and missing-data behavior on device.
 8. **What happened next?** — Review paired changes in overnight HRV and resting HR after 1, 3 or 7 days. Compare session ratings and paired day-level HRV by intensity. Check coverage and mixed days on device.
 9. **Training context** — Review average and maximum heart rate and estimated time in sport-specific zones. Compare the prior seven days of recorded load with the previous four weeks. Use complete prior training windows in morning matching. Validate coverage on device and add historical threshold versions before treating exploratory comparisons as stable historical classifications.
 10. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
+11. **[Déjà Vu Report v2](current-state.md)** — Summarize rated workouts by intensity with explicit counts and safeguards for sparse feedback.
 
 ## History and trends
 
@@ -22,7 +23,7 @@ The **Trends** view shows three compact charts with aligned dates and independen
 - **Resting HR (bpm)** — Latest daily HealthKit estimate. Today's value may change. Matching uses a separate morning cutoff.
 - Leave gaps for missing days. Keep the date axis fixed across both charts.
 
-Validate [Sleeping HR](../adr/0007-sleep-aligned-heart-metrics.md) in Daily before considering it for ranking. [Apple's resting heart rate definition](https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/restingheartrate)
+Validate [Sleeping HR](../adr/0007-sleep-aligned-heart-metrics.md) in Daily and check its effect on refined matches. [Apple's resting heart rate definition](https://developer.apple.com/documentation/healthkit/hkquantitytypeidentifier/restingheartrate)
 
 [AutoSleep](https://autosleepapp.tantsissa.com/faq/history-help) · [HealthKit sleep categories](https://developer.apple.com/documentation/healthkit/hkcategoryvaluesleepanalysis)
 

@@ -98,3 +98,17 @@ test("diagnostics group missing sessions by reason and omit classified sessions"
     ["coverage", 1],
   ]);
 });
+
+test("estimated intensity counts only distinct workouts in the affected group", () => {
+  const swim = { ...session("swim", 0, 2), estimated: true };
+  const groups = trainingSummary(report(2), [
+    swim,
+    swim,
+    session("ride", 0, 2),
+    session("run", 1, 4),
+  ]);
+  expect(groups.map((g) => [g.name, g.sessions, g.estimated])).toEqual([
+    ["Easy", 2, 1],
+    ["Hard", 1, 0],
+  ]);
+});

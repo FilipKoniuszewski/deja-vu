@@ -13,8 +13,13 @@ import {
   readWorkouts,
   resetLoadCache,
 } from "./workouts";
-import { windows, nights, type Sample } from "../sleep/nights";
-import { heartMetrics, restingMetrics, sleepingHeart } from "./metrics";
+import { windows, nights, type Sample, type Interval } from "../sleep/nights";
+import {
+  comparableSleepingHR,
+  heartMetrics,
+  restingMetrics,
+  sleepingHeart,
+} from "./metrics";
 
 const sleep = "HKCategoryTypeIdentifierSleepAnalysis";
 const hrv = "HKQuantityTypeIdentifierHeartRateVariabilitySDNN";
@@ -195,6 +200,50 @@ async function readMorningBatch(date: number, count: number, cutoff: Date) {
     hrvRecords,
     [],
   );
+}
+
+// Query only candidate sleep windows. Keep gaps out of the mean even if the
+// native date predicate also returns readings from a wake break.
+export async function readSleepingRates(
+  nights: readonly { date: number; intervals: readonly Interval[] }[],
+  signal: AbortSignal,
+) {
+  const rates = new Map<number, number>();
+  const candidates = nights.filter((n) => n.intervals.length);
+  for (let i = 0; i < candidates.length; i += 21) {
+    if (signal.aborted) break;
+    const batch = candidates.slice(i, i + 21);
+    const filters = batch.map(({ intervals }) => ({
+      date: {
+        startDate: new Date(intervals[0].start),
+        endDate: new Date(intervals[intervals.length - 1].end),
+      },
+    }));
+    const samples = await queryQuantitySamples(heartRate, {
+      unit: "count/min",
+      limit: -1,
+      filter: filters.length === 1 ? filters[0] : { OR: filters },
+    });
+    if (signal.aborted) break;
+    const byDate = groupByDay(samples, -Infinity, Infinity);
+    for (const { date, intervals } of batch) {
+      const previous = new Date(date);
+      previous.setDate(previous.getDate() - 1);
+      const readings = [
+        ...(byDate.get(+previous) ?? []),
+        ...(byDate.get(date) ?? []),
+      ];
+      const sleeping = comparableSleepingHR(
+        sleepingHeart(
+          intervals,
+          readings,
+          new Date(intervals[intervals.length - 1].end),
+        ),
+      );
+      if (sleeping !== null) rates.set(date, sleeping);
+    }
+  }
+  return rates;
 }
 
 export async function readMatchedWorkouts(date: number) {

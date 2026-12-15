@@ -3,127 +3,11 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { subscribeZones, zoneRevision } from "../health/zoneStore";
-import { standard, swimFallback } from "../health/intensity";
-import type { MissingIntensity } from "../health/workouts";
-import {
-  missingByReason,
-  trainingSummary,
-  type SessionOutcome,
-} from "./trainingSummary";
+import { trainingSummary, type SessionOutcome } from "./trainingSummary";
 import type { Horizon, Outcomes } from "./outcomes";
 
-const reasons: Record<MissingIntensity, [string, string]> = {
-  zones: [
-    "Zones not set",
-    "Open the workout and choose Zones to set limits for that sport.",
-  ],
-  settings: ["Zone settings unavailable", "Unlock your iPhone and retry."],
-  noHR: [
-    "No usable heart rate readings",
-    "Check Heart Rate access in Apple Health. A workout can have an average without linked readings.",
-  ],
-  heartRead: [
-    "Heart rate read failed",
-    "Unlock your iPhone and refresh Apple Health data.",
-  ],
-  intervals: [
-    "No continuous readings",
-    `No consecutive active readings within ${standard.gap} seconds, or ${swimFallback.gap} seconds for swims.`,
-  ],
-  coverage: [
-    "Low HR coverage",
-    `Minimum coverage is ${standard.minimum * 100}% for most workouts and ${swimFallback.minimum * 100}% for swims.`,
-  ],
-  duration: [
-    "Inconsistent duration",
-    "The recorded duration is invalid or shorter than the measured time.",
-  ],
-  cutoff: [
-    "Workout still in progress at cutoff",
-    "The workout ended after the period being analysed.",
-  ],
-};
-const dateTime = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 function count(n: number, noun: string) {
   return n + " " + noun + (n === 1 ? "" : "s");
-}
-
-function DataQuality({ sessions }: { sessions: SessionOutcome[] }) {
-  const [open, setOpen] = useState(false);
-  const [selected, select] = useState<MissingIntensity | null>(null);
-  const issues = missingByReason(sessions);
-  const estimated = sessions.filter((session) => session.estimated).length;
-  if (!issues.length && !estimated) return null;
-  const missing = issues.reduce((n, [, items]) => n + items.length, 0);
-  return (
-    <View style={{ gap: 4 }}>
-      <Pressable
-        style={s.action}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-      >
-        <Text style={s.note}>Data quality</Text>
-        <Text style={[s.number, { color: c.accentText }]}>
-          {open ? "−" : "+"}
-        </Text>
-      </Pressable>
-      {open && estimated > 0 && (
-        <Text style={s.note}>
-          Estimated intensity · {count(estimated, "swim")}
-        </Text>
-      )}
-      {open && missing > 0 && (
-        <Text style={s.note}>
-          {missing} of {sessions.length} workouts without intensity
-        </Text>
-      )}
-      {open &&
-        issues.map(([issue, items]) => {
-          const shown = selected === issue;
-          const [label, help] = reasons[issue];
-          const sports = [...new Set(items.map((item) => item.activity))];
-          return (
-            <View key={issue} style={s.reason}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: shown }}
-                onPress={() => select(shown ? null : issue)}
-                style={s.action}
-              >
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={s.number}>{label}</Text>
-                  <Text style={s.note}>{sports.join(" · ")}</Text>
-                </View>
-                <Text style={s.title}>
-                  {items.length} {shown ? "−" : "+"}
-                </Text>
-              </Pressable>
-              {shown && (
-                <>
-                  <Text style={s.note}>{help}</Text>
-                  {items.map((item) => (
-                    <Text key={item.id} style={s.note}>
-                      {dateTime.format(item.start)} · {item.activity}
-                      {item.coverage !== undefined
-                        ? " · " + Math.floor(100 * item.coverage) + "%"
-                        : ""}
-                    </Text>
-                  ))}
-                </>
-              )}
-            </View>
-          );
-        })}
-    </View>
-  );
 }
 
 export function TrainingOutcomes({
@@ -197,6 +81,9 @@ export function TrainingOutcomes({
                       {g.sessions && !unknown
                         ? count(g.sessions, "workout")
                         : count(g.days, "day")}
+                      {g.estimated > 0
+                        ? " · " + g.estimated + " estimated"
+                        : ""}
                     </Text>
                   </View>
                   {g.rated > 0 && (
@@ -233,7 +120,6 @@ export function TrainingOutcomes({
                 </View>
               );
             })}
-            <DataQuality sessions={sessions} />
           </>
         ) : null}
       </Skeleton>
@@ -241,19 +127,6 @@ export function TrainingOutcomes({
   );
 }
 const s = StyleSheet.create({
-  action: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  reason: {
-    borderTopColor: c.tileEdge,
-    borderTopWidth: 1,
-    paddingVertical: 8,
-    gap: 6,
-  },
   section: {
     gap: 9,
     paddingTop: 12,

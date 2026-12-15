@@ -4,11 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { horizons, type Horizon, type Outcomes } from "./outcomes";
 
-const formatDate = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+import { morningDate as formatDate } from "./morningDifferences";
 function signed(value: number) {
   const rounded = Number(value.toFixed(1));
   return (rounded > 0 ? "+" : "") + rounded;

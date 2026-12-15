@@ -12,9 +12,12 @@ export type Morning = {
   hrv: number | null;
   partial: boolean;
   count: number;
+  sleeping?: number | null;
+  sleepingCount?: number;
 };
 type Complete = Morning & { hrv: number; minutes: number };
 export type Context = {
+  sleepingRates?: Map<number, number>;
   rates?: Map<number, number | null>;
   scores?: Map<number, Scores>;
   records?: LoadRecord[];
@@ -92,7 +95,9 @@ function profiles(reference: Morning, history: Morning[], context: Context) {
         : null;
     return {
       day,
+      sleeping: context.sleepingRates?.get(day.date) ?? null,
       hrv: deviation(day.hrv, baseline.hrv),
+      morningRate: days[i].resting,
       resting: deviation(days[i].resting, baseline.resting),
       trend,
       sleep: deviation(day.minutes, baseline.minutes),
@@ -134,6 +139,7 @@ function score(a: Profile, b: Profile) {
   const physiology = similarity([
     personalized ? [a.hrv, b.hrv, 15, 3] : [a.day.hrv, b.day.hrv, 8, 3],
     [a.resting, b.resting, 10],
+    [a.sleeping, b.sleeping, 5],
     [a.trend, b.trend, 20],
   ])!;
   const sleep = similarity([
@@ -200,9 +206,15 @@ function score(a: Profile, b: Profile) {
         20 * (checkIn ?? 0))) /
     weights;
   return {
-    score: value,
+    similarity: value,
+    weights,
     personalized,
     parts: { physiology, sleep, training, checkIn },
+    restingDelta:a.morningRate!==null && b.morningRate!==null ? b.morningRate-a.morningRate : null,
+    sleepingDelta:
+      a.sleeping !== null && b.sleeping !== null
+        ? b.sleeping - a.sleeping
+        : null,
     hrvChange: b.hrv,
     trainingWeight,
     load,
@@ -218,14 +230,24 @@ export function compareMornings(
   const candidates = profiles(reference, history, context);
   const target = candidates.pop();
   if (!target || target.day.date !== reference.date) return null;
+  // Self-comparison gives the maximum context supported by this reference.
+  const possibleWeight = score(target, target).weights;
   const matches = candidates
     .map((candidate) => {
       const day = candidate.day;
+      const { similarity, weights, ...parts } = score(target, candidate);
+      const coverage = weights / possibleWeight;
+      // Only discount the margin above the cutoff. Eligibility stays unchanged.
+      const adjusted =
+        similarity >= minimumScore
+          ? minimumScore + (similarity - minimumScore) * coverage
+          : similarity;
       return {
         ...day,
         hrvDelta: day.hrv - reference.hrv,
         sleepDelta: day.minutes - reference.minutes,
-        ...score(target, candidate),
+        ...parts,
+        score: adjusted,
       };
     })
     .filter((m) => m.score >= minimumScore)

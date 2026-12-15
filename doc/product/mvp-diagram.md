@@ -184,6 +184,9 @@ flowchart TD
   E --> F[Require sleep and complete overnight HRV]
   F --> G[Compare relative HRV, morning resting HR and sleep]
   F --> H{Reference has complete 3D or 7D load?}
+  F -->|At least three reference readings| Q[Read overnight HR in batches]
+  Q --> R[Compare Sleeping HR for nights with at least three readings]
+  R -->|User applies refined results| J
   F --> I[Compare ratings saved by the common morning cutoff]
   G --> J[Weight shared signals and rank by similarity]
   H -->|Yes| N[Score earlier sessions in background]
@@ -192,7 +195,7 @@ flowchart TD
   I --> J
   J --> K[Keep up to 20 scores of 75 or higher]
   K --> L[Show compact cards with workout summaries]
-  L -->|Expand| P[Show group scores and load same-day workout details]
+  L -->|Expand| P[Show measurement differences and load same-day workout details]
   K --> M[Compute follow-up summaries separately]
 ```
 

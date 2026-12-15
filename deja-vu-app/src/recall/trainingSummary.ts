@@ -45,6 +45,7 @@ export function trainingSummary(
       {
         name,
         sessions: 0,
+        estimated: 0,
         rated: 0,
         satisfied: 0,
         harder: 0,
@@ -63,6 +64,7 @@ export function trainingSummary(
       const key = band(session.mean);
       const group = groups.get(key)!;
       group.sessions++;
+      if (session.estimated) group.estimated++;
       if (session.rating) {
         group.rated++;
         if (session.rating.satisfaction === "Satisfied") group.satisfied++;

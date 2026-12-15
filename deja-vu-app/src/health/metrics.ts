@@ -71,6 +71,16 @@ function mean(values: readonly Reading[]) {
     : null;
 }
 
+const minimumSleepSamples = 3;
+export function comparableSleepingHR(day: {
+  sleeping?: number | null;
+  sleepingCount?: number;
+}) {
+  return day.sleeping != null && (day.sleepingCount ?? 0) >= minimumSleepSamples
+    ? day.sleeping
+    : null;
+}
+
 export function sleepingHeart(
   intervals: readonly Interval[],
   samples: readonly Reading[],

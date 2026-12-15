@@ -1,7 +1,12 @@
+import { comparableSleepingHR } from "../health/metrics";
 import { baselineDays } from "../health/baseline";
 import { shiftDay } from "../health/dayNavigation";
 import { lookback } from "../health/recentLoad";
-import { readEarlierMornings, readMorningRates } from "../health/readHealth";
+import {
+  readEarlierMornings,
+  readMorningRates,
+  readSleepingRates,
+} from "../health/readHealth";
 import { readLoadRecords } from "../health/workouts";
 import { localDay, type Scores } from "../checkin/morning";
 import { readMorning } from "../checkin/store";
@@ -53,15 +58,35 @@ export async function searchMornings(
   ]);
   if (signal.aborted) throw new Error("Search cancelled");
   const result = compareMornings(day, history, { rates, scores });
-  async function refine(signal: AbortSignal) {
+  async function refine(signal: AbortSignal, includeTraining = true) {
     if (signal.aborted) return null;
-    const records = await readLoadRecords(
-      shiftDay(day.date, -historyDays - lookback),
-      day.date,
-      signal,
-    );
-    if (signal.aborted) return null;
-    return compareMornings(day, history, { rates, scores, records });
+    const useSleep = comparableSleepingHR(day) !== null;
+    const [records, sleepingRates] = await Promise.all([
+      includeTraining
+        ? readLoadRecords(
+            shiftDay(day.date, -historyDays - lookback),
+            day.date,
+            signal,
+          ).catch(() => undefined)
+        : undefined,
+      useSleep
+        ? readSleepingRates(
+            history
+              .slice(0, historyDays)
+              .filter((n) => n.hrv && n.minutes && !n.partial),
+            signal,
+          ).catch(() => undefined)
+        : undefined,
+    ]);
+    if (signal.aborted || (!records && !sleepingRates?.size)) return null;
+    if (sleepingRates?.size && day.sleeping != null)
+      sleepingRates.set(day.date, day.sleeping);
+    return compareMornings(day, history, {
+      rates,
+      scores,
+      records,
+      sleepingRates,
+    });
   }
   return { history, result, refine };
 }

@@ -1,3 +1,4 @@
+import { comparableSleepingHR } from "../health/metrics";
 import { Skeleton } from "../Skeleton";
 import { morningReport } from "./morningReport";
 import { TrainingOutcomes } from "./TrainingOutcomes";
@@ -27,11 +28,10 @@ import {
 import { colors as c } from "../colors";
 import { compareMornings, historyDays, type Morning } from "./compare";
 
-const dateLabel = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+import {
+  morningDate as dateLabel,
+  morningDifferences,
+} from "./morningDifferences";
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 const duration = (m: number) => Math.floor(m / 60) + " h " + (m % 60) + " min";
 type Result = NonNullable<ReturnType<typeof compareMornings>>;
@@ -181,7 +181,10 @@ export function SimilarMornings({
     setBusy(false);
     setOpen(false);
   }
-  const canRefine = !!(load?.threeDays.complete || load?.week.complete);
+  const includeTraining = !!(load?.threeDays.complete || load?.week.complete);
+  const canRefine =
+    includeTraining ||
+    (load !== undefined && comparableSleepingHR(day) !== null);
   const shouldRefine =
     open && canRefine && (phase === "idle" || phase === "checking");
   useEffect(() => {
@@ -190,12 +193,12 @@ export function SimilarMornings({
     const entry = saved.current;
     setPhase("checking");
     entry.search
-      .refine(controller.signal)
+      .refine(controller.signal, includeTraining)
       .then((next) => {
         if (controller.signal.aborted) return;
         if (
           !next ||
-          (!next.matches.some((m) => m.load) &&
+          (!next.matches.some((m) => m.load || m.sleepingDelta !== null) &&
             next.matches.every((m, i) => result.matches[i]?.date === m.date) &&
             next.matches.length === result.matches.length)
         ) {
@@ -210,7 +213,7 @@ export function SimilarMornings({
         if (!controller.signal.aborted) setPhase("unavailable");
       });
     return () => controller.abort();
-  }, [shouldRefine, result]);
+  }, [shouldRefine, result, includeTraining]);
   if (day.partial || !day.hrv || !day.minutes)
     return (
       <Text style={s.note}>
@@ -359,9 +362,7 @@ export function SimilarMornings({
                             setRates("idle");
                           }}
                         >
-                          <Text style={s.link}>
-                            Show matches with training context →
-                          </Text>
+                          <Text style={s.link}>Refine matches →</Text>
                         </Pressable>
                       )}
                       {!!result?.matches.length && (
@@ -474,38 +475,22 @@ export function SimilarMornings({
                     </Pressable>
                     {shown && (
                       <>
-                        <Text style={s.note}>
-                          {[
-                            ["Body", match.parts.physiology],
-                            ["Sleep", match.parts.sleep],
-                            ["Training", match.parts.training],
-                            ["Check-in", match.parts.checkIn],
-                          ]
-                            .flatMap(([label, score]) =>
-                              typeof score === "number"
-                                ? [label + " " + Math.round(score * 100)]
-                                : [],
-                            )
-                            .join(" · ")}
-                        </Text>
-                        <Text style={s.diff}>
-                          vs reference · HRV {signed(match.hrvDelta)} ms · Sleep{" "}
-                          {signed(match.sleepDelta)} min
-                        </Text>
-                        {match.load && (
-                          <Text style={s.note}>
-                            {match.load.days}D load ·{" "}
-                            {Math.round(match.load.match)} vs{" "}
-                            {Math.round(match.load.reference)} pts
+                        <View style={s.comparison}>
+                          <Text style={s.comparisonTitle}>
+                            Compared with {dateLabel.format(day.date)}
                           </Text>
-                        )}
-                        <Text style={s.note}>
-                          {match.count} HRV{" "}
-                          {match.count === 1 ? "sample" : "samples"} ·{" "}
-                          {match.personalized
-                            ? "Relative to 28D avg"
-                            : "Compared in ms"}
-                        </Text>
+                          {morningDifferences(match).map(({ label, value }) => (
+                            <View
+                              key={label}
+                              accessible
+                              accessibilityLabel={label + ", " + value}
+                              style={s.line}
+                            >
+                              <Text style={s.body}>{label}</Text>
+                              <Text style={s.diff}>{value}</Text>
+                            </View>
+                          ))}
+                        </View>
                         <MatchedWorkouts
                           date={match.date}
                           cache={cache.current}
@@ -579,7 +564,27 @@ const s = StyleSheet.create({
   },
   summary: { color: c.text, fontSize: 15, lineHeight: 22 },
   body: { color: c.muted, fontSize: 15 },
-  diff: { color: c.easier, fontSize: 15, fontVariant: ["tabular-nums"] },
+  comparison: {
+    backgroundColor: c.background,
+    borderRadius: 12,
+    padding: 14,
+    gap: 10,
+    marginVertical: 3,
+  },
+  comparisonTitle: {
+    color: c.easier,
+    fontSize: 14,
+    fontWeight: "600",
+    paddingBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: c.tileEdge,
+  },
+  diff: {
+    color: c.text,
+    fontSize: 16,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
   match: {
     backgroundColor: c.panel,
     borderRadius: 16,

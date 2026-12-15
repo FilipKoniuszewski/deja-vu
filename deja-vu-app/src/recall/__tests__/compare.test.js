@@ -104,7 +104,7 @@ test("the oldest match can use earlier baseline dates but never later readings",
   expect(result.matches[0].date).toBe(date(-365));
   expect(result.matches[0].score).toBe(100);
 });
-test("missing ratings and training are omitted, complete ratings change the weighted score", () => {
+test("missing ratings reduce the margin without outweighing clearly different feedback", () => {
   const scores = new Map([
     [date(0), { energy: 1, rested: 1, soreness: 1, motivation: 1 }],
     [date(-1), { energy: 3, rested: 3, soreness: 3, motivation: 3 }],
@@ -118,7 +118,7 @@ test("missing ratings and training are omitted, complete ratings change the weig
     training: null,
     checkIn: null,
   });
-  expect(matches[0].score).toBe(100);
+  expect(matches[0].score).toBeCloseTo(75 + (25 * 55) / 75);
   expect(matches[1].parts.checkIn).toBe(0.5);
   expect(matches[1].score).toBeCloseTo((100 * 65) / 75);
 });
@@ -188,4 +188,75 @@ test("estimated swims halve only the affected HR terms, once even when both side
   expect(weight(false, false)).toBe((25 * 7) / 8);
   expect(weight(true, false)).toBe((25 * 4.5) / 8);
   expect(weight(false, true)).toBe(weight(true, true));
+});
+
+test("a comparable check-in beats a slightly closer morning with no check-in", () => {
+  const rating = { energy: 3, rested: 3, soreness: 3, motivation: 3 };
+  const scores = new Map([
+    [date(0), rating],
+    [date(-10), { ...rating, energy: 4 }],
+  ]);
+  const history = [day(-1), day(-10)];
+  const { matches } = compareMornings(reference, history, { scores });
+  expect(matches[0].date).toBe(date(-10));
+  expect(matches[0].score).toBeCloseTo(98.66667);
+  expect(matches[1].score).toBeCloseTo(93.33333);
+  scores.delete(date(0));
+  expect(compareMornings(reference, history, { scores })).toEqual(
+    compareMornings(reference, history),
+  );
+});
+
+test("shared load wins a close comparison and a missing window cannot remove an eligible day", () => {
+  const history = [day(-10), day(-40, 51), day(-70, 56), day(-100, 57)];
+  const records = [-1, -41].map((d) => ({
+    start: date(d, 9),
+    end: date(d, 10),
+    points: 120,
+    mean: 2,
+    seconds: 3600,
+  }));
+  const { matches } = compareMornings(reference, history, { records });
+  expect(matches.map((m) => m.date)).toEqual(
+    [-40, -10, -70].map((n) => date(n)),
+  );
+  expect(matches[1].score).toBeCloseTo(75 + (25 * 55) / (55 + (25 * 7) / 8));
+  expect(matches[2].score).toBeGreaterThanOrEqual(75);
+});
+
+test("coverage is applied before the top 20 selection", () => {
+  const rating = { energy: 3, rested: 3, soreness: 3, motivation: 3 };
+  const scores = new Map([
+    [date(0), rating],
+    [date(-105), rating],
+  ]);
+  const history = Array.from({ length: 21 }, (_, i) => day(-5 * (i + 1)));
+  const { matches } = compareMornings(reference, history, { scores });
+  expect(matches[0].date).toBe(date(-105));
+  expect(matches).toHaveLength(20);
+});
+
+test("sleeping HR reorders otherwise identical mornings only with paired readings", () => {
+  const history = [day(-1), day(-10)];
+  const sleepingRates = new Map([
+    [date(-1), 55],
+    [date(-10), 50],
+  ]);
+  const original = compareMornings(reference, history);
+  expect(compareMornings(reference, history, { sleepingRates })).toEqual(
+    original,
+  );
+  sleepingRates.set(date(0), 50);
+  const { matches } = compareMornings(reference, history, { sleepingRates });
+  expect(matches[0]).toMatchObject({
+    date: date(-10),
+    score: 100,
+    sleepingDelta: 0,
+  });
+  expect(matches[1].sleepingDelta).toBe(5);
+  expect(matches[1].parts.physiology).toBeCloseTo((3 + 0.5) / 4);
+  sleepingRates.delete(date(-1));
+  expect(
+    compareMornings(reference, history, { sleepingRates }).matches[0],
+  ).toEqual(original.matches[0]);
 });

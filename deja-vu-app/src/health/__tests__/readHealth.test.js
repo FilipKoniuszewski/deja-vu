@@ -724,3 +724,83 @@ test("cardio fitness keeps the latest valid daily estimate without filling gaps"
     { unit: "ml/(kg*min)" },
   ]);
 });
+
+test("batch sleeping HR uses overnight samples and omits wake gaps and sparse nights", async () => {
+  const { readSleepingRates } = await import("../readHealth");
+  const at = (h) => +new Date(2026, 0, 10, h);
+  const nights = [0, 24].map((h) => ({
+    date: at(h),
+    intervals: [
+      { start: at(h - 2), end: at(h + 2) },
+      { start: at(h + 3), end: at(h + 8) },
+    ],
+  }));
+  queryQuantitySamples.mockResolvedValueOnce(
+    [
+      [-1, 46],
+      [1, 48],
+      [2, 100],
+      [7, 50],
+      [8, 89],
+      [24, 57],
+      [25, 61],
+    ].map(([h, quantity]) => ({
+      sourceRevision,
+      startDate: new Date(at(h)),
+      quantity,
+    })),
+  );
+  const controller = new AbortController();
+  const before = queryQuantitySamples.mock.calls.length;
+  expect(await readSleepingRates(nights, controller.signal)).toEqual(
+    new Map([[at(0), 48]]),
+  );
+  expect(queryQuantitySamples.mock.calls.at(-1)[1].filter.OR).toHaveLength(2);
+  controller.abort();
+  await readSleepingRates(nights, controller.signal);
+  expect(queryQuantitySamples.mock.calls.length - before).toBe(1);
+});
+
+test("refining with sleeping HR alone skips workout reads and ignores sparse reference nights", async () => {
+  const { searchMornings } = await import("../../recall/search");
+  const at = (h) => new Date(2026, 0, 10, h);
+  const signal = new AbortController().signal;
+  const before = queryWorkoutSamples.mock.calls.length;
+  for (const sleepingCount of [2, 3]) {
+    queryCategorySamples.mockResolvedValueOnce([
+      { sourceRevision, startDate: at(0), endDate: at(7), value: 1 },
+    ]);
+    queryQuantitySamples
+      .mockResolvedValueOnce([
+        { startDate: at(2), sourceRevision, quantity: 55 },
+      ])
+      .mockResolvedValueOnce([]);
+    for (let i = 1; i < 13; i++) queryQuantitySamples.mockResolvedValueOnce([]);
+    const { result, refine } = await searchMornings(
+      {
+        date: +at(24),
+        minutes: 420,
+        hrv: 55,
+        count: 1,
+        partial: false,
+        sleeping: 50,
+        sleepingCount,
+        refreshedAt: at(33),
+      },
+      signal,
+    );
+    expect(result.matches[0].sleepingDelta).toBeNull();
+    if (sleepingCount === 3)
+      queryQuantitySamples.mockResolvedValueOnce(
+        [1, 2, 3].map((h) => ({
+          startDate: at(h),
+          sourceRevision,
+          quantity: 52,
+        })),
+      );
+    const next = await refine(signal, false);
+    if (sleepingCount === 2) expect(next).toBeNull();
+    else expect(next.matches[0].sleepingDelta).toBe(2);
+  }
+  expect(queryWorkoutSamples.mock.calls.length).toBe(before);
+});
