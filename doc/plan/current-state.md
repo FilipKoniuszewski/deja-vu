@@ -1,18 +1,14 @@
 # Déjà Vu handoff
 
-Updated 15 December 2026 after Match Quality v2 and the similar morning card cleanup.
+Updated 15 December 2026 after adding relative daily load to Déjà Vu Report v2.
 
-## Next step — Déjà Vu Report v2
+## Next step — device feedback
 
-The owner wants short, useful answers about past experiences. Start with one local, deterministic improvement to **What happened next?**. Keep the existing ranking fixed while evaluating report copy.
+Open **Similar mornings → What happened next? → Workouts on matched days**. Check **By load** latency and coverage on a phone with multiple sessions per day. Verify the three tabs fit on the device. Switch to **By intensity** and check **All workout groups** when the comparison chart appears. Changing the horizon should recalculate HRV and preserve the workout feedback observation. Wait for the owner's feedback before expanding the report.
 
-Suggested first increment, pending device feedback:
+The HRV sentence works without check-ins. Each highlighted group requires three paired days at the selected horizon. The default **By count** view groups days by zero, one or multiple recorded workouts regardless of intensity. The separate **By intensity** view includes eligible single intensities and days without recorded workouts. Two or more groups trigger a shared zero-centered chart. One group gets a sentence alone. Mixed and unclassified days stay in the details for intensity only. [By load](../adr/0008-relative-daily-load.md) compares complete daily totals against the previous 42 local dates, requiring at least 12 scored training days. Its thresholds remain provisional. No ranking changes were made. Each day counts once.
 
-1. Reuse [trainingSummary.ts](../../deja-vu-app/src/recall/trainingSummary.ts) when the expanded report has already loaded matched sessions. Add one short sentence about satisfaction or perceived difficulty by intensity. Avoid extra HealthKit requests on opening the list.
-2. Use explicit denominators. A fictional example is “You were satisfied after 4 of 5 easy workouts you rated.” Use saved version 2 responses only. Decide how much evidence warrants a summary, document the choice and avoid broad conclusions from sparse feedback.
-3. Test absent, skipped and legacy feedback, multiple sessions on a day, mixed intensities and missing follow-ups. Keep the detailed counts available and check readability on a narrow phone. Stop for feedback after this increment.
-
-No v2 summary has been implemented. The minimum evidence rule for workout feedback remains open. The existing three-pair rule applies to the HRV narrative.
+[Training summary](../../deja-vu-app/src/recall/trainingSummary.ts) now highlights one count from the most rated eligible intensity group. Require three saved v2 ratings across at least two distinct matched dates within a group. A strict majority of harder-than-expected ratings takes precedence over satisfaction. Otherwise show the satisfied count. This provisional display rule is independent of the three-pair HRV rule. No new reads or ranking changes are involved.
 
 ## Current behavior
 

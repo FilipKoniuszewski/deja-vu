@@ -114,11 +114,3 @@ export function trendPoints(
     };
   });
 }
-
-export function movingMean(values: (number | null)[]) {
-  return values.map((_, i) => {
-    if (i < 6) return null;
-    const window = values.slice(i - 6, i + 1);
-    return window.includes(null) ? null : mean(window);
-  });
-}

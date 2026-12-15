@@ -1,0 +1,25 @@
+# 8. Compare a training day with its preceding six weeks
+
+## Status
+Accepted for on-device evaluation.
+
+## Context
+Two sessions with different intensities can contribute to one day's workload. A fixed points threshold would classify the same total identically across training blocks even when the athlete's routine changes.
+
+## Decision
+Add **By load** to the expanded outcomes report. Keep [session scoring](0004-workout-heart-rate.md), the morning ranking and the count and intensity views unchanged. Sum unrounded zone points across distinct workout UUIDs by local start date. A workout ending past the next midnight or lacking a valid score makes the day incomplete. A day without recorded sessions has its own category and does not establish rest.
+
+For each matched training date, collect complete training totals from the 42 preceding local dates. Include other matched dates inside this window. Require at least 12 totals. This gives roughly three observations per quartile at the minimum. The window and sample minimum are provisional. Sort the totals and interpolate between adjacent values at zero-based position (n − 1) × p for p = 0.25 and 0.75.
+
+| Day total | Label |
+| --- | --- |
+| Below the lower quartile | Low load |
+| Between quartiles, including ties | Typical load |
+| Above the upper quartile | High load |
+
+Keep accepted swim estimates and indicate their presence in the day or its baseline. Exclude incomplete days and insufficient histories from the comparison with separate counts. Keep each label fixed when switching HRV horizons. Each group needs at least three dates with paired readings for a summary. Two eligible groups enable a chart.
+
+## Consequences
+The result describes relative recorded workload. It cannot establish training adaptation or readiness. For example, 180 points falls above an upper quartile of 160 and within a later range of 140–220. Changes to sport zone settings can reclassify historical days. Missing sessions or uneven sensor coverage can bias both the totals and comparison limits.
+
+Read additional history only on opening the tab. Reuse matched records and cached session scores, cancel pending batches on exit and retain completed classifications across horizon changes. All calculations stay on the phone. See [dailyLoad.ts](../../deja-vu-app/src/recall/dailyLoad.ts).

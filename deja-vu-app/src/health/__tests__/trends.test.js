@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { movingMean, trendPoints, plot } from "../trends";
+import { trendPoints, plot } from "../trends";
 
 test("absent measurements break the line and keep their slot", () => {
   const chart = plot([60, 68, null, 52, 60], 250, 80, 10);
@@ -50,16 +50,19 @@ test("year groups partial weeks and counts available days independently", () => 
   expect(trendPoints(days.slice(0, 30), false)).toHaveLength(30);
   expect(trendPoints([], true)).toEqual([]);
 });
-test("trailing mean requires seven consecutive readings and shares the daily scale", () => {
-  const values = [1, 2, 3, 4, 5, 6, 7, null, 3, 3, 3, 3, 3, 3, 3];
-  const mean = movingMean(values);
-  expect(mean[5]).toBeNull();
-  expect(mean[6]).toBe(4);
-  expect(mean.slice(7, 14)).toEqual(Array(7).fill(null));
-  expect(mean[14]).toBe(3);
-  expect(plot(mean, 150, 60, 1, values).points[14]).toEqual(
-    plot(values, 150, 60, 1).points[14],
-  );
+test("90D preserves daily peaks, gaps and the same baseline as 30D", () => {
+  const days = Array.from({ length: 118 }, (_, i) => ({
+    date: +new Date(2026, 8, 1 + i),
+    hrv: i === 95 ? null : i === 96 ? 209 : 100,
+    resting: 45,
+    partial: false,
+  }));
+  const points = trendPoints(days, false, 28);
+  expect(points).toHaveLength(90);
+  expect(points.slice(-30)).toEqual(trendPoints(days.slice(-58), false, 28));
+  expect(points[67].hrv).toBeNull();
+  expect(points[68].hrv).toBe(209);
+  expect(points[68].baseline.hrv).toBe(100);
 });
 
 test("VO2 max retains gaps and never shows a later estimate for a past date", () => {

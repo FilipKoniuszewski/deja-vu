@@ -1,7 +1,8 @@
+import { dailyTotals, loadWindow, classifyDailyLoads } from "./dailyLoad";
 import { readLoadRecords } from "../health/workouts";
 import { shiftDay } from "../health/dayNavigation";
 import { readFeedback } from "../checkin/store";
-import type { SessionOutcome } from "./trainingSummary";
+import { savedRating, type SessionOutcome } from "./trainingSummary";
 
 export async function readTrainingOutcomes(
   matches: readonly { date: number }[],
@@ -20,6 +21,7 @@ export async function readTrainingOutcomes(
     id,
     start,
     end,
+    points,
     mean,
     activity,
     issue,
@@ -28,21 +30,13 @@ export async function readTrainingOutcomes(
   } of workouts) {
     if (signal.aborted) break;
     const feedback = await readFeedback(id).catch(() => null);
-    const rating =
-      feedback?.status === "saved" &&
-      "version" in feedback &&
-      feedback.version === 2
-        ? {
-            satisfaction: feedback.satisfaction,
-            difficulty: feedback.difficulty,
-          }
-        : null;
     sessions.push({
       id,
       start,
       end,
+      points,
       mean,
-      rating,
+      rating: savedRating(feedback),
       activity,
       issue,
       coverage,
@@ -50,4 +44,31 @@ export async function readTrainingOutcomes(
     });
   }
   return sessions;
+}
+
+// Reuse matched workouts, including those in another match's baseline.
+export async function readDailyLoads(
+  matches: readonly { date: number }[],
+  sessions: readonly SessionOutcome[],
+  signal: AbortSignal,
+) {
+  const dates = matches.map((m) => m.date);
+  const needed = new Set<number>();
+  if (signal.aborted) throw new Error("Load comparison cancelled");
+  const totals = dailyTotals(sessions);
+  for (const date of dates) {
+    if (!totals.get(date)) continue;
+    for (let i = 1; i <= loadWindow; i++) needed.add(shiftDay(date, -i));
+  }
+  for (const date of dates) needed.delete(date);
+  const prior = needed.size
+    ? await readLoadRecords(
+        Math.min(...needed),
+        shiftDay(Math.max(...needed), 1),
+        signal,
+        needed,
+      )
+    : [];
+  if (signal.aborted) throw new Error("Load comparison cancelled");
+  return classifyDailyLoads(dates, [...sessions, ...prior]);
 }

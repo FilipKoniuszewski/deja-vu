@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { trainingSummary } from "../trainingSummary";
+import {
+  trainingSummary,
+  trainingHrvComparison,
+  workoutCountSummary,
+  savedRating,
+  workoutObservation,
+} from "../trainingSummary";
 import { outcomes } from "../outcomes";
 const date = (i) => +new Date(2026, 2, 28 + i);
 const records = [50, 62, 54, null, 57, 51, 48, 53].map((hrv, i) => ({
@@ -111,4 +117,240 @@ test("estimated intensity counts only distinct workouts in the affected group", 
     ["Easy", 2, 1],
     ["Hard", 1, 0],
   ]);
+});
+
+test("only saved v2 responses supply report ratings", () => {
+  expect(savedRating(null)).toBeNull();
+  expect(savedRating({ status: "skipped" })).toBeNull();
+  expect(savedRating({ status: "saved", feeling: "Better" })).toBeNull();
+  expect(
+    savedRating({ status: "saved", version: 2, ...rating, note: "private" }),
+  ).toEqual(rating);
+});
+
+const usual = { satisfaction: "Satisfied", difficulty: "As expected" };
+const easy = (id, d) => session(id, d, 2, usual);
+const observe = (sessions, h = 1) =>
+  workoutObservation(trainingSummary(report(4, h), sessions));
+
+test("sparse feedback, unknown intensity and one busy day produce no headline", () => {
+  const two = [easy("a", 0), easy("b", 1)];
+  expect(
+    observe([
+      ...two,
+      two[0],
+      session("c", 2, 2),
+      session("d", 2, undefined, rating),
+    ]),
+  ).toBeNull();
+  expect(observe([easy("a", 0), easy("b", 0), easy("c", 0)])).toBeNull();
+});
+test("counts sessions on mixed days once and keeps the observation across horizons", () => {
+  const sessions = [
+    easy("a", 0),
+    easy("b", 0),
+    session("c", 1, 2, { ...usual, satisfaction: "Neutral" }),
+    session("d", 1, 4, rating),
+    session("e", 3, 2),
+  ];
+  expect(observe(sessions)).toEqual({
+    name: "Easy",
+    metric: "satisfied",
+    text: "You felt satisfied after 2 of the 3 easy workouts you rated.",
+  });
+  expect(observe(sessions, 7)).toEqual(observe(sessions));
+});
+test("selects the most rated group first and reports a strict difficulty majority", () => {
+  const sessions = [
+    easy("a", 0),
+    easy("b", 1),
+    easy("c", 2),
+    ...[0, 1, 2, 3].map((d) =>
+      session("h" + d, d, 4, d === 3 ? usual : rating),
+    ),
+  ];
+  expect(observe(sessions)).toEqual({
+    name: "Hard",
+    metric: "harder",
+    text: "3 of the 4 hard workouts you rated felt harder than expected.",
+  });
+  sessions[3].rating = usual;
+  expect(observe(sessions).metric).toBe("satisfied");
+});
+
+function physiology(bands, changes, horizon = 1) {
+  const history = [];
+  const matches = [];
+  const sessions = [];
+  bands.forEach((levels, i) => {
+    const d = i * 8;
+    matches.push({ date: date(d) });
+    history.push({ date: date(d), hrv: 100, resting: null });
+    if (changes[i] != null)
+      history.push({
+        date: date(d + horizon),
+        hrv: 100 + changes[i],
+        resting: null,
+      });
+    levels.forEach((level, j) => sessions.push(session(i + "-" + j, d, level)));
+  });
+  const result = outcomes(matches, history, date(bands.length * 8), horizon);
+  return trainingHrvComparison(trainingSummary(result, sessions), horizon);
+}
+
+test("compares eligible intensity groups by paired days, counting double sessions once", () => {
+  const bands = [[2, 2], [2], [2], [2], [3], [3], [3], [undefined], [], []];
+  const result = physiology(bands, [4, 8, 2, 6, 40, 40, 40, 60, 8, 9]);
+  expect(result.text).toBe(
+    "Across 7 matched days, average HRV change the next morning ranged from +5 ms to +40 ms.",
+  );
+  expect(result.bars.map((b) => [b.name, b.paired, b.extent])).toEqual([
+    ["Easy", 4, 6.25],
+    ["Moderate", 3, 50],
+  ]);
+});
+test("shared scale covers all measured groups, zero and negative changes", () => {
+  const result = physiology(
+    [[2], [2], [2], [3], [3], [3], [4], [4], [4], [], [], []],
+    [8, 8, 8, 0, 0, 0, -4, -4, -4, 2, 2, 2],
+    3,
+  );
+  expect(result.text).toContain("3 days later ranged from -4 ms to +8 ms");
+  expect(result.bars.map((b) => [b.label, b.value, b.extent])).toEqual([
+    ["Easy", "+8 ms", 50],
+    ["Moderate", "0 ms", 0],
+    ["Hard", "-4 ms", 25],
+    ["No workout recorded", "+2 ms", 12.5],
+  ]);
+});
+test("all zero means have finite empty bars", () => {
+  const result = physiology(
+    [[2], [2], [2], [3], [3], [3]],
+    [1, 0, -1, 0, 0, 0],
+  );
+  expect(result.text).toContain("zero in every group");
+  expect(result.bars.map((b) => b.extent)).toEqual([0, 0]);
+});
+test("sparse pairs, mixed and unclear days stay in details", () => {
+  expect(
+    physiology(
+      [
+        [2],
+        [2],
+        [2],
+        [2, 4],
+        [2, 4],
+        [2, 4],
+        [undefined],
+        [undefined],
+        [undefined],
+        [],
+        [],
+      ],
+      [2, 3, null, 4, 10, 5, 6, 8, 2, 1, 1],
+    ),
+  ).toBeNull();
+});
+test("a single eligible group keeps its sentence without a chart", () => {
+  expect(physiology([[3], [3], [3]], [-2, 2, 0], 7)).toEqual({
+    text: "Across 3 moderate training days, HRV was unchanged on average 7 days later.",
+    bars: [],
+  });
+  expect(physiology([[], [], []], [-2, -3, -4]).text).toBe(
+    "Across 3 days with no recorded workout, HRV was 3 ms lower on average the next morning.",
+  );
+});
+
+test("switching horizons rechecks coverage for the same matched dates", () => {
+  const matches = Array.from({ length: 6 }, (_, i) => ({ date: date(i * 8) }));
+  const sessions = matches.map((_, i) =>
+    session(String(i), i * 8, i < 3 ? 2 : 3),
+  );
+  const history = matches.flatMap((_, i) =>
+    [0, 1, 3, 7].map((h) => ({
+      date: date(i * 8 + h),
+      hrv: h === 7 || (h === 3 && i === 5) ? null : 50 + h,
+      resting: null,
+    })),
+  );
+  const compare = (h) =>
+    trainingHrvComparison(
+      trainingSummary(outcomes(matches, history, date(48), h), sessions),
+      h,
+    );
+  expect(compare(1).bars).toHaveLength(2);
+  expect(compare(3).bars).toHaveLength(0);
+  expect(compare(3).text).toContain("3 easy training days");
+  expect(compare(7)).toBeNull();
+});
+
+test("count groups retain mixed and unclassified days and count each UUID once", () => {
+  const a = session("a", 0, undefined);
+  const groups = workoutCountSummary(report(4), [
+    a,
+    a,
+    session("b", 1, 2),
+    session("c", 1, 4),
+    session("d", 1, undefined),
+    session("e", 2, 3),
+    session("outside", 5, 2),
+  ]);
+  expect(groups.map((g) => [g.name, g.days, g.paired, g.mean])).toEqual([
+    ["No workouts found", 1, 0, null],
+    ["1 workout", 2, 1, 12],
+    ["2+ workouts", 1, 1, -8],
+  ]);
+});
+test("matched days are partitioned by workout count regardless of intensity", () => {
+  const history = Array.from({ length: 13 }, (_, i) => ({
+    date: date(i),
+    hrv: 60 + i,
+    resting: null,
+  }));
+  const matches = history.slice(0, 9);
+  const sessions = matches.flatMap((_, i) =>
+    Array.from({ length: i % 3 }, (_, j) => session(i + "-" + j, i, undefined)),
+  );
+  const compare = (h) =>
+    workoutCountSummary(outcomes(matches, history, date(13), h), sessions);
+  for (const h of [1, 3]) {
+    const groups = compare(h);
+    expect(groups.map((g) => g.days)).toEqual([3, 3, 3]);
+    expect(
+      trainingHrvComparison(groups, h).bars.map((b) => [
+        b.label,
+        b.paired,
+        b.delta,
+      ]),
+    ).toEqual([
+      ["No workout recorded", 3, h],
+      ["1 workout", 3, h],
+      ["2+ workouts", 3, h],
+    ]);
+  }
+  expect(compare(7).map((g) => g.paired)).toEqual([2, 2, 2]);
+  expect(trainingHrvComparison(compare(7), 7)).toBeNull();
+});
+test("an overnight session belongs to its local start day across DST", () => {
+  const late = {
+    ...session("late", 0, undefined),
+    start: date(1) - 60000,
+    end: date(1) + 60000,
+  };
+  const second = {
+    ...session("early", 1, 2),
+    start: date(2) - 60000,
+    end: date(2),
+  };
+  const groups = workoutCountSummary(report(2), [late, second]);
+  expect(groups).toHaveLength(1);
+  expect(groups[0]).toMatchObject({
+    name: "1 workout",
+    days: 2,
+    paired: 2,
+    mean: 2,
+  });
+  expect(
+    trainingHrvComparison([{ ...groups[0], paired: 3, days: 3 }], 1).text,
+  ).toContain("3 days with one recorded workout");
 });

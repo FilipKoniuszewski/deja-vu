@@ -220,21 +220,41 @@ flowchart TD
 
 Each difference equals the later reading minus the matched day's reading. Resting HR uses the latest daily estimate. HRV requires a sleep record and an eligible SDNN reading on both dates. Changing the horizon preserves the original ranking. A missing pair contributes neither zero nor an adjacent day's value. A resting HR query failure leaves HRV available.
 
-## Training outcomes by intensity
+## Training outcomes by workout count, intensity and load
 
 ```mermaid
 flowchart TD
   A[Open What happened next on a fixed ranking] --> B[Filter workouts to matched local start dates and deduplicate UUIDs]
+  B --> Count[By count · Group days by zero, one or multiple recorded sessions]
+  Count --> Pairs[Pair HRV once per date regardless of intensity]
+  Pairs --> Chart[Compare groups with at least three pairs and show coverage for smaller groups]
   B --> C[Reuse cached intensity or read linked HR and apply current sport zones]
   C --> D[Group sessions by rounded mean zone]
+  C -->|By load| Daily[Sum session points per matched date]
+  Daily -->|Complete| Prior[Read the preceding 42 local dates per training day]
+  Prior -->|At least 12 complete training days| Relative[Low, Typical or High by personal quartiles]
+  Daily -->|Missing score or overnight session| Skip[Show excluded day counts]
+  Prior -->|Too few days| Skip
+  Daily -->|No recorded workout| Separate[Keep a separate group]
+  Separate --> LoadPairs[Pair HRV once per classified date]
+  Relative --> LoadPairs
+  LoadPairs --> Chart
   C --> L[Keep the first reason a session lacks intensity]
-  L --> M[Expand Why to see counts by reason and affected sessions]
+  L --> M[Keep diagnostic reasons internal]
   D --> E[Read saved satisfaction and difficulty by UUID]
-  E --> F[Show counts among saved check-ins]
+  E --> F[Count saved v2 ratings per intensity and distinct rated dates]
+  F --> N{At least 3 rated workouts across 2 or more days in one intensity group?}
+  N -->|Yes| O[Highlight one count from the most rated eligible group]
+  O --> P[Show remaining counts]
+  N -->|No| Q[Show available counts only]
   D --> G[Assign one group to each matched day]
   G --> H[Keep mixed, unknown and no recorded workout days separate]
   H --> I[Use the exact paired HRV difference at the selected horizon]
   I --> J[Show mean change and paired day count]
+  J --> K[Require at least three paired days per highlighted group]
+  K --> R[Include eligible single intensities and days without recorded workouts]
+  R -->|One group| S[Show one sentence]
+  R -->|Multiple groups| T[Compare mean changes around zero with paired day counts]
 ```
 
 Group Recovery with Easy and Very hard with Hard. A session on a mixed day still contributes its own rating. An overnight session or unknown intensity puts the day's HRV in Unclassified. Missing workout records leave activity unknown. Changing the horizon reuses the same session summaries. Ratings and follow-up measurements never enter similarity scoring.
@@ -256,13 +276,11 @@ flowchart TD
   E -->|7D| F[Daily readings]
   E -->|30D, 90D or 1Y| G[Read earlier sleep, HRV and resting HR]
   G --> H[Combine by local day in memory]
-  H -->|30D| F
-  H -->|90D| I[Daily readings and trailing seven-day mean]
+  H -->|30D or 90D| F
   H -->|1Y| J[Weekly means and observed day counts]
   F --> P[Overlay the prior 28-day mean for each day or week]
-  I --> P
   J --> P
-  P --> K[Select a point across both charts]
+  P --> K[Select a point across all charts]
   K -->|Open Daily within week| C
   K -->|Open Daily on an earlier date| B
 ```
@@ -271,6 +289,6 @@ VO₂ max shares the selected date and has no rolling baseline. The line bridges
 
 The reference window for HRV and resting HR ends before the first displayed date of each point. Omit missing observations and incomplete HRV windows. The baseline never contributes to the observed min or max.
 
-All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing HRV and resting HR readings leave gaps in the daily series and interrupt the rolling mean. The BFF receives no health samples.
+All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing HRV and resting HR readings leave gaps in the daily series. The BFF receives no health samples.
 
 [Long-term product vision and data flow](target-diagram.md)

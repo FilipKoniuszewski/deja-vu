@@ -24,6 +24,14 @@ Each metric shows the mean of the paired differences and the number of usable pa
 
 Expand **What happened next?** to see how matched sessions were rated. Easy includes Recovery, Moderate stands alone and Hard includes Very hard. Satisfaction and difficulty counts appear only for groups with saved version 2 responses. Missing, skipped and legacy ratings never count as negative responses.
 
+The HRV comparison opens in **By count**. Each matched date contributes once to **No workout recorded**, **1 workout** or **2+ workouts**, using distinct workout IDs and local start dates even when intensity is mixed or unknown. Each group needs at least three paired days for the selected horizon. Smaller groups show coverage only.
+
+**By intensity** includes Easy, Moderate and Hard when each has at least three paired dates at the selected horizon. With two or more eligible groups, bars share a central zero and a common scale. Open **All workout groups** for the full breakdown. Days with no recorded workout can appear alongside it or alone with the same minimum. Mixed and unclassified days remain in the details. This is a display threshold, not a significance test.
+
+**By load** compares each matched day’s total points with its own preceding six weeks. It needs 12 fully scored training days. Low and High fall below the 25th and above the 75th percentile respectively. Typical includes both boundaries. See [relative daily load](doc/adr/0008-relative-daily-load.md).
+
+The feedback summary highlights one intensity group with at least three rated sessions across at least two matched dates. This provisional threshold keeps a single busy day from generating a headline. Prefer the most ratings, then the most rated dates, then Easy, Moderate and Hard in display order. If a strict majority felt harder than expected, show that count. Otherwise show the satisfaction count. The sentence replaces the corresponding line in the selected group and stays the same across follow-up periods.
+
 Each intensity group shows how many workouts used estimated intensity when applicable. If sport zones are missing, open **Zones** on a workout of that type. No usable readings can reflect either a missing association or limited Health access. A workout average alone cannot determine time in zones.
 
 HRV is averaged over matched **days** with both readings at the selected horizon. Each day contributes once. Different intensity groups on one date produce a Mixed day. Unknown intensity or a workout crossing midnight makes the day Unclassified. A date without recorded workouts is separate from all intensity groups. These observations cannot establish the effect of a workout.
@@ -56,8 +64,7 @@ In **Overview → Daily**, use the arrows to move by a week or tap the date rang
 
 **Trends** ends at the rightmost day of the displayed week. Tap or drag across a chart to inspect all three metrics. Switch to **Daily** to open that date. Selecting a weekly point opens the last displayed day of that week. Each chart has its own scale. HRV and resting HR lines break at missing readings.
 
-- **7D** and **30D** show daily HRV, resting heart rate and VO₂ max.
-- **90D** adds a trailing mean for HRV and resting HR where all seven daily readings are available.
+- **7D**, **30D** and **90D** show daily HRV, resting heart rate and VO₂ max.
 - **1Y** groups 365 days by Monday–Sunday weeks. The first and last weeks may be shorter. Each metric shows how many days contributed to its mean.
 
 **VO₂ max** uses the latest valid Cardio Fitness estimate per local day from Apple Health. On days without an estimate, **Last** identifies the latest available value on or before that date within the loaded year. The line connects consecutive estimates across gaps. Only observed dates have markers. The annual view averages only measured days per week.
@@ -68,7 +75,7 @@ Within each day, compare the workout list with Apple Health. Check a day with mu
 
 In **Daily**, compare sleep duration, HRV and resting HR with the mean of the preceding 28 local dates. Each metric needs at least 14 valid days. Missing dates do not extend the window. The signed percentage is relative to the unrounded mean. When the sleep interval reaches the refresh time, partial HRV has no percentage. Today's sleep and resting HR can still change.
 
-In **Trends**, the mint line shows the corresponding rolling mean. In **1Y**, each weekly point uses the 28 dates before the first displayed date of that week. In **90D**, the bold series remains a separate seven-day mean. Morning matching computes its own baselines at a common local cutoff.
+In **Trends**, the mint line shows the corresponding rolling mean. In **1Y**, each weekly point uses the 28 dates before the first displayed date of that week. Morning matching computes its own baselines at a common local cutoff.
 
 ## Workout heart rate
 

@@ -4,14 +4,7 @@ import { useRef, useState, useEffect, useMemo } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { shiftDay } from "./dayNavigation";
-import {
-  plot,
-  movingMean,
-  trendPoints,
-  spans,
-  type Span,
-  type TrendDay,
-} from "./trends";
+import { plot, trendPoints, spans, type Span, type TrendDay } from "./trends";
 type Props = {
   days: TrendDay[];
   selected: number;
@@ -59,7 +52,7 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
     ? "Last · " + dateLabel.format(previous.date)
     : null;
   const values = useMemo(() => days.map((d) => d[metric]), [days, metric]);
-  const { chart, smooth, reference } = useMemo(() => {
+  const { chart, reference } = useMemo(() => {
     const averages =
       metric === "vo2" ? [] : days.map((d) => d.baseline[metric]);
     const domain = [...values, ...averages];
@@ -69,10 +62,9 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
       });
     return {
       chart: draw(values),
-      smooth: !fitness && span === 90 ? draw(movingMean(values)) : null,
       reference: fitness ? null : draw(averages),
     };
-  }, [days, metric, values, width, isHrv, fitness, span]);
+  }, [days, metric, values, width, isHrv, fitness]);
   const average = metric === "vo2" ? null : day.baseline[metric];
   const detail =
     span === 365
@@ -203,20 +195,15 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
                   },
                 ]}
               />
-              {[chart, smooth, reference].map((path, line) =>
+              {[chart, reference].map((path, line) =>
                 path?.segments.map((seg) => (
                   <View
                     key={line + "-" + seg.index}
                     style={{
                       position: "absolute",
-                      height: line === 2 ? 1.5 : line ? 2.5 : 2,
-                      opacity:
-                        line === 2
-                          ? 0.76
-                          : span === 90 && !fitness && !line
-                            ? 0.34
-                            : 1,
-                      backgroundColor: line === 2 ? c.improved : color,
+                      height: line ? 1.5 : 2,
+                      opacity: line ? 0.76 : 1,
+                      backgroundColor: line ? c.improved : color,
                       width: seg.width,
                       top: seg.top,
                       left: seg.left,
@@ -250,7 +237,8 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
                       height: 2 * radius,
                       borderRadius: radius,
                       backgroundColor: current === i ? c.panel : color,
-                      borderWidth: current === i ? 3 : 1,
+                      borderWidth:
+                        current === i ? 3 : span === 90 && !fitness ? 0 : 1,
                       borderColor: current === i ? color : c.panel,
                     }}
                   />
@@ -399,11 +387,6 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
                 {span === 365 ? tickLabel.format(day.start) + " – " : ""}
                 {dateLabel.format(day.date)}
               </Text>
-              {span === 90 && (
-                <Text style={s.note}>
-                  7-day mean for HRV and resting HR in bold
-                </Text>
-              )}
               {span === 365 && (
                 <Text style={s.note}>Weekly averages · Monday to Sunday</Text>
               )}

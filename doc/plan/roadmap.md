@@ -11,10 +11,11 @@
 9. **Training context** — Review average and maximum heart rate and estimated time in sport-specific zones. Compare the prior seven days of recorded load with the previous four weeks. Use complete prior training windows in morning matching. Validate coverage on device and add historical threshold versions before treating exploratory comparisons as stable historical classifications.
 10. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
 11. **[Déjà Vu Report v2](current-state.md)** — Summarize rated workouts by intensity with explicit counts and safeguards for sparse feedback.
+12. **[Relative daily load](../adr/0008-relative-daily-load.md)** — Evaluate coverage and latency on device before adjusting the six-week baseline.
 
 ## History and trends
 
-**Daily** displays seven days and keeps 28 additional days of sleep and heart metrics for personal baselines. Each mean requires at least 14 valid prior days for that metric. Move by week or choose a date from the calendar. **Trends** reuses all 35 dates and reads additional sleep and heart measurements for longer ranges. The 7D and 30D ranges show daily values. The 90D range adds a trailing seven-day mean for complete windows. The 1Y range groups 365 local dates by calendar week and reports coverage for each metric.
+**Daily** displays seven days and keeps 28 additional days of sleep and heart metrics for personal baselines. Each mean requires at least 14 valid prior days for that metric. Move by week or choose a date from the calendar. **Trends** reuses all 35 dates and reads additional sleep and heart measurements for longer ranges. The 7D, 30D and 90D ranges show daily values. The 1Y range groups 365 local dates by calendar week and reports coverage for each metric.
 
 The **Trends** view shows three compact charts with aligned dates and independent scales. Tap a date to inspect all three metrics, then switch to **Daily** to open the corresponding day.
 

@@ -1,11 +1,13 @@
+import type { LoadBand } from "./dailyLoad";
 import type { MissingIntensity } from "../health/workouts";
-import type { Outcomes } from "./outcomes";
+import type { Horizon, Outcomes } from "./outcomes";
 import type { Feedback } from "../checkin/workout";
 import { shiftDay } from "../health/dayNavigation";
 
 export type SessionOutcome = {
   id: string;
   activity: string;
+  points: number | null;
   issue?: MissingIntensity;
   coverage?: number;
   start: number;
@@ -17,6 +19,21 @@ export type SessionOutcome = {
     "satisfaction" | "difficulty"
   > | null;
 };
+export function savedRating(
+  feedback: Feedback | null,
+): SessionOutcome["rating"] {
+  if (
+    feedback?.status !== "saved" ||
+    !("version" in feedback) ||
+    feedback.version !== 2
+  )
+    return null;
+  return {
+    satisfaction: feedback.satisfaction,
+    difficulty: feedback.difficulty,
+  };
+}
+
 const bands = [
   "Easy",
   "Moderate",
@@ -47,6 +64,7 @@ export function trainingSummary(
         sessions: 0,
         estimated: 0,
         rated: 0,
+        ratedDays: 0,
         satisfied: 0,
         harder: 0,
         days: 0,
@@ -60,6 +78,7 @@ export function trainingSummary(
     const next = shiftDay(row.date, 1);
     const todays = unique.filter((s) => s.start >= row.date && s.start < next);
     const categories = new Set<Band>();
+    const ratedBands = new Set<Band>();
     for (const session of todays) {
       const key = band(session.mean);
       const group = groups.get(key)!;
@@ -67,12 +86,14 @@ export function trainingSummary(
       if (session.estimated) group.estimated++;
       if (session.rating) {
         group.rated++;
+        ratedBands.add(key);
         if (session.rating.satisfaction === "Satisfied") group.satisfied++;
         if (session.rating.difficulty === "Harder than expected")
           group.harder++;
       }
       categories.add(session.end > next ? "Unclassified" : key);
     }
+    for (const key of ratedBands) groups.get(key)!.ratedDays++;
     // Ratings belong to sessions. A follow-up belongs to just one calendar day.
     const dayBand: Band = !todays.length
       ? "No workouts found"
@@ -102,4 +123,133 @@ export function missingByReason(sessions: readonly SessionOutcome[]) {
     groups.set(session.issue, entries);
   }
   return [...groups].sort((a, b) => b[1].length - a[1].length);
+}
+
+// Select by available evidence before looking at satisfaction or difficulty.
+export function workoutObservation(groups: ReturnType<typeof trainingSummary>) {
+  const best = groups
+    .filter(
+      (g) =>
+        (g.name === "Easy" || g.name === "Moderate" || g.name === "Hard") &&
+        g.rated >= 3 &&
+        g.ratedDays >= 2,
+    )
+    .sort((a, b) => b.rated - a.rated || b.ratedDays - a.ratedDays)[0];
+  if (!best) return null;
+  const { name, rated, harder, satisfied } = best;
+  const workouts = rated + " " + name.toLowerCase() + " workouts you rated";
+  if (harder > rated / 2)
+    return {
+      name,
+      metric: "harder",
+      text: harder + " of the " + workouts + " felt harder than expected.",
+    };
+  return {
+    name,
+    metric: "satisfied",
+    text: "You felt satisfied after " + satisfied + " of the " + workouts + ".",
+  };
+}
+
+export const minimumPairedDays = 3;
+const countBands = ["No workouts found", "1 workout", "2+ workouts"] as const;
+
+export function workoutCountSummary(
+  report: Outcomes,
+  sessions: readonly SessionOutcome[],
+) {
+  const groups = countBands.map((name) => ({
+    name,
+    days: 0,
+    paired: 0,
+    change: 0,
+  }));
+  const dates = new Map<number, Set<string>>();
+  for (const session of sessions) {
+    const date = new Date(session.start).setHours(0, 0, 0, 0);
+    const ids = dates.get(date) ?? new Set<string>();
+    ids.add(session.id);
+    dates.set(date, ids);
+  }
+  for (const row of report.rows) {
+    const group = groups[Math.min(2, dates.get(row.date)?.size ?? 0)];
+    group.days++;
+    if (row.hrv) {
+      group.paired++;
+      group.change += row.hrv.change;
+    }
+  }
+  return groups
+    .filter((g) => g.days > 0)
+    .map((g) => ({ ...g, mean: g.paired ? g.change / g.paired : null }));
+}
+
+type ComparisonGroup = {
+  name: Band | LoadBand | (typeof countBands)[number];
+  paired: number;
+  mean: number | null;
+};
+
+// Keep the display order stable across horizons, independent of the HRV change.
+export function trainingHrvComparison(
+  groups: readonly ComparisonGroup[],
+  horizon: Horizon,
+) {
+  const signed = (n: number) => (n > 0 ? "+" : "") + n + " ms";
+  const rows = groups.flatMap(({ name, paired, mean }) => {
+    if (
+      name === "Mixed" ||
+      name === "Unclassified" ||
+      paired < minimumPairedDays ||
+      mean === null
+    )
+      return [];
+    const delta = Number(mean.toFixed(1));
+    const label = name === "No workouts found" ? "No workout recorded" : name;
+    const days =
+      name === "No workouts found"
+        ? "days with no recorded workout"
+        : name === "1 workout"
+          ? "days with one recorded workout"
+          : name === "2+ workouts"
+            ? "days with multiple recorded workouts"
+            : name.endsWith(" load")
+              ? "days with " + name.toLowerCase()
+              : name.toLowerCase() + " training days";
+    const value = signed(delta);
+    return [{ name, label, days, paired, delta, value }];
+  });
+  if (!rows.length) return null;
+  const when = horizon === 1 ? "the next morning" : horizon + " days later";
+  const first = rows[0];
+  if (rows.length === 1) {
+    const { delta, paired, days } = first;
+    const change =
+      delta === 0
+        ? "unchanged"
+        : Math.abs(delta) + " ms " + (delta > 0 ? "higher" : "lower");
+    return {
+      text: `Across ${paired} ${days}, HRV was ${change} on average ${when}.`,
+      bars: [],
+    };
+  }
+  const deltas = rows.map((r) => r.delta);
+  const low = Math.min(...deltas),
+    high = Math.max(...deltas);
+  const scale = Math.max(Math.abs(low), Math.abs(high));
+  const bars = rows.map((r) => ({
+    ...r,
+    extent: scale ? (50 * Math.abs(r.delta)) / scale : 0,
+  }));
+  const total = rows.reduce((sum, r) => sum + r.paired, 0);
+  const change =
+    low === high
+      ? low === 0
+        ? "was zero in every group"
+        : `was ${first.value} in every group`
+      : `ranged from ${signed(low)} to ${signed(high)}`;
+  return {
+    text: `Across ${total} matched days, average HRV change ${when} ${change}.`,
+    bars,
+  };
 }

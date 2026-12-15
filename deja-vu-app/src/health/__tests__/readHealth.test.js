@@ -524,6 +524,7 @@ test("training outcomes read only matched sessions and use only current saved ra
   expect(queryQuantitySamples.mock.calls.length - count).toBe(1);
   expect(rows).toHaveLength(2);
   expect(rows[0].mean).toBe(2);
+  expect(rows[0].points).toBe(2);
   expect(rows[0].rating).toEqual({
     satisfaction: "Satisfied",
     difficulty: "As expected",
@@ -803,4 +804,49 @@ test("refining with sleeping HR alone skips workout reads and ignores sparse ref
     else expect(next.matches[0].sleepingDelta).toBe(2);
   }
   expect(queryWorkoutSamples.mock.calls.length).toBe(before);
+});
+
+test("daily load skips extra HealthKit reads for incomplete or empty days", async () => {
+  const { readDailyLoads } = await import("../../recall/readTrainingOutcomes");
+  const before = queryWorkoutSamples.mock.calls.length;
+  const loads = await readDailyLoads(
+    [{ date: +yesterday }, { date: +startDate }],
+    [
+      {
+        id: "unscored",
+        start: +yesterday,
+        end: +yesterday + 60000,
+        points: null,
+      },
+    ],
+    new AbortController().signal,
+  );
+  expect(loads.get(+yesterday).name).toBe("Incomplete");
+  expect(loads.get(+startDate).name).toBe("No workouts found");
+  expect(queryWorkoutSamples.mock.calls.length).toBe(before);
+});
+
+test("daily load reuses matched days within another baseline and cancels before reads", async () => {
+  const { readDailyLoads } = await import("../../recall/readTrainingOutcomes");
+  const dates = Array.from({ length: 13 }, (_, i) => +new Date(2026, 3, i + 1));
+  const matches = dates.map((date) => ({ date }));
+  const sessions = dates.map((start, i) => ({
+    id: String(i),
+    start,
+    end: start + 60000,
+    points: i === 12 ? 200 : 100,
+  }));
+  const before = queryWorkoutSamples.mock.calls.length;
+  const controller = new AbortController();
+  queryWorkoutSamples.mockResolvedValueOnce([]);
+  const loads = await readDailyLoads(matches, sessions, controller.signal);
+  expect(loads.get(dates[12]).name).toBe("High load");
+  expect(
+    queryWorkoutSamples.mock.calls.at(-1)[0].filter.date.startDate,
+  ).toEqual(new Date(2026, 3, 1 - 42));
+  controller.abort();
+  await expect(
+    readDailyLoads(matches, sessions, controller.signal),
+  ).rejects.toThrow();
+  expect(queryWorkoutSamples.mock.calls.length).toBe(before + 1);
 });
