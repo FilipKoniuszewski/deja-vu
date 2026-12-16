@@ -1,5 +1,4 @@
 import { Skeleton } from "../Skeleton";
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { horizons, type Horizon, type Outcomes } from "./outcomes";
@@ -9,99 +8,91 @@ function signed(value: number) {
   const rounded = Number(value.toFixed(1));
   return (rounded > 0 ? "+" : "") + rounded;
 }
-export function OutcomePanel({
-  data,
+export function HorizonTabs({
   horizon,
   onSelect,
-  rates,
-  onRetry,
 }: {
-  rates: "idle" | "loading" | "ready" | "failed";
-  onRetry: () => void;
-  data: Outcomes;
   horizon: Horizon;
   onSelect: (h: Horizon) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={s.tabs}>
+      {horizons.map((n) => (
+        <Pressable
+          key={n}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: n === horizon }}
+          style={[s.tab, n === horizon && s.active]}
+          onPress={() => onSelect(n)}
+        >
+          <Text style={s.label}>
+            {n === 1 ? "Next day" : "+" + n + " days"}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export type RatesState = "idle" | "loading" | "ready" | "failed";
+
+export function OutcomePanel({
+  data,
+  rates,
+  onRetry,
+}: {
+  rates: RatesState;
+  onRetry: () => void;
+  data: Outcomes;
+}) {
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        style={s.dateRow}
-        onPress={() => {
-          if (expanded) onSelect(1);
-          setExpanded(!expanded);
-        }}
-      >
-        <Text style={[s.label, { flexShrink: 1 }]}>
-          {horizon === 1
-            ? "Avg change next day"
-            : "Avg change after " + horizon + " days"}
-        </Text>
-        <Text style={[s.label, s.dateAction]}>
-          {expanded ? "Back to next day" : "More dates +"}
-        </Text>
-      </Pressable>
-      {expanded && (
-        <>
-          <View style={s.tabs}>
-            {horizons.map((n) => (
-              <Pressable
-                key={n}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: n === horizon }}
-                style={[s.tab, n === horizon && s.active]}
-                onPress={() => onSelect(n)}
-              >
-                <Text style={s.label}>
-                  {n === 1 ? "Next day" : "+" + n + " days"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={s.note}>
-            Only the follow-up date changes. The workouts stay the same.
-          </Text>
-        </>
-      )}
-      <View style={s.metrics}>
-        {(["hrv", "resting"] as const).map((key) => {
-          const { count, mean } = data[key];
-          const hrv = key === "hrv";
+      {(data.hrv.count > 0 || data.resting.count > 0 || rates !== "ready") && (
+        <View style={s.metrics}>
+          {(["hrv", "resting"] as const).map((key) => {
+            const { count, mean } = data[key];
+            const hrv = key === "hrv";
+            if (!count && (hrv || rates === "ready")) return null;
 
-          return (
-            <View style={s.metric} key={key}>
-              <Text style={s.label}>{hrv ? "HRV" : "Resting HR"}</Text>
-              {!hrv && rates === "failed" ? (
-                <Pressable
-                  style={s.toggle}
-                  accessibilityRole="button"
-                  onPress={onRetry}
-                >
-                  <Text style={s.action}>Unavailable · Retry</Text>
-                </Pressable>
-              ) : (
-                <Skeleton
-                  loading={!hrv && rates !== "ready"}
-                  label="Loading resting heart rate"
-                >
-                  <Text
-                    style={[s.value, { color: hrv ? c.easier : c.accentText }]}
+            return (
+              <View style={s.metric} key={key}>
+                <Text style={s.label}>
+                  {hrv ? "Avg HRV change" : "Avg Resting HR change"}
+                </Text>
+                {!hrv && rates === "failed" ? (
+                  <Pressable
+                    style={s.toggle}
+                    accessibilityRole="button"
+                    onPress={onRetry}
                   >
-                    {mean === null
-                      ? "—"
-                      : signed(mean) + (hrv ? " ms" : " bpm")}
-                  </Text>
-                  <Text style={s.note}>
-                    {count} of {data.rows.length} days
-                  </Text>
-                </Skeleton>
-              )}
-            </View>
-          );
-        })}
-      </View>
+                    <Text style={s.action}>Unavailable · Retry</Text>
+                  </Pressable>
+                ) : (
+                  <Skeleton
+                    loading={!hrv && rates !== "ready"}
+                    label="Loading resting heart rate"
+                  >
+                    <Text
+                      style={[
+                        s.value,
+                        { color: hrv ? c.easier : c.accentText },
+                      ]}
+                    >
+                      {mean === null
+                        ? "—"
+                        : signed(mean) + (hrv ? " ms" : " bpm")}
+                    </Text>
+                    <Text style={s.note}>
+                      {count} of {data.rows.length}{" "}
+                      {data.rows.length === 1 ? "day" : "days"}
+                    </Text>
+                  </Skeleton>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
     </>
   );
 }
@@ -115,44 +106,30 @@ export function OutcomeDetail({
   row: Outcomes["rows"][number];
   horizon: Horizon;
 }) {
+  if (!row.inRange || (!row.hrv && !(ratesReady && row.resting))) return null;
   return (
     <View style={s.detail}>
       <Text style={s.label}>
         +{horizon} {horizon === 1 ? "day" : "days"} ·{" "}
         {formatDate.format(row.followUp)}
       </Text>
-      {!row.inRange ? (
-        <Text style={s.note}>
-          Outside the history before the reference date.
-        </Text>
-      ) : (
-        (["hrv", "resting"] as const).map((key) => {
-          if (key === "resting" && !ratesReady) return null;
-          const pair = row[key];
-          return (
-            <View key={key} style={s.line}>
-              <Text style={s.note}>{key === "hrv" ? "HRV" : "Resting HR"}</Text>
-              <Text style={s.label}>
-                {pair
-                  ? `${pair.before} → ${pair.after} ${key === "hrv" ? "ms" : "bpm"} (${signed(pair.change)})`
-                  : "Missing reading"}
-              </Text>
-            </View>
-          );
-        })
-      )}
+      {(["hrv", "resting"] as const).map((key) => {
+        if (key === "resting" && !ratesReady) return null;
+        const pair = row[key];
+        if (!pair) return null;
+        return (
+          <View key={key} style={s.line}>
+            <Text style={s.note}>{key === "hrv" ? "HRV" : "Resting HR"}</Text>
+            <Text style={s.label}>
+              {`${pair.before} → ${pair.after} ${key === "hrv" ? "ms" : "bpm"} (${signed(pair.change)})`}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
 const s = StyleSheet.create({
-  dateRow: {
-    minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  dateAction: { color: c.accentText, textAlign: "right", flexShrink: 1 },
   toggle: { minHeight: 44, justifyContent: "center" },
   action: {
     lineHeight: 20,

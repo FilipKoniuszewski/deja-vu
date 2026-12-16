@@ -1,32 +1,47 @@
+import { FamiliarMornings } from "./FamiliarMornings";
+import type { Match } from "./morningDifferences";
+import { OutcomePanel, type RatesState } from "./OutcomePanel";
+import { ReportPreview } from "./ReportPreview";
+import { reportObservations } from "./reportObservations";
+import { RecoveryPanel, RecoveryByLoad, useRecovery } from "./RecoveryPanel";
 import { dailyLoadSummary, type classifyDailyLoads } from "./dailyLoad";
 import { Skeleton } from "../Skeleton";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { subscribeZones, zoneRevision } from "../health/zoneStore";
 import {
   trainingHrvComparison,
   workoutCountSummary,
-  minimumPairedDays,
-  workoutObservation,
   trainingSummary,
   type SessionOutcome,
 } from "./trainingSummary";
-import type { Horizon, Outcomes } from "./outcomes";
+import type { Outcomes } from "./outcomes";
 
 function count(n: number, noun: string) {
   return n + " " + noun + (n === 1 ? "" : "s");
 }
 
 export function TrainingOutcomes({
+  nextDay,
+  renderDay,
+  reference,
   matches,
   report,
-  horizon,
+  rates,
+  onRetry,
 }: {
-  matches: readonly { date: number }[];
+  reference: number;
+  matches: readonly Match[];
+  nextDay: Outcomes;
+  renderDay: (match: Match) => React.ReactNode;
   report: Outcomes;
-  horizon: Horizon;
+  rates: RatesState;
+  onRetry: () => void;
 }) {
+  const { horizon } = report;
+  const [analysis, setAnalysis] = useState(false);
+
   const revision = useSyncExternalStore(subscribeZones, zoneRevision);
   const [attempt, retry] = useState(0);
   const [sessions, setSessions] = useState<SessionOutcome[] | null>();
@@ -45,13 +60,13 @@ export function TrainingOutcomes({
     return () => controller.abort();
   }, [matches, revision, attempt]);
 
-  const groups = sessions ? trainingSummary(report, sessions) : [];
-  const observation = workoutObservation(groups);
+  const groups = analysis && sessions ? trainingSummary(report, sessions) : [];
+
   const [details, setDetails] = useState(false);
   const [mode, setMode] = useState<"By count" | "By intensity" | "By load">(
     "By count",
   );
-  const byLoad = mode === "By load";
+  const byLoad = analysis && mode === "By load";
   const byIntensity = mode === "By intensity";
   const [loadResult, setLoadResult] = useState<{
     sessions: SessionOutcome[];
@@ -78,253 +93,339 @@ export function TrainingOutcomes({
   const loadSummary = byLoad && loads ? dailyLoadSummary(report, loads) : null;
   const counts = byLoad
     ? (loadSummary?.groups ?? [])
-    : sessions
+    : analysis && sessions
       ? workoutCountSummary(report, sessions)
       : [];
   const comparison = trainingHrvComparison(
     byIntensity ? groups : counts,
     horizon,
   );
-  const sparse = counts.filter((g) => g.paired < minimumPairedDays);
+  const recovery = useRecovery({
+    matches,
+    reference,
+    report,
+    loads: byLoad ? (loads ?? undefined) : undefined,
+  });
+  // Loading a six-week baseline in the optional analysis must not rewrite the report.
+  const observations = useMemo(
+    () =>
+      reportObservations({
+        report,
+        sessions: sessions ?? undefined,
+        scores: recovery.scores ?? undefined,
+      }),
+    [report, sessions, recovery.scores],
+  );
+  const observation = observations.find((item) => "sessions" in item);
+  const pending =
+    sessions === undefined ||
+    recovery.loading ||
+    rates === "loading" ||
+    rates === "idle";
+  const failed =
+    sessions === null || recovery.scores === null || rates === "failed";
+  const grouping = byIntensity
+    ? "intensity"
+    : byLoad
+      ? "training load"
+      : "workout count";
   return (
     <View style={s.section}>
-      <Text style={s.title}>Workouts on matched days</Text>
-      <View style={s.tabs}>
-        {(["By count", "By intensity", "By load"] as const).map((tab) => (
-          <Pressable
-            key={tab}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: mode === tab }}
-            onPress={() => setMode(tab)}
-            style={[s.tab, mode === tab && s.selected]}
-          >
-            <Text
-              style={[
-                s.title,
-                { fontSize: 13, textAlign: "center" },
-                mode !== tab && { color: c.muted },
-              ]}
-            >
-              {tab}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {byLoad && (
+      <Skeleton loading={pending} label="Preparing your report" variant="cards">
+        <ReportPreview
+          key={horizon}
+          observations={observations}
+          report={report}
+          sessions={sessions ?? []}
+          scores={recovery.scores ?? undefined}
+        />
+      </Skeleton>
+      {!pending && (
+        <FamiliarMornings
+          matches={matches}
+          nextDay={nextDay}
+          sessions={sessions ?? []}
+          scores={recovery.scores ?? undefined}
+          notes={recovery.notes}
+          renderDay={renderDay}
+        />
+      )}
+      {failed && !analysis && (
         <Text style={s.note}>
-          Each day’s total compared with your training days in the previous 6
-          weeks.
+          Some data couldn’t load. Open comparisons to retry.
         </Text>
       )}
-      <Skeleton
-        loading={
-          sessions === undefined ||
-          (byLoad && !!sessions && loads === undefined)
-        }
-        label={
-          byLoad ? "Comparing daily loads" : "Loading workouts on matched days"
-        }
-        variant="cards"
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: analysis }}
+        onPress={() => setAnalysis(!analysis)}
+        style={[s.line, { minHeight: 44, flexWrap: "nowrap" }]}
       >
-        {sessions === null ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => retry((v) => v + 1)}
-          >
-            <Text style={s.note}>Couldn’t load workouts. Tap to retry.</Text>
-          </Pressable>
-        ) : byLoad && loads === null ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setLoadResult(undefined)}
-          >
-            <Text style={s.note}>
-              Couldn’t load training history. Tap to retry.
-            </Text>
-          </Pressable>
-        ) : sessions ? (
-          <>
-            {comparison && <Text style={s.observation}>{comparison.text}</Text>}
-            {!!comparison?.bars.length && (
-              <View style={s.comparison}>
-                {comparison.bars.map(
-                  ({ name, label, value, paired, extent, delta }) => {
-                    const color =
-                      name === "Easy" ||
-                      name === "1 workout" ||
-                      name === "Low load"
-                        ? c.easier
-                        : name === "Hard" || name === "High load"
-                          ? c.accentText
-                          : name === "Moderate" ||
-                              name === "2+ workouts" ||
-                              name === "Typical load"
-                            ? c.fitness
-                            : c.muted;
-                    return (
-                      <View
-                        key={name}
-                        accessible
-                        accessibilityLabel={
-                          label + ", " + paired + " days, " + value
-                        }
-                        style={{ gap: 6 }}
-                      >
-                        <View style={s.line}>
-                          <Text style={[s.title, { color }]}>
-                            {label}
-                            <Text style={s.note}> · {paired} days</Text>
-                          </Text>
-                          <Text style={s.number}>{value}</Text>
-                        </View>
-                        <View style={s.track}>
-                          <View
-                            style={[
-                              s.bar,
-                              {
-                                backgroundColor: color,
-                                left: `${delta < 0 ? 50 - extent : 50}%`,
-                                width: `${extent}%`,
-                              },
-                            ]}
-                          />
-                          <View style={s.zero} />
-                        </View>
-                      </View>
-                    );
-                  },
-                )}
-              </View>
-            )}
-            {!byIntensity && sparse.length > 0 && (
-              <View style={s.group}>
-                {sparse.map((g) => (
-                  <View key={g.name} style={s.line}>
-                    <Text style={s.note}>
-                      {g.name === "No workouts found"
-                        ? "No workout recorded"
-                        : g.name}
-                    </Text>
-                    <Text style={s.note}>
-                      {g.paired === g.days
-                        ? count(g.days, "day")
-                        : g.paired + " of " + count(g.days, "day")}
-                    </Text>
-                  </View>
-                ))}
-                <Text style={s.note}>
-                  Each group needs {minimumPairedDays} days with paired HRV
-                  readings.
-                </Text>
-              </View>
-            )}
-            {loadSummary && loadSummary.incomplete > 0 && (
-              <Text style={s.note}>
-                Incomplete load · {count(loadSummary.incomplete, "day")}
-              </Text>
-            )}
-            {loadSummary && loadSummary.insufficient > 0 && (
-              <Text style={s.note}>
-                Too little training history ·{" "}
-                {count(loadSummary.insufficient, "day")}
-              </Text>
-            )}
-            {loadSummary && loadSummary.estimated > 0 && (
-              <Text style={s.note}>Includes estimated swim loads.</Text>
-            )}
-            {observation && (
-              <Text style={s.observation}>{observation.text}</Text>
-            )}
-            {byIntensity && !!comparison?.bars.length && (
+        <Text style={[s.title, { flexShrink: 1 }]}>
+          {analysis ? "Hide comparisons" : "Explore comparisons"}
+        </Text>
+        <Text style={[s.title, { color: c.accentText }]}>
+          {analysis ? "−" : "+"}
+        </Text>
+      </Pressable>
+      {analysis && (
+        <>
+          {(report.hrv.count > 0 ||
+            report.resting.count > 0 ||
+            rates !== "ready" ||
+            !!recovery.summary?.total) && (
+            <Text style={s.title}>All matched days</Text>
+          )}
+          <OutcomePanel data={report} rates={rates} onRetry={onRetry} />
+          <RecoveryPanel recovery={recovery} horizon={horizon} />
+          <Text style={s.title}>Workouts on matched days</Text>
+          <View style={s.tabs}>
+            {(["By count", "By intensity", "By load"] as const).map((tab) => (
               <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: details }}
-                onPress={() => setDetails(!details)}
-                style={[s.line, { minHeight: 44, flexWrap: "nowrap" }]}
+                key={tab}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: mode === tab }}
+                onPress={() => {
+                  if (tab !== mode) setDetails(false);
+                  setMode(tab);
+                }}
+                style={[s.tab, mode === tab && s.selected]}
               >
-                <Text style={s.note}>All workout groups</Text>
-                <Text style={[s.title, { color: c.accentText }]}>
-                  {details ? "−" : "+"}
+                <Text
+                  style={[
+                    s.title,
+                    { fontSize: 13, textAlign: "center" },
+                    mode !== tab && { color: c.muted },
+                  ]}
+                >
+                  {tab}
                 </Text>
               </Pressable>
-            )}
-            {byIntensity &&
-              (!comparison?.bars.length || details) &&
-              groups.map((g) => {
-                const highlighted =
-                  observation?.name === g.name ? observation.metric : null;
-                const color =
-                  g.name === "Easy"
-                    ? c.easier
-                    : g.name === "Hard"
-                      ? c.accentText
-                      : c.text;
-                const label =
-                  g.name === "Unclassified"
-                    ? "Days with unclear intensity"
-                    : g.name === "No workouts found"
-                      ? "No workout recorded"
-                      : g.name === "Mixed"
-                        ? "Mixed intensity"
-                        : g.name;
-                const delta =
-                  g.mean === null ? null : Number(g.mean.toFixed(1));
-                const unknown = g.name === "Unclassified";
-                if (!g.days && !g.rated && unknown) return null;
-                return (
-                  <View key={g.name} style={s.group}>
-                    <View style={s.line}>
-                      <Text style={[s.title, { color }]}>{label}</Text>
-                      <Text style={s.note}>
-                        {g.sessions && !unknown
-                          ? count(g.sessions, "workout")
-                          : count(g.days, "day")}
-                        {g.estimated > 0
-                          ? " · " + g.estimated + " estimated"
-                          : ""}
-                      </Text>
-                    </View>
-                    {g.rated > 0 && (
-                      <>
-                        {highlighted !== "satisfied" && (
-                          <Text style={s.note}>
-                            Satisfied · {g.satisfied} of {g.rated}{" "}
-                            {g.rated === 1 ? "check-in" : "check-ins"}
-                          </Text>
-                        )}
-                        {highlighted !== "harder" && (
-                          <Text style={s.note}>
-                            Harder than expected · {g.harder} of {g.rated}
-                          </Text>
-                        )}
-                      </>
+            ))}
+          </View>
+          {byLoad && (
+            <Text style={s.note}>
+              Relative to your previous 6 weeks of training.
+            </Text>
+          )}
+          <Skeleton
+            loading={
+              sessions === undefined ||
+              (byLoad && !!sessions && loads === undefined)
+            }
+            label={
+              byLoad
+                ? "Comparing daily loads"
+                : "Loading workouts on matched days"
+            }
+            variant="cards"
+          >
+            {sessions === null ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => retry((v) => v + 1)}
+              >
+                <Text style={s.note}>
+                  Couldn’t load workouts. Tap to retry.
+                </Text>
+              </Pressable>
+            ) : byLoad && loads === null ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setLoadResult(undefined)}
+              >
+                <Text style={s.note}>
+                  Couldn’t load training history. Tap to retry.
+                </Text>
+              </Pressable>
+            ) : sessions ? (
+              <>
+                {comparison ? (
+                  <Text
+                    style={comparison.bars.length ? s.title : s.observation}
+                  >
+                    {comparison.text}
+                  </Text>
+                ) : (
+                  <Text style={s.note}>
+                    Not enough data to compare HRV by {grouping} yet.
+                  </Text>
+                )}
+                {!!comparison?.bars.length && (
+                  <View style={s.comparison}>
+                    {comparison.bars.map(
+                      ({ name, label, value, paired, extent, delta }) => {
+                        const color =
+                          name === "Easy" ||
+                          name === "1 workout" ||
+                          name === "Low load"
+                            ? c.easier
+                            : name === "Hard" || name === "High load"
+                              ? c.accentText
+                              : name === "Moderate" ||
+                                  name === "2+ workouts" ||
+                                  name === "Typical load"
+                                ? c.fitness
+                                : c.muted;
+                        return (
+                          <View
+                            key={name}
+                            accessible
+                            accessibilityLabel={
+                              label + ", " + paired + " days, " + value
+                            }
+                            style={{ gap: 6 }}
+                          >
+                            <View style={s.line}>
+                              <Text style={[s.title, { color }]}>
+                                {label}
+                                <Text style={s.note}> · {paired} days</Text>
+                              </Text>
+                              <Text style={s.number}>{value}</Text>
+                            </View>
+                            <View style={s.track}>
+                              <View
+                                style={[
+                                  s.bar,
+                                  {
+                                    backgroundColor: color,
+                                    left: `${delta < 0 ? 50 - extent : 50}%`,
+                                    width: `${extent}%`,
+                                  },
+                                ]}
+                              />
+                              <View style={s.zero} />
+                            </View>
+                          </View>
+                        );
+                      },
                     )}
-                    {g.days > 0 && (
-                      <View style={s.line}>
+                  </View>
+                )}
+                {loadSummary && loadSummary.estimated > 0 && (
+                  <Text style={s.note}>Includes estimated swim loads.</Text>
+                )}
+                {byLoad && (
+                  <RecoveryByLoad
+                    summary={recovery.summary}
+                    horizon={horizon}
+                  />
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: details }}
+                  onPress={() => setDetails(!details)}
+                  style={[s.line, { minHeight: 44, flexWrap: "nowrap" }]}
+                >
+                  <Text style={s.note}>
+                    {details ? "Hide details" : "View details"}
+                  </Text>
+                  <Text style={[s.title, { color: c.accentText }]}>
+                    {details ? "−" : "+"}
+                  </Text>
+                </Pressable>
+                {details && !byIntensity && (
+                  <View style={s.group}>
+                    {counts.length > 0 && (
+                      <Text style={s.title}>Days with HRV comparisons</Text>
+                    )}
+                    {counts.map((g) => (
+                      <View key={g.name} style={s.line}>
                         <Text style={s.note}>
-                          {horizon === 1
-                            ? "HRV next morning"
-                            : "HRV after " + horizon + " days"}{" "}
-                          · {count(g.paired, "day")}
+                          {g.name === "No workouts found"
+                            ? "No workout recorded"
+                            : g.name}
                         </Text>
-                        <Text style={s.number}>
-                          {delta === null
-                            ? "No data"
-                            : (delta > 0 ? "+" : "") + delta + " ms"}
+                        <Text style={s.note}>
+                          {g.paired} of {count(g.days, "day")}
                         </Text>
                       </View>
-                    )}
-                    {!g.days && (
+                    ))}
+                    {loadSummary && loadSummary.incomplete > 0 && (
                       <Text style={s.note}>
-                        HRV counted with the full day’s workouts.
+                        Incomplete load · {count(loadSummary.incomplete, "day")}
+                      </Text>
+                    )}
+                    {loadSummary && loadSummary.insufficient > 0 && (
+                      <Text style={s.note}>
+                        Too little training history ·{" "}
+                        {count(loadSummary.insufficient, "day")}
                       </Text>
                     )}
                   </View>
-                );
-              })}
-          </>
-        ) : null}
-      </Skeleton>
+                )}
+                {byIntensity &&
+                  details &&
+                  groups.map((g) => {
+                    const highlighted =
+                      observation?.name === g.name ? observation.metric : null;
+                    const color =
+                      g.name === "Easy"
+                        ? c.easier
+                        : g.name === "Hard"
+                          ? c.accentText
+                          : c.text;
+                    const label =
+                      g.name === "Unclassified"
+                        ? "Days with unclear intensity"
+                        : g.name === "No workouts found"
+                          ? "No workout recorded"
+                          : g.name === "Mixed"
+                            ? "Mixed intensity"
+                            : g.name;
+                    const delta =
+                      g.mean === null ? null : Number(g.mean.toFixed(1));
+                    const unknown = g.name === "Unclassified";
+                    if (!g.days && !g.rated && unknown) return null;
+                    return (
+                      <View key={g.name} style={s.group}>
+                        <View style={s.line}>
+                          <Text style={[s.title, { color }]}>{label}</Text>
+                          <Text style={s.note}>
+                            {g.sessions && !unknown
+                              ? count(g.sessions, "workout")
+                              : count(g.days, "day")}
+                            {g.estimated > 0
+                              ? " · " + g.estimated + " estimated"
+                              : ""}
+                          </Text>
+                        </View>
+                        {g.rated > 0 && (
+                          <>
+                            {highlighted !== "satisfied" && (
+                              <Text style={s.note}>
+                                Satisfied · {g.satisfied} of {g.rated}{" "}
+                                {g.rated === 1 ? "check-in" : "check-ins"}
+                              </Text>
+                            )}
+                            {highlighted !== "harder" && (
+                              <Text style={s.note}>
+                                Harder than expected · {g.harder} of {g.rated}
+                              </Text>
+                            )}
+                          </>
+                        )}
+                        {delta !== null && (
+                          <View style={s.line}>
+                            <Text style={s.note}>
+                              {horizon === 1
+                                ? "HRV next morning"
+                                : "HRV after " + horizon + " days"}{" "}
+                              · {count(g.paired, "day")}
+                            </Text>
+                            <Text style={s.number}>
+                              {(delta > 0 ? "+" : "") + delta + " ms"}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+              </>
+            ) : null}
+          </Skeleton>
+        </>
+      )}
     </View>
   );
 }

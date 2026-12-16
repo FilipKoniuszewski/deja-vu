@@ -8,7 +8,7 @@ import type { RecentLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
 import type { searchMornings } from "./search";
 import { WorkoutHeart } from "../health/WorkoutHeart";
-import { OutcomePanel, OutcomeDetail } from "./OutcomePanel";
+import { HorizonTabs, OutcomeDetail } from "./OutcomePanel";
 import { outcomes, type DailyReading, type Horizon } from "./outcomes";
 import type { Session } from "../health/workouts";
 import {
@@ -116,9 +116,9 @@ export function SimilarMornings({
   const [summaries, setSummaries] = useState<Map<number, string[]> | null>(
     null,
   );
-  const [pending, setPending] = useState<Result | null>(null);
+  const rankingLocked = useRef(false);
   const [phase, setPhase] = useState<
-    "idle" | "checking" | "ready" | "applied" | "unavailable"
+    "idle" | "checking" | "applied" | "unavailable"
   >("idle");
   const saved = useRef<{
     version: string;
@@ -139,7 +139,7 @@ export function SimilarMornings({
     () => (result ? outcomes(result.matches, history, day.date, 1) : null),
     [result, history, day.date],
   );
-  const summary = nextDay ? morningReport(nextDay, summaries) : "";
+  const summary = nextDay ? morningReport(nextDay, summaries, !showOutcomes) : "";
   const report = useMemo(
     () =>
       !showOutcomes || !result
@@ -206,8 +206,8 @@ export function SimilarMornings({
           return;
         }
         entry.final = next;
-        setPending(next);
-        setPhase("ready");
+        if (!rankingLocked.current) setResult(next);
+        setPhase("applied");
       })
       .catch(() => {
         if (!controller.signal.aborted) setPhase("unavailable");
@@ -229,7 +229,7 @@ export function SimilarMornings({
     request.current = controller;
     setBusy(true);
     setExpanded(null);
-    setPending(null);
+    rankingLocked.current = false;
     setPhase("idle");
     setResult(null);
     setShowMornings(false);
@@ -270,6 +270,33 @@ export function SimilarMornings({
     } finally {
       if (request.current === controller) setBusy(false);
     }
+  }
+  function renderDay(match: Result["matches"][number]) {
+    return (
+      <>
+        <View style={s.comparison}>
+          <Text style={s.comparisonTitle}>
+            Compared with {dateLabel.format(day.date)}
+          </Text>
+          {morningDifferences(match).map(({ label, value }) => (
+            <View
+              key={label}
+              accessible
+              accessibilityLabel={label + ", " + value}
+              style={s.line}
+            >
+              <Text style={s.body}>{label}</Text>
+              <Text style={s.diff}>{value}</Text>
+            </View>
+          ))}
+        </View>
+        <MatchedWorkouts
+          key={match.date}
+          date={match.date}
+          cache={cache.current}
+        />
+      </>
+    );
   }
   return (
     <>
@@ -324,7 +351,7 @@ export function SimilarMornings({
                     )}
                   </View>
                   <Skeleton
-                    loading={busy}
+                    loading={busy || (!result && !failed)}
                     variant="search"
                     label="Finding similar mornings"
                   >
@@ -347,24 +374,6 @@ export function SimilarMornings({
                             : "No comparable mornings"}
                         </Text>
                       )}
-                      {phase === "ready" && pending && (
-                        <Pressable
-                          style={s.button}
-                          accessibilityRole="button"
-                          onPress={() => {
-                            ratesVersion.current++;
-                            setExpanded(null);
-                            setShowMornings(false);
-                            setResult(pending);
-                            setPending(null);
-                            setPhase("applied");
-                            setShowOutcomes(false);
-                            setRates("idle");
-                          }}
-                        >
-                          <Text style={s.link}>Refine matches →</Text>
-                        </Pressable>
-                      )}
                       {!!result?.matches.length && (
                         <View style={s.card}>
                           <Pressable
@@ -373,6 +382,7 @@ export function SimilarMornings({
                             style={s.line}
                             hitSlop={8}
                             onPress={() => {
+                              rankingLocked.current = true;
                               if (!showOutcomes) {
                                 setHorizon(1);
                                 void loadRates();
@@ -385,20 +395,23 @@ export function SimilarMornings({
                               {showOutcomes ? "−" : "+"}
                             </Text>
                           </Pressable>
-                          <Text style={s.summary}>{summary}</Text>
+                          {!!summary && (
+                            <Text style={s.summary}>{summary}</Text>
+                          )}
                           {report && (
                             <>
-                              <OutcomePanel
-                                rates={rates}
-                                onRetry={loadRates}
-                                data={report}
+                              <HorizonTabs
                                 horizon={horizon}
                                 onSelect={setHorizon}
                               />
                               <TrainingOutcomes
+                                nextDay={nextDay!}
+                                renderDay={renderDay}
+                                reference={day.date}
                                 matches={result.matches}
                                 report={report}
-                                horizon={horizon}
+                                rates={rates}
+                                onRetry={loadRates}
                               />
                             </>
                           )}
@@ -415,6 +428,7 @@ export function SimilarMornings({
                           ]}
                           onPress={() => {
                             setExpanded(null);
+                            rankingLocked.current = true;
                             setShowMornings(!showMornings);
                           }}
                         >
@@ -448,7 +462,6 @@ export function SimilarMornings({
                         <Text style={s.value}>
                           {dateLabel.format(match.date)}
                         </Text>
-                        <Text style={s.tag}>{Math.round(match.score)}/100</Text>
                       </View>
                       <Text style={s.body}>
                         HRV {match.hrv} ms
@@ -473,30 +486,7 @@ export function SimilarMornings({
                         <Text style={s.tag}>{shown ? "−" : "+"}</Text>
                       </View>
                     </Pressable>
-                    {shown && (
-                      <>
-                        <View style={s.comparison}>
-                          <Text style={s.comparisonTitle}>
-                            Compared with {dateLabel.format(day.date)}
-                          </Text>
-                          {morningDifferences(match).map(({ label, value }) => (
-                            <View
-                              key={label}
-                              accessible
-                              accessibilityLabel={label + ", " + value}
-                              style={s.line}
-                            >
-                              <Text style={s.body}>{label}</Text>
-                              <Text style={s.diff}>{value}</Text>
-                            </View>
-                          ))}
-                        </View>
-                        <MatchedWorkouts
-                          date={match.date}
-                          cache={cache.current}
-                        />
-                      </>
-                    )}
+                    {shown && renderDay(match)}
                     {shown && report && (
                       <OutcomeDetail
                         ratesReady={rates === "ready"}

@@ -37,6 +37,7 @@ export async function readTrainingOutcomes(
       points,
       mean,
       rating: savedRating(feedback),
+      note: feedback?.status === "saved" ? feedback.note : undefined,
       activity,
       issue,
       coverage,
