@@ -1,11 +1,12 @@
+import { minimumPairedDays } from "./trainingSummary";
 import type { Outcomes } from "./outcomes";
 
 export function morningReport(
   nextDay: Outcomes,
-  workouts: ReadonlyMap<number, readonly string[]> | null,
+  workouts: ReadonlyMap<number, readonly unknown[]> | null,
   includeNextDayHrv = true,
 ) {
-  const { rows, hrv } = nextDay;
+  const { rows } = nextDay;
   if (!rows.length) return "";
   const sentences: string[] = [];
   if (workouts) {
@@ -21,33 +22,39 @@ export function morningReport(
     );
   }
 
-  if (includeNextDayHrv && hrv.count >= 3) {
-    const higher = rows.filter((r) => r.hrv && r.hrv.change > 0).length;
-    const lower = rows.filter((r) => r.hrv && r.hrv.change < 0).length;
-    const same = hrv.count - higher - lower;
-    const most = Math.max(higher, lower, same);
-    if (most > hrv.count / 2) {
-      const direction =
-        higher === most ? "higher" : lower === most ? "lower" : "unchanged";
-      sentences.push(
-        `Your HRV was ${direction} the next morning in ${most} of ${hrv.count} comparisons.`,
-      );
-    } else {
-      const frequency = (n: number) =>
-        n === 1 ? "once" : n === 2 ? "twice" : n + " times";
-      const parts = [
-        higher && "higher " + frequency(higher),
-        lower && "lower " + frequency(lower),
-        same && "unchanged " + frequency(same),
-      ].filter(Boolean);
-      sentences.push(
-        "Next-morning HRV was " +
-          parts.slice(0, -1).join(", ") +
-          " and " +
-          parts.at(-1) +
-          ".",
-      );
-    }
+  if (includeNextDayHrv) {
+    const text = nextMorningHrv(rows);
+    if (text) sentences.push(text);
   }
   return sentences.join(" ");
+}
+
+export function nextMorningHrv(input: Outcomes["rows"]) {
+  const rows = input.filter((row) => row.hrv);
+  const count = rows.length;
+  if (count < minimumPairedDays) return "";
+  const higher = rows.filter((r) => r.hrv && r.hrv.change > 0).length;
+  const lower = rows.filter((r) => r.hrv && r.hrv.change < 0).length;
+  const same = count - higher - lower;
+  const most = Math.max(higher, lower, same);
+  if (most > count / 2) {
+    const direction =
+      higher === most ? "higher" : lower === most ? "lower" : "unchanged";
+    return `Your HRV was ${direction} the next morning in ${most} of ${count} comparisons.`;
+  } else {
+    const frequency = (n: number) =>
+      n === 1 ? "once" : n === 2 ? "twice" : n + " times";
+    const parts = [
+      higher && "higher " + frequency(higher),
+      lower && "lower " + frequency(lower),
+      same && "unchanged " + frequency(same),
+    ].filter(Boolean);
+    return (
+      "Next-morning HRV was " +
+      parts.slice(0, -1).join(", ") +
+      " and " +
+      parts.at(-1) +
+      "."
+    );
+  }
 }

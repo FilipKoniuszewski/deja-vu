@@ -63,3 +63,19 @@ export function decode(raw: string | null): Entry | null {
     return value;
   throw new Error("Invalid stored check-in");
 }
+
+// Both timestamps must belong to this morning, in chronological order.
+export function eligibleMorning(
+  entry: Entry | null,
+  date: number,
+  limit: number,
+): entry is Extract<Entry, { status: "saved" }> {
+  if (entry?.status !== "saved") return false;
+  const saved = Date.parse(entry.recordedAt);
+  const edited = Date.parse(entry.updatedAt);
+  return (
+    saved >= date &&
+    edited >= saved &&
+    edited <= Math.min(limit, new Date(date).setHours(12))
+  );
+}

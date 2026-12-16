@@ -11,7 +11,14 @@ export function Skeleton({
   loading: boolean;
   label: string;
   children: ReactElement | ReactElement[] | null;
-  variant?: "metric" | "cards" | "zones" | "trends" | "search" | "workout";
+  variant?:
+    | "metric"
+    | "cards"
+    | "zones"
+    | "trends"
+    | "search"
+    | "workout"
+    | "title";
 }) {
   const gap = {
     metric: 5,
@@ -20,6 +27,7 @@ export function Skeleton({
     trends: 12,
     search: 14,
     workout: 9,
+    title: 0,
   }[variant];
   const opacity = useRef(new Animated.Value(loading ? 0.65 : 1)).current;
   const motion = useRef(false);
@@ -72,7 +80,11 @@ export function Skeleton({
           accessibilityState={{ busy: true }}
           style={{ gap: 9 }}
         >
-          {variant === "zones" ? (
+          {variant === "title" ? (
+            <View
+              style={[s.bar, { width: "44%", height: 16, alignSelf: "center" }]}
+            />
+          ) : variant === "zones" ? (
             <View style={{ gap: 18, paddingVertical: 6 }}>
               <View
                 style={{

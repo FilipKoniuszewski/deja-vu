@@ -13,7 +13,7 @@ const bands = [
 export type LoadBand = (typeof bands)[number];
 type DayLoad = { points: number; estimated: boolean };
 type Result =
-  | { name: LoadBand; estimated: boolean }
+  | { name: LoadBand; estimated: boolean; previousWeek?: number }
   | { name: "Incomplete" | "Insufficient history" };
 
 function quartile(sorted: number[], fraction: number) {
@@ -66,8 +66,14 @@ export function classifyDailyLoads(
     }
     const prior: number[] = [];
     let estimated = today.estimated;
+    let previousWeek = 0,
+      incompleteWeek = false;
     for (let i = 1; i <= loadWindow; i++) {
       const day = totals.get(shiftDay(date, -i));
+      if (i <= 7) {
+        if (day === null) incompleteWeek = true;
+        else if (day) previousWeek += day.points;
+      }
       if (!day) continue;
       prior.push(day.points);
       estimated ||= day.estimated;
@@ -83,7 +89,12 @@ export function classifyDailyLoads(
         : today.points > quartile(prior, 0.75)
           ? "High load"
           : "Typical load";
-    results.set(date, { name, estimated });
+    results.set(date, {
+      name,
+      estimated,
+      previousWeek:
+        !incompleteWeek && previousWeek > 0 ? previousWeek : undefined,
+    });
   }
   return results;
 }

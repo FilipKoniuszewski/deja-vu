@@ -94,3 +94,18 @@ test("HRV pairs stay separate from day counts, estimates and exclusions", () => 
   );
   expect(trainingHrvComparison(at(7).groups, 7)).toBeNull();
 });
+test("prior week context counts distinct scored sessions before the matched date, never a partial total", () => {
+  const history = prior(0, 100);
+  const same = session(-1, 15, "second");
+  const classify = (more) =>
+    classifyDailyLoads(
+      [date(0)],
+      [...history, same, same, session(0, 300), session(1, 900), ...more],
+    ).get(date(0));
+  expect(classify([]).previousWeek).toBe(
+    history.slice(-7).reduce((s, w) => s + w.points, 15),
+  );
+  expect(
+    classify([session(-2, null, "unscored")]).previousWeek,
+  ).toBeUndefined();
+});

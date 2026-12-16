@@ -95,7 +95,11 @@ export function sleepingHeart(
 }
 
 export function heartMetrics(
-  night: { date: number; intervals: readonly Interval[] },
+  night: {
+    date: number;
+    intervals: readonly Interval[];
+    reachesLimit?: boolean;
+  },
   now: Date,
   variability: readonly Reading[],
   resting: readonly Reading[],
@@ -111,6 +115,6 @@ export function heartMetrics(
       ms: quantity,
     })),
     ...restingMetrics(night.date, now, resting),
-    partial: end !== undefined && end >= +now,
+    partial: night.reachesLimit === true || (end !== undefined && end >= +now),
   };
 }

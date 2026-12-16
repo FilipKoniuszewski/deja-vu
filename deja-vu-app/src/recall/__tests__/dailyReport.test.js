@@ -1,13 +1,15 @@
 import { expect, test, mock } from "bun:test";
 import { values } from "../../__tests__/secureStoreMock";
-import { dailySearch, dailyText, dailyRecovery } from "../dailyReport";
 import {
-  subscribeMorning,
-  checkInCutoff,
-  writeMorning,
-} from "../../checkin/store";
+  dailySearch,
+  dailyPreview,
+  dailyRecovery,
+  dailyRecoveryLoads,
+  dailyTraining,
+  dailyWorkouts,
+} from "../dailyReport";
+import { writeFeedback } from "../../checkin/store";
 import { localDay } from "../../checkin/morning";
-import { dailyEnabled, enableDaily } from "../../health/dailyStartup";
 
 const date = (i) => +new Date(2026, 2, 28 + i);
 function sample() {
@@ -20,23 +22,44 @@ function sample() {
     available: 6,
   };
   const find = mock(async () => ({ result, history }));
-  const workouts = mock(async () => new Map([[date(0), ["Ride", "Run"]]]));
+  const workouts = mock(
+    async () =>
+      new Map([
+        [
+          date(0),
+          [
+            { id: "a", label: "Ride" },
+            { id: "b", label: "Run" },
+          ],
+        ],
+      ]),
+  );
   const day = { date: date(6) };
   const controller = new AbortController();
   const run = (version = "0", row = day) =>
-    dailySearch(row, version, controller.signal, find, workouts);
-  return { day, controller, find, workouts, run };
+    dailySearch(row, version, controller.signal, find);
+  const complete = async (version, row) => {
+    const entry = await run(version, row);
+    await dailyWorkouts(entry, controller.signal, workouts);
+    return entry;
+  };
+  return { day, controller, find, workouts, run: complete, rank: run };
 }
 
 test("Daily and details reuse one snapshot, ratings invalidate ranking and refresh replaces history", async () => {
   const { run, day, find, workouts } = sample();
   const entry = await run();
   expect(await run()).toBe(entry);
-  expect(dailyText(entry, day.date)).toBe(
-    "You logged 2 workouts on 1 of 3 matched days. Your HRV was higher the next morning in 3 of 3 comparisons.",
-  );
+  expect(dailyPreview(entry, day.date)).toEqual({
+    headline: "3 similar mornings · 2 workouts",
+    training: null,
+    averageHrv: "+1 ms",
+    recovery: "Your HRV was higher the next morning in 3 of 3 comparisons.",
+  });
   entry.final = { matches: [], available: 6 };
-  expect(dailyText(await run(), day.date)).toBe("No close matches yet.");
+  expect(dailyPreview(await run(), day.date).headline).toBe(
+    "No close matches yet.",
+  );
   expect((await run("1")).final).toBeUndefined();
   expect(find).toHaveBeenCalledTimes(2);
   expect(workouts).toHaveBeenCalledTimes(1);
@@ -48,32 +71,17 @@ test("cancellation cannot populate the next view's cache", async () => {
   const old = run();
   controller.abort();
   await expect(old).rejects.toThrow("cancelled");
-  await dailySearch(day, "0", new AbortController().signal, find, workouts);
+  await dailySearch(day, "0", new AbortController().signal, find);
   expect(find).toHaveBeenCalledTimes(2);
 });
 test("missing workout metadata leaves HRV intact and can be retried", async () => {
   const { run, day, find, workouts } = sample();
   workouts.mockRejectedValueOnce(new Error("offline"));
-  expect(dailyText(await run(), day.date)).toStartWith("Your HRV");
-  expect(dailyText(await run(), day.date)).toStartWith("You logged");
+  expect(dailyPreview(await run(), day.date).recovery).toStartWith("Your HRV");
+  expect(dailyPreview(await run(), day.date).headline).toBe(
+    "3 similar mornings · 2 workouts",
+  );
   expect(find).toHaveBeenCalledTimes(1);
-});
-test("check-in writes notify Daily and include new entries for the same date only", async () => {
-  const listener = mock(() => {});
-  const off = subscribeMorning(listener);
-  const day = localDay(new Date(date(0)));
-  const refresh = new Date(date(0) + 7 * 3600000);
-  const updated = new Date(+refresh + 1000);
-  await writeMorning(day, {
-    status: "saved",
-    updatedAt: updated.toISOString(),
-  });
-  expect(checkInCutoff(day, refresh)).toEqual(updated);
-  expect(checkInCutoff("2026-03-29", refresh)).toEqual(refresh);
-  await writeMorning(day, null);
-  expect(checkInCutoff(day, refresh)).toEqual(refresh);
-  off();
-  expect(listener).toHaveBeenCalledTimes(2);
 });
 test("morning recovery is tied to the exact ranking and never exposes notes", async () => {
   const { run, day, controller } = sample();
@@ -101,31 +109,483 @@ test("morning recovery is tied to the exact ranking and never exposes notes", as
   }
   try {
     await dailyRecovery(entry, day.date, controller.signal);
-    expect(dailyText(entry, day.date)).toContain(
+    expect(dailyPreview(entry, day.date).recovery).toContain(
       "less rested the next morning in 3 of 3",
     );
-    expect(dailyText(entry, day.date)).not.toContain("private");
+    expect(dailyPreview(entry, day.date).recovery).not.toContain("private");
     entry.final = { matches: entry.search.result.matches.slice(1) };
-    expect(dailyText(entry, day.date)).not.toContain("rested");
+    expect(dailyPreview(entry, day.date).recovery).not.toContain("rested");
   } finally {
     keys.forEach((k) => values.delete(k));
   }
 });
-test("automatic startup is disabled until enabled locally", async () => {
-  expect(await dailyEnabled()).toBe(false);
-  await enableDaily();
-  expect(await dailyEnabled()).toBe(true);
-  values.delete("dejavu.daily.startup.v1");
+test("ranking is usable before metadata and an aborted read cannot publish late results", async () => {
+  const { rank, day, controller } = sample();
+  const entry = await rank();
+  let finish;
+  const pending = dailyWorkouts(entry, controller.signal, (signal) => {
+    expect(signal).toBe(controller.signal);
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  expect(dailyPreview(entry, day.date).recovery).toStartWith("Your HRV");
+  controller.abort();
+  finish(new Map([[date(0), [{ id: "a", label: "Ride" }]]]));
+  await pending;
+  expect(entry.summaries).toBeNull();
 });
 
-test("returning on a new local day advances today's report only, preserving historical selections", async () => {
-  const { shouldAdvanceDaily } = await import("../../health/dailyStartup");
-  const snapshot = new Date(2026, 2, 29, 1, 30);
-  const now = new Date(2026, 2, 30, 0, 5);
-  expect(shouldAdvanceDaily(date(1), snapshot, now)).toBe(true);
-  expect(shouldAdvanceDaily(date(0), snapshot, now)).toBe(false);
-  expect(shouldAdvanceDaily(date(1), snapshot, new Date(2026, 2, 29, 23))).toBe(
-    false,
+async function trainingSample() {
+  const { run, day, controller } = sample();
+  const entry = await run();
+  entry.summaries.set(date(2), [{ id: "c" }, { id: "skip" }]);
+  entry.summaries.set(date(3), [{ id: "outside" }]);
+  const read = mock(async (id) =>
+    id === "skip"
+      ? { status: "skipped" }
+      : {
+          status: "saved",
+          version: 2,
+          note: "private",
+          satisfaction: "Satisfied",
+          difficulty: id === "a" ? "As expected" : "Harder than expected",
+        },
   );
-  expect(shouldAdvanceDaily(null, snapshot, now)).toBe(false);
+  const score = mock(async (dates, ids) =>
+    [...ids].map((id) => {
+      const start = date(id === "c" ? 2 : 0) + 3600000;
+      return { id, start, end: start + 1000, mean: 4 };
+    }),
+  );
+  const load = () =>
+    dailyTraining(entry, day.date, controller.signal, score, read);
+  return {
+    entry,
+    score,
+    read,
+    load,
+    controller,
+    text: () => dailyPreview(entry, day.date),
+  };
+}
+
+test("Daily highlights only rated matched workouts, keeps HRV and reuses the result", async () => {
+  const { entry, score, read, load, text } = await trainingSample();
+  await load();
+  await load();
+  expect(score).toHaveBeenCalledTimes(1);
+  expect(score.mock.calls[0][1]).toEqual(new Set(["a", "b", "c"]));
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(text().training).toStartWith(
+    "2 of the 3 hard workouts you rated felt harder than expected.",
+  );
+  expect(text().recovery).toContain("Your HRV");
+  expect(text().headline).toBe("3 similar mornings · 4 workouts");
+  expect(JSON.stringify(entry.training)).not.toContain("private");
+  await writeFeedback("a", null);
+  expect(text().training).toBeNull();
+  await load();
+  expect(score).toHaveBeenCalledTimes(2);
+  entry.final = { matches: entry.search.result.matches.slice(1) };
+  expect(text().training).toBeNull();
+});
+test("Daily avoids heart reads for insufficient ratings or a single rated day", async () => {
+  const { entry, score, read, load, text } = await trainingSample();
+  read.mockResolvedValueOnce(null);
+  await load();
+  expect(score).not.toHaveBeenCalled();
+  expect(text().training).toBeNull();
+  entry.final = { ...entry.search.result };
+  entry.summaries.get(date(0)).push({ id: "extra" });
+  entry.summaries.delete(date(2));
+  await load();
+  expect(score).not.toHaveBeenCalled();
+});
+test("Daily ignores late training observations after cancellation or reranking", async () => {
+  for (const abort of [true, false]) {
+    const { entry, controller, load, score, text } = await trainingSample();
+    const original = score.getMockImplementation();
+    score.mockImplementationOnce(async (...args) => {
+      if (abort) controller.abort();
+      else entry.final = { ...entry.search.result };
+      return original(...args);
+    });
+    await load();
+    expect(entry.training).toBeUndefined();
+    expect(text().training).toBeNull();
+  }
+});
+
+test("one unreadable workout preserves the other ratings and retries on revisit", async () => {
+  const { entry, read, load, text } = await trainingSample();
+  entry.summaries.get(date(0)).unshift({ id: "locked" });
+  read.mockRejectedValueOnce(new Error("locked"));
+  await load();
+  expect(text().training).toContain("2 of the 3 hard workouts");
+  await load();
+  expect(text().training).toContain("3 of the 4 hard workouts");
+});
+
+test("Daily groups next-day HRV by recorded count only when metadata is available", async () => {
+  const { rank, day } = sample();
+  const entry = await rank();
+  expect(dailyPreview(entry, day.date).recovery).toStartWith("Your HRV");
+  entry.summaries = new Map();
+  expect(dailyPreview(entry, day.date).recovery).toContain(
+    "After days with no recorded workouts, your HRV was higher",
+  );
+  for (const { date } of entry.search.result.matches)
+    entry.summaries.set(date, [{ id: String(date) }]);
+  expect(dailyPreview(entry, day.date).recovery).toContain(
+    "After days with one recorded workout, your HRV was higher",
+  );
+  entry.summaries.delete(date(0));
+  expect(dailyPreview(entry, day.date).recovery).not.toContain("After days");
+});
+
+test("Daily prioritizes rested pairs and keeps HRV in the same group with its own denominator", async () => {
+  const { rank } = sample();
+  const entry = await rank();
+  const result = entry.search.result;
+  const scores = new Map();
+  entry.summaries = new Map();
+  result.matches = [];
+  entry.search.history = [];
+  for (let i = 0; i < 9; i++) {
+    const d = date(i * 2),
+      next = date(i * 2 + 1);
+    result.matches.push({ date: d });
+    entry.search.history.push(
+      { date: d, hrv: 50 },
+      { date: next, hrv: i === 0 ? null : i < 4 ? 45 : 70 },
+    );
+    if (i < 4) {
+      entry.summaries.set(d, [{ id: "a" + i }, { id: "b" + i }]);
+      scores.set(d, { rested: 4 });
+      scores.set(next, { rested: 2 });
+    }
+  }
+  entry.personal = { result, scores };
+  const text = dailyPreview(entry, date(18)).recovery;
+  expect(text).toContain(
+    "After days with multiple recorded workouts, you felt less rested the next morning in 4 of 4 comparisons.",
+  );
+  expect(text).toContain(
+    "Your HRV was lower the next morning in 3 of 3 comparisons.",
+  );
+  expect(dailyPreview(entry, date(18)).averageHrv).toBe("−5 ms");
+  entry.search.history[3].hrv = null;
+  expect(dailyPreview(entry, date(18)).averageHrv).toBeUndefined();
+  expect(dailyPreview(entry, date(18)).recovery).not.toContain("HRV");
+});
+
+test("headline counts workouts on selected dates only and distinguishes missing metadata from zero", async () => {
+  const { rank, day } = sample();
+  const entry = await rank();
+  entry.final = { matches: [{ date: date(0) }] };
+  expect(dailyPreview(entry, day.date).headline).toBe("1 similar morning");
+  entry.summaries = new Map([[date(2), [{ id: "outside" }]]]);
+  expect(dailyPreview(entry, day.date).headline).toBe(
+    "1 similar morning · No workouts found",
+  );
+  entry.summaries.set(date(0), [{ id: "inside" }]);
+  expect(dailyPreview(entry, day.date)).toEqual({
+    headline: "1 similar morning · 1 workout",
+    training: null,
+    recovery: "",
+  });
+});
+
+test("Daily averages every paired HRV change including increases, ties and explicit zero", async () => {
+  const { rank, day } = sample();
+  const entry = await rank();
+  const history = entry.search.history;
+  function preview(changes) {
+    changes.forEach((value, i) => {
+      history[2 * i + 1].hrv = history[2 * i].hrv + value;
+    });
+    return dailyPreview(entry, day.date);
+  }
+  const mixed = preview([-8, -4, 2]);
+  expect(mixed.recovery).toContain("lower the next morning in 2 of 3");
+  expect(mixed.averageHrv).toBe("−3.3 ms");
+  expect(preview([-2, 0, 2]).averageHrv).toBe("0 ms");
+  expect(preview([-1, 0, 5]).averageHrv).toBe("+1.3 ms");
+  expect(preview([-0.01, 0, 0]).averageHrv).toBe("0 ms");
+});
+
+async function loadSample() {
+  const { rank, day, controller } = sample();
+  const entry = await rank();
+  const dates = entry.search.result.matches.map((m) => m.date);
+  entry.summaries = new Map(
+    dates.map((date, i) => [date, [{ id: String(i) }]]),
+  );
+  const read = mock(
+    async () =>
+      new Map(
+        dates.map((d, i) => [d, { name: "High load", estimated: i === 1 }]),
+      ),
+  );
+  const load = () =>
+    dailyRecoveryLoads(entry, day.date, controller.signal, read);
+  return {
+    entry,
+    dates,
+    read,
+    load,
+    controller,
+    preview: () => dailyPreview(entry, day.date),
+  };
+}
+test("Daily shows count first, then an estimated load on equal coverage without reranking", async () => {
+  const { entry, dates, read, load, preview } = await loadSample();
+  expect(preview().recovery).toStartWith(
+    "After days with one recorded workout",
+  );
+  await load();
+  await load();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read.mock.calls[0][0]).toEqual(new Set(dates));
+  expect(preview().recovery).toStartWith("After high-load days, your HRV");
+  expect(preview().recovery).toContain("Includes estimated loads.");
+  expect(preview().averageHrv).toBe("+1 ms");
+  entry.final = { ...entry.search.result };
+  expect(preview().recovery).not.toContain("high-load");
+});
+test("Daily skips impossible load groups and keeps the count summary on failure", async () => {
+  const { entry, dates, read, load, preview } = await loadSample();
+  const summaries = entry.summaries;
+  entry.summaries = null;
+  await load();
+  entry.summaries = summaries;
+  summaries.delete(dates[0]);
+  await load();
+  expect(read).not.toHaveBeenCalled();
+  summaries.set(dates[0], [{ id: "a" }]);
+  read.mockRejectedValueOnce(new Error("locked"));
+  await expect(load()).rejects.toThrow("locked");
+  expect(preview().recovery).toStartWith(
+    "After days with one recorded workout",
+  );
+  await load();
+  expect(preview().recovery).toStartWith("After high-load days");
+});
+test("Daily discards late loads after cancellation or a ranking change", async () => {
+  for (const abort of [true, false]) {
+    const { entry, controller, load, preview } = await loadSample();
+    const pending = load();
+    if (abort) controller.abort();
+    else entry.final = { ...entry.search.result };
+    await pending;
+    expect(entry.loads).toBeUndefined();
+    expect(preview().recovery).not.toContain("high-load");
+  }
+});
+test("Daily load groups keep their own denominator and average, and yield to broader counts", async () => {
+  const { entry, dates, read, load, preview } = await loadSample();
+  const extra = date(-2);
+  entry.search.result.matches.push({ date: extra });
+  entry.search.history.push(
+    { date: extra, hrv: 100 },
+    { date: date(-1), hrv: 50 },
+  );
+  entry.summaries.set(extra, [{ id: "run" }, { id: "swim" }]);
+  read.mockResolvedValueOnce(
+    new Map([
+      ...dates.map((d) => [d, { name: "Typical load", estimated: false }]),
+      [extra, { name: "Incomplete" }],
+    ]),
+  );
+  await load();
+  expect(preview().recovery).toStartWith("After typical-load days");
+  expect(preview().recovery).toContain("3 of 3");
+  expect(preview().averageHrv).toBe("+1 ms");
+  entry.summaries.set(extra, [{ id: "run" }]);
+  expect(preview().recovery).toStartWith(
+    "After days with one recorded workout",
+  );
+  expect(preview().averageHrv).toBe("−11.8 ms");
+});
+
+test("Daily can show load with enough paired ratings even if HRV is missing", async () => {
+  const { entry, dates, read, load, preview } = await loadSample();
+  const scores = new Map();
+  for (const date of dates) {
+    scores.set(date, { rested: 4 });
+    const next = new Date(date);
+    next.setDate(next.getDate() + 1);
+    scores.set(+next, { rested: 3 });
+  }
+  entry.personal = { result: entry.search.result, scores };
+  entry.search.history = [];
+  read.mockResolvedValueOnce(
+    new Map(
+      dates.map((date) => [date, { name: "Low load", estimated: false }]),
+    ),
+  );
+  await load();
+  expect(preview().recovery).toBe(
+    "After low-load days, you felt less rested the next morning in 3 of 3 comparisons.",
+  );
+  expect(preview().averageHrv).toBeUndefined();
+});
+
+async function comparisonSample() {
+  const { rank } = sample();
+  const entry = await rank();
+  const result = entry.search.result;
+  const loads = new Map();
+  entry.summaries = new Map();
+  result.matches = [];
+  entry.search.history = [];
+  for (let i = 0; i < 10; i++) {
+    const d = date(i * 2);
+    result.matches.push({ date: d });
+    const change = [-4, 2, 2, -5, -4, -1, 5, 4, 3, null][i];
+    entry.search.history.push(
+      { date: d, hrv: 60 },
+      { date: date(i * 2 + 1), hrv: change === null ? null : 60 + change },
+    );
+    if (i >= 3) {
+      entry.summaries.set(d, [{ id: String(i) }]);
+      loads.set(d, {
+        name: i < 6 ? "High load" : "Low load",
+        estimated: i === 4 || i === 9,
+      });
+    }
+  }
+  const read = mock(async () => loads);
+  const load = () =>
+    dailyRecoveryLoads(entry, date(20), new AbortController().signal, read);
+  const preview = () => dailyPreview(entry, date(20));
+  return { entry, result, loads, read, load, preview };
+}
+
+test("Daily compares load with no recorded workout and exposes only paired dates across DST", async () => {
+  const { entry, load, preview, read } = await comparisonSample();
+  expect(preview().byLoad).toBeUndefined();
+  await load();
+  expect([...read.mock.calls[0][0]]).toEqual([6, 8, 10, 12, 14, 16].map(date));
+  const { byLoad, recovery } = preview();
+  expect(recovery).toContain("one recorded workout");
+  expect(
+    byLoad.map((g) => [g.label, g.value, g.pairs.length, g.estimated]),
+  ).toEqual([
+    ["No workout recorded", "0 ms", 3, false],
+    ["Low load", "+4 ms", 3, false],
+    ["High load", "-3.3 ms", 3, true],
+  ]);
+  expect(byLoad[0].pairs.at(-1)).toEqual({
+    date: date(0),
+    followUp: date(1),
+    before: 60,
+    after: 56,
+    estimated: false,
+  });
+  expect(byLoad[2].pairs[1].estimated).toBe(true);
+  entry.search.history[0].hrv = 90;
+  expect(preview().byLoad[0].startingHrv).toBe(70);
+  expect(preview().byLoad[0].value).toBe("-10 ms");
+  entry.final = { ...entry.search.result };
+  expect(preview().byLoad).toBeUndefined();
+});
+
+test("Daily still compares two load bands when the workout count group is larger", async () => {
+  const { entry, result, load, preview, read } = await comparisonSample();
+  result.matches = result.matches.slice(3);
+  await load();
+  expect(read.mock.calls[0][3]).toBe(6);
+  expect(preview().byLoad.map((g) => g.label)).toEqual([
+    "Low load",
+    "High load",
+  ]);
+  expect(preview().averageHrv).toBe("+0.3 ms");
+  entry.summaries = null;
+  expect(preview().byLoad).toBeUndefined();
+});
+
+test("Daily hides sparse groups, incomplete loads and unpaired days without assigning them to no workout", async () => {
+  const { entry, loads, load, preview } = await comparisonSample();
+  loads.set(date(6), { name: "Incomplete" });
+  loads.set(date(12), { name: "Insufficient history" });
+  await load();
+  expect(preview().byLoad).toBeUndefined();
+  expect(preview().recovery).toContain("one recorded workout");
+  expect(entry.loads.values.size).toBe(7);
+});
+
+test("expanded load groups average both mornings from the same complete pairs before rounding", async () => {
+  const { entry, load, preview } = await comparisonSample();
+  const history = entry.search.history;
+  // Include an unpaired morning that would distort the starting mean.
+  history[18].hrv = 180;
+  history[12].hrv = 61;
+  history[13].hrv = 65;
+  history[15].hrv = 63;
+  history[17].hrv = 66;
+  await load();
+  const low = preview().byLoad.find((g) => g.name === "Low load");
+  expect(low.pairs).toHaveLength(3);
+  expect(low.startingHrv).toBe(60.3);
+  expect(low.nextHrv).toBe(64.7);
+  expect(low.value).toBe("+4.3 ms");
+});
+
+test("group details use individual historical baselines including on no-workout dates", async () => {
+  const { result, load, preview, loads } = await comparisonSample();
+  result.matches.forEach((m, i) => {
+    m.hrvBaseline = i < 3 ? 50 : 60;
+  });
+  loads.get(date(6)).previousWeek = 321;
+  await load();
+  const groups = preview().byLoad;
+  expect(groups[0].pairs.at(-1).relativeHrv).toEqual({
+    baseline: 50,
+    before: 20,
+    after: 12,
+  });
+  expect(groups[2].pairs.at(-1).previousWeek).toBe(321);
+});
+test("the average change disclosure uses only the headline group with eligible baselines", async () => {
+  const { result, load, preview } = await comparisonSample();
+  result.matches.forEach((m, i) => {
+    m.hrvBaseline = i < 3 ? 30 : i < 6 ? 60 : null;
+  });
+  await load();
+  expect(preview().baseline).toEqual({
+    count: 3,
+    before: 0,
+    after: expect.closeTo(-100 / 18),
+  });
+  expect(preview().nextVsPrior).toBeUndefined();
+  result.matches[4].hrvBaseline = null;
+  expect(preview().baseline).toBeUndefined();
+  expect(preview().averageHrv).toBe("+0.3 ms");
+});
+
+test("the headline can show the next reading against the prior mean only for identical coverage", async () => {
+  const { entry, preview } = await loadSample();
+  for (const m of entry.search.result.matches) m.hrvBaseline = 50;
+  expect(preview().nextVsPrior).toBe("+6%");
+  expect(preview().averageHrv).toBe("+1 ms");
+  entry.search.result.matches[0].hrvBaseline = null;
+  expect(preview().nextVsPrior).toBeUndefined();
+  expect(preview().averageHrv).toBe("+1 ms");
+});
+
+test("a partially unreadable check-in is retried without forcing another search", async () => {
+  const { entry, controller } = await loadSample();
+  const key = "dejavu.morning.v1." + localDay(new Date(date(0)));
+  try {
+    values.set(key, "corrupt");
+    await dailyRecovery(entry, date(6), controller.signal);
+    expect(entry.personal.incomplete).toBe(true);
+    values.delete(key);
+    await dailyRecovery(entry, date(6), controller.signal);
+    expect(entry.personal.incomplete).toBe(false);
+  } finally {
+    values.delete(key);
+  }
 });

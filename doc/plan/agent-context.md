@@ -94,7 +94,7 @@ A day can contain zero, one, two or more sessions. Deduplicate mirrored records.
 
 ### Similar mornings and follow-ups
 
-Read [ADR 0005](../adr/0005-personalized-morning-similarity.md), [search](../../deja-vu-app/src/recall/search.ts) and [comparison logic](../../deja-vu-app/src/recall/compare.ts) for exact weights, missing-data handling and cutoffs. The local deterministic search ranks up to 20 dates from the preceding 365 days at 75/100 or higher. It considers sleep, physiology, earlier training, personal baselines, eligible subjective ratings and coverage. Initial results can be refined after background reads for Sleeping HR and previous training. Thresholds remain provisional.
+Read [ADR 0005](../adr/0005-personalized-morning-similarity.md), [search](../../deja-vu-app/src/recall/search.ts) and [comparison logic](../../deja-vu-app/src/recall/compare.ts) for exact weights, missing-data handling and cutoffs. The local deterministic search ranks up to 20 dates from the preceding 365 days at 75/100 or higher. It considers sleep, physiology, earlier training, personal baselines, eligible subjective ratings and coverage. Opening Similar mornings starts background refinement for Sleeping HR and previous training. Keep dates fixed once exploration begins. See [ADR 0012](../adr/0012-hrv-recovery-context.md) for paired HRV context and [ADR 0013](../adr/0013-workout-feedback.md) for feedback eligibility. Thresholds remain provisional.
 
 Use only information available at the time of each morning for matching. Subsequent workouts, feedback and recovery are outcomes. Preserve the same matches when changing horizons. Historical cards show historical values minus the selected reference values.
 

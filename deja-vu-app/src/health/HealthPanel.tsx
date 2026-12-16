@@ -476,7 +476,7 @@ const DayRow = memo(function DayRow({
               style={s.metricIcon}
               source={require("../../assets/icons/variability.png")}
             />
-            <Text style={s.tag}>HRV{partial ? " · SO FAR" : ""}</Text>
+            <Text style={s.tag}>HRV{partial ? " · PARTIAL" : ""}</Text>
           </View>
           <Text style={s.value}>{hrv === null ? "—" : hrv + " ms"}</Text>
           <Comparison

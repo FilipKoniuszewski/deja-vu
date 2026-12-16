@@ -99,3 +99,19 @@ test("VO2 max connects measured dates at their actual spacing without adding rea
       .segments,
   ).toEqual([]);
 });
+test("weekly HRV excludes a partial night while the daily point remains available", () => {
+  const days = [
+    { date: +new Date(2026, 0, 5), hrv: 100, resting: 45, partial: false },
+    { date: +new Date(2026, 0, 6), hrv: 160, resting: 49, partial: true },
+  ];
+  expect(trendPoints(days, true)[0]).toMatchObject({
+    hrv: 100,
+    hrvDays: 1,
+    resting: 47,
+    restingDays: 2,
+  });
+  expect(trendPoints(days, false)[1]).toMatchObject({
+    hrv: 160,
+    partial: true,
+  });
+});

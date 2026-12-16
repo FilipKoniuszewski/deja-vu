@@ -128,14 +128,17 @@ export function missingByReason(sessions: readonly SessionOutcome[]) {
   return [...groups].sort((a, b) => b[1].length - a[1].length);
 }
 
+export const minimumRatedSessions = 3;
+export const minimumRatedDays = 2;
+
 // Select by available evidence before looking at satisfaction or difficulty.
 export function workoutObservation(groups: ReturnType<typeof trainingSummary>) {
   const best = groups
     .filter(
       (g) =>
         (g.name === "Easy" || g.name === "Moderate" || g.name === "Hard") &&
-        g.rated >= 3 &&
-        g.ratedDays >= 2,
+        g.rated >= minimumRatedSessions &&
+        g.ratedDays >= minimumRatedDays,
     )
     .sort((a, b) => b.rated - a.rated || b.ratedDays - a.ratedDays)[0];
   if (!best) return null;
@@ -157,6 +160,10 @@ export function workoutObservation(groups: ReturnType<typeof trainingSummary>) {
 export const minimumPairedDays = 3;
 const countBands = ["No workouts found", "1 workout", "2+ workouts"] as const;
 
+export function workoutCountBand(count: number) {
+  return countBands[Math.min(2, count)];
+}
+
 export function workoutCountsByDate(sessions: readonly SessionOutcome[]) {
   const dates = new Map<number, Set<string>>();
   for (const session of sessions) {
@@ -165,7 +172,7 @@ export function workoutCountsByDate(sessions: readonly SessionOutcome[]) {
     ids.add(session.id);
     dates.set(date, ids);
   }
-  return (date: number) => countBands[Math.min(2, dates.get(date)?.size ?? 0)];
+  return (date: number) => workoutCountBand(dates.get(date)?.size ?? 0);
 }
 
 export function workoutCountSummary(
@@ -199,8 +206,8 @@ type ComparisonGroup = {
 };
 
 // Keep the display order stable across horizons, independent of the HRV change.
-export function trainingHrvComparison(
-  groups: readonly ComparisonGroup[],
+export function trainingHrvComparison<Name extends ComparisonGroup["name"]>(
+  groups: readonly (ComparisonGroup & { name: Name })[],
   horizon: Horizon,
 ) {
   const signed = (n: number) => (n > 0 ? "+" : "") + n + " ms";

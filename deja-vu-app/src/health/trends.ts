@@ -97,7 +97,7 @@ export function trendPoints(
       if (value !== null) lastFitness = { date, value };
       return value;
     });
-    const hrv = group.map((d) => d.hrv),
+    const hrv = group.map((d) => (weekly && d.partial ? null : d.hrv)),
       resting = group.map((d) => d.resting);
     return {
       ...last,

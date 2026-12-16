@@ -1,12 +1,26 @@
 # Déjà Vu handoff
 
-Updated 16 December 2026 after Report v3.5.
+Updated 16 December 2026 after the [recovery and ADR audit](recovery-audit.md).
+
+Refresh data before comparing earlier results. Dates and counts may change when sleep reached a historical cutoff or rating timestamps were invalid. Scoring weights remain unchanged. Review [HRV context](../adr/0012-hrv-recovery-context.md) and [feedback storage](../adr/0013-workout-feedback.md). No native rebuild is required.
+
+Check the centered HRV by load placeholder between Recovery and Explore on refresh, including larger text.
 
 ## Next step — verify Daily startup and latency on iPhone
 
 Read or refresh the current week once with data, then relaunch. Check **Daily → Morning report** before workouts. Time the first summary and the update after saving or editing a morning check-in. Confirm that Trends and back reuses results, historical dates still search manually and the morning list stays fixed while reading. Check for layout jumps and verify overnight foreground behavior. See [ADR 0011](../adr/0011-daily-report.md).
 
-171 tests, typecheck and iOS export passed. Visual behavior and HealthKit latency still need device verification. The owner shared two v3.4 screenshots without personal memories. Verify swiping and View day once a matched date has an eligible personal entry.
+Save zones while resting HR loads and confirm the open list keeps its dates and expanded card. Reopen after an unavailable refinement to verify retry. Check observation expansion, bold counts and right-aligned average change with larger text. Verify the headline counts remain visible with both Training and Recovery. A later check-in now extends only the ratings window. Workout counts load separately from the initial ranking.
+
+Daily now shows the same training observation as the detailed report when one intensity group has at least three rated sessions across two matched days. Check the fallback to counts, edit a historical workout rating and revisit today. Compare the sentence against details for the same dates before refinement changes the ranking.
+
+Check next-morning recovery in Daily for days with one, multiple or no recorded workouts. Both metrics use the same group with independent pair counts. Verify the overall fallback with sparse groups and the transition when metadata arrives. Check whether a low, typical or high load group replaces the count summary when it has equal or better coverage. Verify estimated loads, latency on first use, leaving Daily during scoring and returning after zone edits.
+
+Expand **HRV vs. your average** under Recovery when all pairs have a baseline. Check the starting and next deviations. With incomplete coverage verify the fallback to ms. Check **Average HRV change** against all HRV pairs in the displayed group, including increases and unchanged readings. Verify the last line fits or expands with larger text.
+
+Verify **Daily → Morning report → HRV by load** appears with two eligible groups even when the headline uses workout count. Tap a group and compare dates, starting values and next-morning changes with the one-day By load view for the same matches. Check that every row uses the same unit. With complete coverage verify percentages against expanded next-morning deviations and mean changes in ms in details. Otherwise verify all rows use ms. Check day counts, mean starting and next-morning HRV, estimate labels and alignment at larger text sizes. Verify both full dates on tap. Check pressed states and expansion with Reduce Motion on and off.
+
+213 app tests, typecheck and iOS export passed. Visual behavior and HealthKit latency still need device verification. The owner shared two v3.4 screenshots without personal memories. Verify swiping and View day once a matched date has an eligible personal entry.
 
 ## Device feedback and remaining checks
 
@@ -25,7 +39,7 @@ The HRV sentence works without check-ins. Each highlighted group requires three 
 - **Daily** shows a morning report for today, sleep, HRV, Sleeping HR, Resting HR, personal comparisons, training load and workouts. Check-ins are stored in [SecureStore](../../deja-vu-app/src/checkin/store.ts) by local day or workout UUID. Historical morning check-ins have a blue accent. Workout cards use orange. Data sources sits below Refresh data.
 - **HealthKit** supplies the selected sleep intervals, preferring AutoSleep and falling back to one Apple source. HRV and Sleeping HR use readings during sleep. Resting HR is a separate daily estimate. See [ADR 0007](../adr/0007-sleep-aligned-heart-metrics.md).
 - **Trends** supports 7D, 30D, 90D and 1Y. HRV and Resting HR preserve gaps. VO₂ max connects measured points across gaps and labels earlier values with their date. The annual view uses weekly averages.
-- **Similar mornings** ranks up to 20 of the preceding 365 dates at 75/100 or higher. [Search](../../deja-vu-app/src/recall/search.ts) returns an initial list and checks eligible Sleeping HR and previous training in the background. Apply the refined ranking automatically until the report or morning list opens. After that, keep the current dates fixed and reuse a completed refinement on reopening. [ADR 0005](../adr/0005-personalized-morning-similarity.md) documents the weights, coverage adjustment and examples. [compare.ts](../../deja-vu-app/src/recall/compare.ts) implements them.
+- **Similar mornings** ranks up to 20 of the preceding 365 dates at 75/100 or higher. [Search](../../deja-vu-app/src/recall/search.ts) returns an initial list. Opening the sheet starts background checks for eligible Sleeping HR and previous training. Apply the refined ranking automatically until the report or morning list opens. After that, keep the current dates fixed and reuse a completed refinement on reopening. [ADR 0005](../adr/0005-personalized-morning-similarity.md) documents the weights, coverage adjustment and examples. [compare.ts](../../deja-vu-app/src/recall/compare.ts) implements them.
 - **Match Quality v2** uses Sleeping HR within Body when each night has at least three readings. A 5 bpm difference earns half credit for that feature. These are provisional choices. The cutoff and weights still need evaluation against the owner's history.
 - **Similar morning cards** are collapsed by default. Dates include weekdays. **Compared with** shows historical values minus the selected morning's values. Score breakdown and Data quality were removed from the UI. Estimated workout counts remain visible.
 - **Report v1** uses [morningReport.ts](../../deja-vu-app/src/recall/morningReport.ts) for workout counts and next-morning HRV direction. [SimilarMornings.tsx](../../deja-vu-app/src/recall/SimilarMornings.tsx) loads details on expansion. [TrainingOutcomes.tsx](../../deja-vu-app/src/recall/TrainingOutcomes.tsx) shows intensity groups and ratings. Follow-ups compare exact local dates at +1, +3 or +7 days. Counts refer to workouts on matched dates. Each day contributes at most one HRV pair.

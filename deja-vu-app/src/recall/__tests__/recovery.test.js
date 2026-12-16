@@ -131,3 +131,22 @@ test("no majority claim for ties or sparse samples", () => {
     "7 days later varied",
   );
 });
+test("one unreadable entry leaves other dates and their paired observations intact", async () => {
+  const { scores, notes } = await readReportMornings(
+    matches(0, 2, 4, 6),
+    date(8),
+    new AbortController().signal,
+    async (k) => {
+      const i = [0, 1, 2, 3, 4, 5, 6, 7].find((i) => key(i) === k);
+      if (i === 2) throw Error("Invalid stored check-in");
+      return entry(i);
+    },
+    [1],
+  );
+  expect(scores.has(date(2))).toBe(false);
+  expect(notes.has(date(2))).toBe(false);
+  expect(
+    recoverySummary(outcomes(matches(0, 2, 4, 6), [], date(8), 1), scores)
+      .total,
+  ).toBe(3);
+});

@@ -19,7 +19,9 @@ For each matched training date, collect complete training totals from the 42 pre
 
 Keep accepted swim estimates and indicate their presence in the day or its baseline. Exclude incomplete days and insufficient histories from the comparison with separate counts. Keep each label fixed when switching HRV horizons. Each group needs at least three dates with paired readings for a summary. Two eligible groups enable a chart.
 
+When re-reading matched sessions, require the same UUIDs on the same local start dates. On failure retain the count summary and allow retry. In Daily date details reuse the preceding seven local dates from the same history for a recorded load total. Require at least one scored session and no incomplete training day in that week. Exclude the matched date. This detail does not change the six-week classification.
+
 ## Consequences
 The result describes relative recorded workload. It cannot establish training adaptation or readiness. For example, 180 points falls above an upper quartile of 160 and within a later range of 140–220. Changes to sport zone settings can reclassify historical days. Missing sessions or uneven sensor coverage can bias both the totals and comparison limits.
 
-Read additional history only on opening the tab. Reuse matched records and cached session scores, cancel pending batches on exit and retain completed classifications across horizon changes. All calculations stay on the phone. See [dailyLoad.ts](../../deja-vu-app/src/recall/dailyLoad.ts).
+In details, read additional history on opening the tab. Today's [Daily report](0011-daily-report.md) also checks load after its initial observations, when paired workout days could match or exceed the count group’s coverage or support two HRV groups in the [Daily comparison](0011-daily-report.md). Reuse matched records and cached session scores, cancel pending batches on exit and retain completed classifications across horizon changes. All calculations stay on the phone. See [dailyLoad.ts](../../deja-vu-app/src/recall/dailyLoad.ts).

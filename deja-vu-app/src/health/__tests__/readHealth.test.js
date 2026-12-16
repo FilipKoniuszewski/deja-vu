@@ -435,10 +435,14 @@ test("initial morning ranking and collapsed summaries never read individual work
     ride,
     session("summary-run", 10, 37),
   ]);
-  const summaries = await workoutSummaries(+yesterday, +startDate);
+  const summaries = await workoutSummaries(
+    +yesterday,
+    +startDate,
+    new AbortController().signal,
+  );
   expect(summaries.get(+yesterday)).toEqual([
-    "Cycling · 60 min",
-    "Running · 60 min",
+    { id: "summary", label: "Cycling · 60 min" },
+    { id: "summary-run", label: "Running · 60 min" },
   ]);
   expect(ride.getStatistic).not.toHaveBeenCalled();
   expect(
@@ -849,4 +853,169 @@ test("daily load reuses matched days within another baseline and cancels before 
     readDailyLoads(matches, sessions, controller.signal),
   ).rejects.toThrow();
   expect(queryWorkoutSamples.mock.calls.length).toBe(before + 1);
+});
+
+test("cancelling summary metadata stops before the next date range", async () => {
+  const { workoutSummaries } = await import("../workouts");
+  const controller = new AbortController();
+  const before = queryWorkoutSamples.mock.calls.length;
+  queryWorkoutSamples.mockImplementationOnce(async () => {
+    controller.abort();
+    return [];
+  });
+  await expect(
+    workoutSummaries(
+      +new Date(2025, 0, 1),
+      +new Date(2026, 0, 1),
+      controller.signal,
+    ),
+  ).rejects.toThrow("cancelled");
+  expect(queryWorkoutSamples.mock.calls.length - before).toBe(1);
+});
+
+test("later check-ins can extend ratings through local noon without moving HealthKit", async () => {
+  const { morningCutoffs } = await import("../../recall/search");
+  const at = (hour, minute = 0) => new Date(2026, 2, 29, hour, minute);
+  expect(morningCutoffs(+at(0), at(7), at(10, 30))).toEqual({
+    health: at(7),
+    ratings: at(10, 30),
+  });
+  expect(morningCutoffs(+at(0), at(7), at(14))).toEqual({
+    health: at(7),
+    ratings: at(12),
+  });
+  expect(morningCutoffs(+at(0), at(15), at(9))).toEqual({
+    health: at(12),
+    ratings: at(12),
+  });
+});
+
+test("feedback reads run in bounded batches and stop after cancellation", async () => {
+  const { readTrainingOutcomes } = await import(
+    "../../recall/readTrainingOutcomes"
+  );
+  const workouts = Array.from({ length: 17 }, (_, i) =>
+    session("batch-" + i, i, 500),
+  );
+  queryWorkoutSamples.mockResolvedValueOnce(workouts);
+  const controller = new AbortController();
+  let calls = 0;
+  let active = 0,
+    peak = 0;
+  const read = async () => {
+    calls++;
+    peak = Math.max(peak, ++active);
+    await Promise.resolve();
+    active--;
+    controller.abort();
+    return null;
+  };
+  const rows = await readTrainingOutcomes(
+    [{ date: +yesterday }],
+    controller.signal,
+    read,
+  );
+  expect(calls).toBe(8);
+  expect(peak).toBe(8);
+  expect(rows).toEqual([]);
+});
+
+test("Daily restricts intensity scoring to rated UUIDs even on a multi-session day", async () => {
+  const { readLoadRecords } = await import("../workouts");
+  queryWorkoutSamples.mockResolvedValueOnce([
+    session("rated", 7, 500),
+    session("unrated", 9, 500),
+  ]);
+  const rows = await readLoadRecords(
+    +yesterday,
+    +startDate,
+    new AbortController().signal,
+    new Set([+yesterday]),
+    new Set(["rated"]),
+  );
+  expect(rows.map((row) => row.id)).toEqual(["rated"]);
+});
+
+test("Daily rejects a changed session list before loading six weeks of baselines", async () => {
+  const { readRecoveryLoads } = await import(
+    "../../recall/readTrainingOutcomes"
+  );
+  const before = queryWorkoutSamples.mock.calls.length;
+  const dates = new Set([+yesterday]);
+  const summaries = new Map([
+    [+yesterday, [{ id: "first" }, { id: "second" }]],
+  ]);
+  queryWorkoutSamples.mockResolvedValueOnce([session("first", 7, 500)]);
+  await expect(
+    readRecoveryLoads(dates, new AbortController().signal, summaries, 1),
+  ).rejects.toThrow("history changed");
+  expect(queryWorkoutSamples.mock.calls.length - before).toBe(1);
+});
+
+test("Daily skips baseline reads when too few workouts can be scored", async () => {
+  const { readRecoveryLoads } = await import(
+    "../../recall/readTrainingOutcomes"
+  );
+  const before = queryWorkoutSamples.mock.calls.length;
+  const dates = new Set([+yesterday]);
+  const summaries = new Map([[+yesterday, [{ id: "missing-zones" }]]]);
+  queryWorkoutSamples.mockResolvedValueOnce([session("missing-zones", 7, 500)]);
+  const result = await readRecoveryLoads(
+    dates,
+    new AbortController().signal,
+    summaries,
+    1,
+  );
+  expect(result.size).toBe(0);
+  expect(queryWorkoutSamples.mock.calls.length - before).toBe(1);
+});
+
+test("historical sleep reaching the local cutoff is partial even in the middle of a batch across DST", async () => {
+  const { readEarlierMornings } = await import("../readHealth");
+  const at = (d, h) => new Date(2026, 2, 28 + d, h);
+  queryCategorySamples.mockResolvedValueOnce(
+    [0, 1, 2].map((d) => ({
+      sourceRevision,
+      value: 1,
+      startDate: at(d, 0),
+      endDate: at(d, d === 1 ? 8 : 6),
+    })),
+  );
+  queryQuantitySamples.mockResolvedValueOnce(
+    [0, 1, 2].map((d) => ({
+      sourceRevision,
+      startDate: at(d, 4),
+      quantity: 80,
+    })),
+  );
+  const history = await readEarlierMornings(+at(3, 0), 3, at(3, 7));
+  expect(history.map((d) => d.partial)).toEqual([false, true, false]);
+  expect(history[1].minutes).toBe(360);
+});
+
+test("the same workout IDs cannot silently swap local dates between metadata and load queries", async () => {
+  const { readRecoveryLoads } = await import(
+    "../../recall/readTrainingOutcomes"
+  );
+  const { shiftDay } = await import("../dayNavigation");
+  const earlier = shiftDay(+yesterday, -1);
+  const first = session("one", 7, 500);
+  const second = {
+    ...session("two", 8, 500),
+    startDate: new Date(earlier + 8 * 3600000),
+    endDate: new Date(earlier + 9 * 3600000),
+  };
+  queryWorkoutSamples.mockResolvedValueOnce([first, second]);
+  const summaries = new Map([
+    [earlier, [{ id: "one" }]],
+    [+yesterday, [{ id: "two" }]],
+  ]);
+  await expect(
+    readRecoveryLoads(
+      new Set(summaries.keys()),
+      new AbortController().signal,
+      summaries,
+      1,
+    ),
+  ).rejects.toThrow("history changed");
 });

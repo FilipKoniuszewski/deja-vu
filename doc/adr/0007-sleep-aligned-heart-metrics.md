@@ -11,7 +11,7 @@ Read sleep analysis from HealthKit on the phone. Prefer AutoSleep, falling back 
 
 Include a sample when its start falls inside an asleep interval, including the start and excluding the end. Select one source per metric, preferring Apple, then the most valid samples and finally bundle ID. Average positive finite values with equal weight and round the mean once. Missing sleep or missing readings leave the corresponding metric empty.
 
-- **HRV** uses SDNN in milliseconds across Daily, Trends, personal baselines, matching and follow-ups. A sleep interval reaching the refresh time marks the current HRV as partial. Historical matching clips intervals at the common morning cutoff, so a later wake time can produce a different value in Daily.
+- **HRV** uses SDNN in milliseconds across Daily, Trends, personal baselines, matching and follow-ups. Mark the selected block partial when it reaches its own local limit, even exactly. Use the earlier of noon and the applicable refresh or search cutoff on each date, independently of the batch end. At equality the available interval cannot reliably distinguish a clipped night from a completed one. Keep partial daily values identifiable and exclude them from weekly HRV means, baselines, matches and [paired HRV](0012-hrv-recovery-context.md). Daily may have a later cutoff than a historical search.
 - **Sleeping HR** uses heart rate samples in bpm. Daily queries the visible seven nights. On demand, [refined matching](0005-personalized-morning-similarity.md#sleeping-hr-in-the-refined-ranking) also reads eligible historical nights.
 - **Resting HR** keeps the latest daily HealthKit estimate. Morning ranking retains its existing timestamp cutoff.
 

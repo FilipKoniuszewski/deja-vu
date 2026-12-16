@@ -22,7 +22,13 @@ export function loadBefore(date: number, records: LoadRecord[]) {
     for (const workout of records) {
       if (workout.start < start || workout.start >= end) continue;
       sessions++;
-      if (workout.end > date || workout.points === null) continue;
+      if (
+        workout.end > date ||
+        workout.points === null ||
+        !Number.isFinite(workout.points) ||
+        workout.points <= 0
+      )
+        continue;
       measured++;
       if (workout.estimated) estimated = true;
       total += workout.points;

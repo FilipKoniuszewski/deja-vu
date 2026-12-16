@@ -46,13 +46,14 @@ function evidence(
   return { context, rested, hrv, resting };
 }
 
-function selectContext(
-  { report, sessions, loads }: Inputs,
+export function selectContext(
+  report: Outcomes,
   scores: ReadonlyMap<number, Scores>,
+  count?: ReturnType<typeof workoutCountsByDate>,
+  loads?: Loads,
 ) {
   const rows = report.rows.filter((r) => r.inRange);
   const all = evidence("All matched days", rows, scores);
-  const count = sessions && workoutCountsByDate(sessions);
   const groups = contexts.map((context) =>
     evidence(
       context,
@@ -84,6 +85,11 @@ function selectContext(
   );
 }
 
+// Call with the eligible pairs for one metric and one context.
+export function meanChange(rows: Row[], metric: "hrv" | "resting") {
+  return rows.reduce((sum, row) => sum + row[metric]!.change, 0) / rows.length;
+}
+
 function dates({ date, followUp }: Row) {
   return { date, followUp };
 }
@@ -98,7 +104,12 @@ export function reportObservations(input: Inputs) {
   const training = feedback
     ? groups.find((g) => g.name === feedback.name)
     : undefined;
-  const selected = selectContext(input, scores);
+  const selected = selectContext(
+    report,
+    scores,
+    sessions && workoutCountsByDate(sessions),
+    input.loads,
+  );
   const estimatedLoad = (rows: Row[]) =>
     rows.some(({ date }) => {
       const load = input.loads?.get(date);
@@ -118,8 +129,7 @@ export function reportObservations(input: Inputs) {
         context: selected.context,
         horizon,
         total: rows.length,
-        mean:
-          rows.reduce((sum, row) => sum + row[metric]!.change, 0) / rows.length,
+        mean: meanChange(rows, metric),
         estimatedLoad: estimatedLoad(rows),
         pairs: rows.map(dates),
       };

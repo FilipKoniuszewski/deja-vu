@@ -2,7 +2,7 @@
 
 ## Status
 
-Provisional. [Report v3.1](../../deja-vu-app/src/recall/reportObservations.ts) is used by the v3.3 preview. The preview supplies no load classifications so its content stays stable when optional analysis loads additional history.
+Provisional. [Report v3.1](../../deja-vu-app/src/recall/reportObservations.ts) is used by the v3.3 preview. The expanded preview supplies no load classifications so its content stays stable when optional analysis loads additional history. [Daily](0011-daily-report.md) separately supplies eligible load groups and may therefore choose a different context for the same dates.
 
 ## Context
 

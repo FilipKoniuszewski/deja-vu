@@ -26,8 +26,10 @@ function usable(day: Morning): day is Complete {
   return (
     !day.partial &&
     day.minutes !== null &&
+    Number.isFinite(day.minutes) &&
     day.minutes > 0 &&
     day.hrv !== null &&
+    Number.isFinite(day.hrv) &&
     day.hrv > 0 &&
     day.count > 0
   );
@@ -52,7 +54,7 @@ function profiles(reference: Morning, history: Morning[], context: Context) {
         date,
         hrv: day?.count ? day.hrv : null,
         partial: day?.partial ?? false,
-        minutes: day?.minutes ?? null,
+        minutes: day?.partial ? null : day?.minutes ?? null,
         resting: context.rates?.get(date) ?? null,
       };
     },
@@ -96,6 +98,7 @@ function profiles(reference: Morning, history: Morning[], context: Context) {
     return {
       day,
       sleeping: context.sleepingRates?.get(day.date) ?? null,
+      hrvBaseline: baseline.hrv,
       hrv: deviation(day.hrv, baseline.hrv),
       morningRate: days[i].resting,
       resting: deviation(days[i].resting, baseline.resting),
@@ -244,6 +247,7 @@ export function compareMornings(
           : similarity;
       return {
         ...day,
+        hrvBaseline: candidate.hrvBaseline,
         hrvDelta: day.hrv - reference.hrv,
         sleepDelta: day.minutes - reference.minutes,
         ...parts,

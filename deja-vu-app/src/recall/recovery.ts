@@ -1,4 +1,10 @@
-import { fields, localDay, type Entry, type Scores } from "../checkin/morning";
+import {
+  eligibleMorning,
+  fields,
+  localDay,
+  type Entry,
+  type Scores,
+} from "../checkin/morning";
 import { readMorning } from "../checkin/store";
 import { shiftDay } from "../health/dayNavigation";
 import { horizons, type Horizon, type Outcomes } from "./outcomes";
@@ -30,17 +36,20 @@ export async function readReportMornings(
   }
   const scores = new Map<number, Scores>();
   const keys = [...dates];
+  let failures = 0;
   for (let i = 0; i < keys.length && !signal.aborted; i += 8) {
     await Promise.all(
       keys.slice(i, i + 8).map(async (date) => {
-        const entry = await read(localDay(new Date(date)));
-        if (entry?.status !== "saved" || signal.aborted) return;
-        const saved = Date.parse(entry.recordedAt);
-        const edited = Date.parse(entry.updatedAt);
+        let entry: Entry | null;
+        try {
+          entry = await read(localDay(new Date(date)));
+        } catch {
+          failures++;
+          return;
+        }
         if (
-          saved >= date &&
-          edited >= saved &&
-          edited <= new Date(date).setHours(12)
+          !signal.aborted &&
+          eligibleMorning(entry, date, new Date(date).setHours(12))
         ) {
           scores.set(date, entry.scores);
           if (matched.has(date) && entry.note.trim())
@@ -49,7 +58,10 @@ export async function readReportMornings(
       }),
     );
   }
-  return { scores, notes };
+  // A locked Keychain can fail every read. Preserve the retry action in that case.
+  if (!signal.aborted && failures && failures === keys.length)
+    throw new Error("Morning entries unavailable");
+  return { scores, notes, incomplete: failures > 0 };
 }
 
 const loadNames = [

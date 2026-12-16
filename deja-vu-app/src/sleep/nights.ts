@@ -114,6 +114,8 @@ export function nights(samples: Sample[], now: Date, count = 7, cutoff?: Date) {
       return {
         date,
         intervals: selected?.intervals ?? [],
+        // Keep the boundary of this particular night, not the end of the batch.
+        reachesLimit: selected?.intervals.at(-1)?.end === end,
         source: selected?.name ?? null,
         minutes: selected ? Math.round(selected.ms / minute) : null,
       };

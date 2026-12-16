@@ -1,7 +1,7 @@
+import { useToday } from "../useToday";
 import { useEffect, useState } from "react";
 import {
   Alert,
-  AppState,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -22,20 +22,6 @@ import {
   type Scores,
 } from "./morning";
 import { readMorning, writeMorning } from "./store";
-
-function useToday() {
-  const [day, setDay] = useState(() => localDay(new Date()));
-  useEffect(() => {
-    const refresh = () => setDay(localDay(new Date()));
-    const timer = setInterval(refresh, 30000);
-    const sub = AppState.addEventListener("change", refresh);
-    return () => {
-      clearInterval(timer);
-      sub.remove();
-    };
-  }, []);
-  return day;
-}
 
 export function MorningCheckIn({ date }: { date?: number }) {
   const today = useToday();

@@ -1,3 +1,5 @@
+import { BaselineComparison } from "./BaselineComparison";
+import { baselineDetail } from "./baselineContext";
 import { Skeleton } from "../Skeleton";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
@@ -93,6 +95,7 @@ export function OutcomePanel({
           })}
         </View>
       )}
+      <BaselineComparison rows={data.rows} horizon={data.horizon} />
     </>
   );
 }
@@ -126,6 +129,9 @@ export function OutcomeDetail({
           </View>
         );
       })}
+      {row.relativeHrv && (
+        <Text style={s.note}>{baselineDetail(row.relativeHrv)}</Text>
+      )}
     </View>
   );
 }

@@ -18,4 +18,4 @@ Label successful second passes Estimated. A reading can represent up to 90 secon
 Store four inclusive lower bounds for Z2 through Z5 per HealthKit activity type in Expo SecureStore with WHEN_UNLOCKED_THIS_DEVICE_ONLY. The athlete supplies all boundaries. Samples and settings stay on the device.
 
 ## Consequences
-The breakdown may cover less than the recorded duration. Changing a profile reclassifies past workouts when opened again. Before using these estimates in automatic comparisons, evaluate gaps across sources and support boundaries with effective dates.
+The breakdown may cover less than the recorded duration. Changing a profile reclassifies past workouts when opened again. For provisional [daily comparisons](0008-relative-daily-load.md) and [prior training](0005-personalized-morning-similarity.md), use the current profile retrospectively. Sum retained minutes multiplied by zone number across zones 1–5 for load points. Intensity describes effort per unit time. Flag estimates and revisit source coverage and effective dates before treating comparisons as stable across zone edits.

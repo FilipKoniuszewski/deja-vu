@@ -1,3 +1,4 @@
+import { shiftDay } from "./dayNavigation";
 import { requireOptionalNativeModule } from "expo";
 import {
   queryWorkoutSamples,
@@ -158,19 +159,35 @@ async function uniqueWorkouts(start: number, now: Date) {
   return [...unique.values()];
 }
 
+export type WorkoutSummaries = Map<number, { id: string; label: string }[]>;
+
 // Read only enough metadata for collapsed cards, without querying HR or power.
-export async function workoutSummaries(start: number, end: number) {
-  const days = new Map<number, string[]>();
-  for (const w of await uniqueWorkouts(start, new Date(end - 1))) {
-    const date = new Date(w.startDate).setHours(0, 0, 0, 0);
-    const group = days.get(date) ?? [];
-    group.push(
-      activityName(w.workoutActivityType) +
-        " · " +
-        Math.round(w.duration.quantity / 60) +
-        " min",
-    );
-    days.set(date, group);
+export async function workoutSummaries(
+  start: number,
+  end: number,
+  signal: AbortSignal,
+) {
+  const days: WorkoutSummaries = new Map();
+  // Native queries run to completion. Stop between local calendar batches.
+  for (let from = start; from < end; ) {
+    if (signal.aborted) throw new Error("Workout summaries cancelled");
+    const until = Math.min(end, shiftDay(from, 90));
+    const batch = await uniqueWorkouts(from, new Date(until - 1));
+    if (signal.aborted) throw new Error("Workout summaries cancelled");
+    from = until;
+    for (const w of batch) {
+      const date = new Date(w.startDate).setHours(0, 0, 0, 0);
+      const group = days.get(date) ?? [];
+      group.push({
+        id: w.uuid,
+        label:
+          activityName(w.workoutActivityType) +
+          " · " +
+          Math.round(w.duration.quantity / 60) +
+          " min",
+      });
+      days.set(date, group);
+    }
   }
   return days;
 }
@@ -201,13 +218,16 @@ export async function readLoadRecords(
   end: number,
   signal: AbortSignal,
   dates?: ReadonlySet<number>,
+  ids?: ReadonlySet<string>,
 ) {
   const cache = scores;
   const revision = zoneRevision();
   const all = await uniqueWorkouts(start, new Date(end - 1));
-  const workouts = dates
-    ? all.filter((w) => dates.has(new Date(w.startDate).setHours(0, 0, 0, 0)))
-    : all;
+  const workouts = all.filter(
+    (w) =>
+      (!ids || ids.has(w.uuid)) &&
+      (!dates || dates.has(new Date(w.startDate).setHours(0, 0, 0, 0))),
+  );
   const profiles = new Map<number, ReturnType<typeof readZones>>();
   async function score(workout: Workout): Promise<ScoredWorkout> {
     const record = {

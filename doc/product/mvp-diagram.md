@@ -31,7 +31,7 @@ flowchart TD
   H -->|No available samples| N[Show missing data]
 ```
 
-Each row uses the current device time zone and covers 6 pm on the previous day through noon on the wake date, capped at the time of refresh. The latest row can be partial. These windows assume overnight sleep and may miss shift work or daytime sleep.
+Each row uses the current device time zone and covers 6 pm on the previous day through noon on the wake date, capped at the time of refresh. A selected block reaching its own cutoff is partial, including historical dates. These windows assume overnight sleep and may miss shift work or daytime sleep.
 
 Count unspecified, core, deep and REM intervals. Subtract awake intervals from the same source and ignore in-bed entries. Merge overlaps within a source and split blocks at gaps longer than 90 minutes. Gaps never count as sleep. Use the longest block by time asleep. Identify AutoSleep by name or bundle ID, then fall back to an Apple bundle ID. Within the same priority, prefer the longest block. This heuristic can select a partial AutoSleep record over a longer Apple record. Show missing data if neither is available.
 
@@ -52,7 +52,7 @@ flowchart TD
   H --> J[Daily and Trends]
   I --> J
   S --> K[Daily]
-  H --> L[Morning comparisons with a shared cutoff]
+  H --> L[Health comparisons at snapshot time capped at noon]
 ```
 
 [ADR 0007](../adr/0007-sleep-aligned-heart-metrics.md) defines sample selection. Missing sleep leaves both sleep-aligned metrics unavailable. Resting HR remains independent and can change during the day.
@@ -191,19 +191,44 @@ flowchart TD
   Details -->|At least three reference readings| Q[Read overnight HR in batches]
   Q --> R[Compare Sleeping HR for nights with at least three readings]
   R -->|Before first expansion or on reopening| J
-  F --> I[Compare ratings saved by the common morning cutoff]
+  F --> I[Compare ratings by the separate check-in cutoff]
   G --> J[Weight shared signals and rank by similarity]
   H -->|Yes| N[Score earlier sessions in background]
   N --> O[Require a shared load window and scale weight by coverage]
   O -->|Before first expansion or on reopening| J
   I --> J
   J --> K[Keep up to 20 scores of 75 or higher]
-  K --> L[Show compact cards with workout summaries]
+  K --> L[Show compact cards]
+  K --> W[Read workout metadata in batches]
+  W --> L
+  W -->|Today| Counts[Group matched days by recorded workout count]
+  K --> Pairs[Pair next-morning ratings and HRV separately]
+  Counts --> Context[Choose by pair coverage or use all matches]
+  Pairs --> Context
+  Counts --> Eligible{Enough pairs for a headline or two HRV groups?}
+  Pairs --> Eligible
+  Eligible -->|Yes| SessionsDaily[Score all workouts on paired training dates]
+  SessionsDaily --> BaselineDaily[Compare each complete day with its previous 42 days]
+  BaselineDaily -->|At least 12 complete training days| Context
+  BaselineDaily --> ByLoad[Group next-morning HRV pairs by load]
+  Counts -->|No recorded workouts| ByLoad
+  ByLoad -->|Two groups with at least three pairs each| CompareLoads[Use next-morning deviations if all groups have full coverage or ms for all groups]
+  CompareLoads -->|Tap group| PairedDates[Show mean change in ms, paired dates and readings]
+  K --> Prior[Freeze each prior 28-day HRV mean with at least 14 valid nights]
+  Prior --> CompareLoads
+  Prior --> RelativeDaily[Compare both readings against the same earlier mean]
+  Pairs --> RelativeDaily
+  RelativeDaily --> DisplayDaily[Lead with next HRV deviation on full group coverage or mean change in ms otherwise]
+  Context --> DisplayDaily
+  Context --> RecoveryText[Show Daily recovery with at least three pairs per metric]
+  W -->|Today| Ratings[Read feedback for matched workouts]
+  Ratings -->|Three ratings across at least two dates| Score[Score rated workouts by intensity]
+  Score -->|Eligible intensity group| DailyText[Lead Daily with training feedback]
   L -->|Expand| P[Show measurement differences and load same-day workout details]
   K --> M[Compute follow-up summaries separately]
 ```
 
-Search uses the later of refresh and saved check-in edit time on the reference day, capped at noon. Apply that local time on every date. Resting HR samples must end by that time. Training windows end at the start of each date. Missing optional features are omitted. No personal data reaches the demo BFF. See [ADR 5](../adr/0005-personalized-morning-similarity.md).
+Use the snapshot clock time for sleep and resting HR on each date. Resting HR samples must end by that time. A later reference check-in extends only the ratings window. Cap both at local noon. Training windows end at the start of each date. Missing optional features are omitted. No personal data reaches the demo BFF. See [ADR 5](../adr/0005-personalized-morning-similarity.md).
 
 ## Phase 8 · What happened next?
 
@@ -226,6 +251,8 @@ flowchart TD
   Ratings --> Groups[Group by matched day load with three pairs per group]
   Load[By load selected and load available] --> Groups
   Pairs --> Detail[Show dates, readings and signed differences]
+  Pairs --> Complete[Keep complete HRV pairs with a pre-match baseline]
+  Complete --> RelativeSummary[Average individual deviations with at least three eligible pairs]
   Pairs --> Mean[Average complete differences and display pair counts]
 ```
 
@@ -302,7 +329,7 @@ VO₂ max shares the selected date and has no rolling baseline. The line bridges
 
 The reference window for HRV and resting HR ends before the first displayed date of each point. Omit missing observations and incomplete HRV windows. The baseline never contributes to the observed min or max.
 
-All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing HRV and resting HR readings leave gaps in the daily series. The BFF receives no health samples.
+All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Exclude partial nights from weekly HRV means. Missing HRV and resting HR readings leave gaps in the daily series. The BFF receives no health samples.
 
 [Long-term product vision and data flow](target-diagram.md)
 
@@ -315,7 +342,9 @@ flowchart TD
   Dates[Fixed matches] --> Ratings[Rated sessions grouped by intensity]
   Dates --> Pairs[Exact follow-ups for the selected horizon]
   Ratings --> Training[At most one workout observation]
-  Pairs --> Context[Choose a group by coverage or use all matches]
+  Pairs --> Context
+  Dates --> Counts[Recorded workout counts]
+  Counts --> Context[Choose a group by coverage or use all matches]
   Context --> Feeling[Feeling rested with supporting dates]
   Context --> Heart[Eligible heart metrics ordered by coverage]
   Training --> Result[Keep up to three observations]

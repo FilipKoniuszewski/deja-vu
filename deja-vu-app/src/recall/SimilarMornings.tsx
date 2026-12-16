@@ -1,21 +1,41 @@
+import { BaselineValues } from "./BaselineComparison";
+import { Chevron, useReportMotion } from "./ReportControls";
+import { minimumPairedDays } from "./trainingSummary";
+import { HrvByLoad, HrvByLoadSkeleton } from "./HrvByLoad";
+import { useToday } from "../useToday";
+import { localDay } from "../checkin/morning";
 import { comparableSleepingHR } from "../health/metrics";
 import { Skeleton } from "../Skeleton";
 import { morningReport } from "./morningReport";
 import { TrainingOutcomes } from "./TrainingOutcomes";
-import { morningRevision, subscribeMorning } from "../checkin/store";
+import {
+  feedbackRevision,
+  subscribeFeedback,
+  morningRevision,
+  subscribeMorning,
+} from "../checkin/store";
 import { zoneRevision, subscribeZones } from "../health/zoneStore";
 import type { RecentLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
 import {
   dailyRecovery,
+  dailyRecoveryLoads,
+  dailyTraining,
+  dailyWorkouts,
   dailySearch,
-  dailyText,
+  dailyPreview,
+  type DailyPreview,
   type SavedSearch,
 } from "./dailyReport";
 import { WorkoutHeart } from "../health/WorkoutHeart";
 import { HorizonTabs, OutcomeDetail, type RatesState } from "./OutcomePanel";
-import { outcomes, type DailyReading, type Horizon } from "./outcomes";
-import type { Session } from "../health/workouts";
+import {
+  outcomes,
+  reportHistory,
+  type DailyReading,
+  type Horizon,
+} from "./outcomes";
+import type { Session, WorkoutSummaries } from "../health/workouts";
 import {
   clock,
   workoutDetails,
@@ -29,6 +49,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  useWindowDimensions,
   Modal,
   Pressable,
   FlatList,
@@ -116,6 +137,171 @@ function MatchedWorkouts({
   );
 }
 
+function Observation({ title, body }: { title: string; body: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const animate = useReportMotion();
+  const lines = 4;
+  const content = body
+    .split(/(\d+ of (?:the )?\d+(?: comparisons)?)/g)
+    .map((part, i) =>
+      i % 2 ? (
+        <Text key={i} style={{ fontWeight: "700" }}>
+          {part}
+        </Text>
+      ) : (
+        part
+      ),
+    );
+  return (
+    <Pressable
+      disabled={!overflow}
+      accessibilityRole={overflow ? "button" : "text"}
+      accessibilityLabel={title + ". " + body}
+      accessibilityState={overflow ? { expanded } : undefined}
+      accessibilityHint={
+        overflow
+          ? expanded
+            ? "Collapse observation"
+            : "Read full observation"
+          : undefined
+      }
+      onPress={() => {
+        animate();
+        setExpanded(!expanded);
+      }}
+      style={({ pressed }) => ({ gap: 8, opacity: pressed ? 0.65 : 1 })}
+    >
+      <View style={s.line}>
+        <Text style={s.sectionTitle}>{title}</Text>
+        {overflow && <Chevron direction={expanded ? "up" : "down"} />}
+      </View>
+      <View>
+        <Text
+          accessible={false}
+          accessibilityElementsHidden
+          pointerEvents="none"
+          style={[
+            s.observation,
+            { position: "absolute", left: 0, right: 0, opacity: 0 },
+          ]}
+          onTextLayout={(e) => {
+            const longer = e.nativeEvent.lines.length > lines;
+            setOverflow(longer);
+            if (!longer) setExpanded(false);
+          }}
+        >
+          {content}
+        </Text>
+        <Text
+          style={s.observation}
+          numberOfLines={expanded ? undefined : lines}
+        >
+          {content}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function DailySummary({
+  preview,
+  failed,
+}: {
+  preview?: DailyPreview;
+  failed: boolean;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const loading = !preview && !failed;
+  const [context, showContext] = useState(false);
+  const label = preview?.nextVsPrior
+    ? "HRV vs. your average"
+    : "Average HRV change";
+  const value = preview?.nextVsPrior ?? preview?.averageHrv;
+  const animate = useReportMotion();
+  return (
+    <View
+      style={{
+        paddingTop: 6,
+        paddingBottom:
+          preview?.averageHrv && !(context && preview.baseline) ? 6 : 20,
+        minHeight: loading ? Math.ceil(135 * fontScale) + 60 : undefined,
+      }}
+    >
+      <Skeleton loading={loading} label="Finding similar mornings">
+        <View>
+          {failed && (
+            <Text style={s.note}>Couldn’t refresh. Tap Explore to retry.</Text>
+          )}
+          {preview && <Text style={s.note}>{preview.headline}</Text>}
+          {preview?.training && (
+            <View style={{ marginTop: 20 }}>
+              <Observation title="Training" body={preview.training} />
+            </View>
+          )}
+          {preview?.recovery && (
+            <View style={{ marginTop: 20 }}>
+              <Observation title="Recovery" body={preview.recovery} />
+            </View>
+          )}
+          {preview?.averageHrv && (
+            <>
+              <Pressable
+                style={({ pressed }) => [
+                  s.line,
+                  { marginTop: 8, minHeight: 44, opacity: pressed ? 0.65 : 1 },
+                ]}
+                disabled={!preview.baseline}
+                accessibilityRole={preview.baseline ? "button" : "text"}
+                accessibilityState={
+                  preview.baseline ? { expanded: context } : undefined
+                }
+                accessibilityLabel={
+                  preview.nextVsPrior
+                    ? "Next morning HRV compared with your previous 28-day average, " +
+                      value
+                    : label + " " + value
+                }
+                accessibilityHint={
+                  preview.baseline
+                    ? "Compare with previous 28-day averages"
+                    : undefined
+                }
+                onPress={() => {
+                  animate();
+                  showContext(!context);
+                }}
+              >
+                <Text style={[s.note, { flexShrink: 1 }]}>{label}</Text>
+                <Text style={s.reportValue}>{value}</Text>
+                {preview.baseline && (
+                  <Chevron direction={context ? "up" : "down"} />
+                )}
+              </Pressable>
+              {context && preview.baseline && (
+                <View style={{ marginTop: 8 }}>
+                  {preview.nextVsPrior && (
+                    <View style={[s.line, { marginBottom: 12 }]}>
+                      <Text style={s.note}>Average HRV change</Text>
+                      <Text style={s.link}>{preview.averageHrv}</Text>
+                    </View>
+                  )}
+                  <BaselineValues average={preview.baseline} horizon={1} />
+                  <Text style={s.note}>
+                    For each date, we compare both mornings with your average
+                    over the previous 28 days. Only dates with enough history
+                    are included.
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
+        </View>
+      </Skeleton>
+    </View>
+  );
+}
+
 export function SimilarMornings({
   active,
   day,
@@ -126,19 +312,23 @@ export function SimilarMornings({
   load: RecentLoad | null | undefined;
 }) {
   const [expanded, setExpanded] = useState<number | null>(null);
-  const [summaries, setSummaries] = useState<Map<number, string[]> | null>(
-    null,
-  );
+  const [summaries, setSummaries] = useState<WorkoutSummaries | null>(null);
   const rankingLocked = useRef(false);
   const [phase, setPhase] = useState<
     "idle" | "checking" | "applied" | "unavailable"
   >("idle");
   const saved = useRef<SavedSearch | null>(null);
   const morning = useSyncExternalStore(subscribeMorning, morningRevision);
+  const feedback = useSyncExternalStore(subscribeFeedback, feedbackRevision);
   const zones = useSyncExternalStore(subscribeZones, zoneRevision);
-  const version = morning + "-" + zones;
-  const today = day.date === new Date().setHours(0, 0, 0, 0);
-  const [preview, setPreview] = useState<string>();
+  const revision = morning + "-" + zones;
+  // Hold a single search generation while the user explores its dates.
+  const [sheetVersion, setSheetVersion] = useState<string | null>(null);
+  const open = sheetVersion !== null;
+  const version = sheetVersion ?? revision;
+  const today = useToday() === localDay(new Date(day.date));
+  const [loadsPending, setLoadsPending] = useState(false);
+  const [preview, setPreview] = useState<DailyPreview>();
   const [attempt, retry] = useState(0);
   const cache = useRef<WorkoutCache>(new Map());
   const [result, setResult] = useState<Result | null>(null);
@@ -188,17 +378,17 @@ export function SimilarMornings({
   }
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
 
   function close() {
     ratesVersion.current++;
     setShowOutcomes(false);
     setShowMornings(false);
-    setOpen(false);
-    if (saved.current?.final && saved.current.version === version) {
+    setRates("idle");
+    setSheetVersion(null);
+    if (saved.current?.final && saved.current.version === revision) {
       setResult(saved.current.final);
-      setPreview(dailyText(saved.current, day.date));
+      setPreview(dailyPreview(saved.current, day.date));
       setPhase("applied");
     }
   }
@@ -234,7 +424,7 @@ export function SimilarMornings({
         // Preserve the dates once the user starts exploring this search.
         if (!rankingLocked.current) {
           setResult(next);
-          setPreview(dailyText(entry, day.date));
+          setPreview(dailyPreview(entry, day.date));
         }
         setPhase("applied");
       })
@@ -250,6 +440,8 @@ export function SimilarMornings({
     const controller = new AbortController();
     const { signal } = controller;
     request.current = controller;
+    ratesVersion.current++;
+    setRates("idle");
     setBusy(true);
     setFailed(false);
     setPhase("idle");
@@ -257,29 +449,33 @@ export function SimilarMornings({
       try {
         const { searchMornings } = await import("./search");
         if (signal.aborted) return;
-        const entry = await dailySearch(
-          day,
-          version,
-          signal,
-          searchMornings,
-          async () => {
-            const { workoutSummaries } = await import("../health/workouts");
-            return workoutSummaries(shiftDay(day.date, -historyDays), day.date);
-          },
-        );
+        const entry = await dailySearch(day, version, signal, searchMornings);
         if (signal.aborted) return;
         saved.current = entry;
         setSummaries(entry.summaries);
         setResult(entry.final ?? entry.search.result);
-        setHistory(
-          entry.search.history.map(({ date, hrv }) => ({
-            date,
-            hrv,
-            resting: null,
-          })),
-        );
-        setPreview(dailyText(entry, day.date));
+        setHistory(reportHistory(entry.search.history));
+        setPreview(dailyPreview(entry, day.date));
         setPhase(entry.final ? "applied" : "idle");
+        if (!entry.summaries && entry.search.result?.available) {
+          setLoadsPending(true);
+          void dailyWorkouts(entry, signal, async (signal) => {
+            const { workoutSummaries } = await import("../health/workouts");
+            return workoutSummaries(
+              shiftDay(day.date, -historyDays),
+              day.date,
+              signal,
+            );
+          }).then(() => {
+            if (signal.aborted) return;
+            if (!entry.summaries) {
+              setLoadsPending(false);
+              return;
+            }
+            setSummaries(entry.summaries);
+            setPreview(dailyPreview(entry, day.date));
+          });
+        }
       } catch {
         if (!signal.aborted) {
           setFailed(true);
@@ -299,22 +495,59 @@ export function SimilarMornings({
   }, [enabled, day, version, attempt]);
   useEffect(() => {
     const entry = saved.current;
-    if (!active || !today || !entry || !result || busy || failed || open)
+    if (
+      !active ||
+      !today ||
+      !entry ||
+      !result ||
+      busy ||
+      failed ||
+      open ||
+      entry.version !== revision
+    )
       return;
     const controller = new AbortController();
-    dailyRecovery(entry, day.date, controller.signal)
-      .then(() => {
-        if (!controller.signal.aborted) setPreview(dailyText(entry, day.date));
+    const { signal } = controller;
+    const update = () => {
+      if (!signal.aborted) setPreview(dailyPreview(entry, day.date));
+    };
+    update();
+    if (summaries) setLoadsPending(entry.loads?.result !== result);
+    const recovery = dailyRecovery(entry, day.date, signal).then(update);
+    const training = summaries
+      ? dailyTraining(entry, day.date, signal).then(update)
+      : Promise.resolve();
+    Promise.allSettled([recovery, training])
+      .then(async () => {
+        if (!summaries || signal.aborted) return;
+        await dailyRecoveryLoads(entry, day.date, signal);
+        update();
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!signal.aborted && summaries) setLoadsPending(false);
+      });
     return () => controller.abort();
-  }, [active, today, day.date, result, busy, failed, open]);
+  }, [
+    active,
+    today,
+    day.date,
+    result,
+    summaries,
+    busy,
+    failed,
+    open,
+    feedback,
+    revision,
+  ]);
 
   if (day.partial || !day.hrv || !day.minutes)
     return (
       <Text style={s.note}>
         {day.partial
-          ? "Refresh after sleep ends to compare mornings."
+          ? today && day.refreshedAt.getHours() < 12
+            ? "Refresh after sleep ends to compare mornings."
+            : "This sleep window is incomplete."
           : "Matching needs sleep and overnight HRV."}
       </Text>
     );
@@ -327,7 +560,8 @@ export function SimilarMornings({
     setRates("idle");
     if (failed) retry((v) => v + 1);
     if (!today) setBusy(true);
-    setOpen(true);
+    if (!saved.current?.final && phase === "unavailable") setPhase("idle");
+    setSheetVersion(revision);
   }
   function renderDay(match: Result["matches"][number]) {
     return (
@@ -363,25 +597,34 @@ export function SimilarMornings({
           <Text accessibilityRole="header" style={s.tag}>
             MORNING REPORT
           </Text>
-          <Skeleton
-            loading={!preview && !failed}
-            label="Finding similar mornings"
-          >
-            {preview ? <Text style={s.summary}>{preview}</Text> : null}
-          </Skeleton>
-          {failed && <Text style={s.note}>Couldn’t update your report.</Text>}
+          <DailySummary preview={preview} failed={failed} />
+          {preview?.byLoad ? (
+            <HrvByLoad groups={preview.byLoad} />
+          ) : (
+            !failed &&
+            loadsPending &&
+            (nextDay?.hrv.count ?? 0) >= 2 * minimumPairedDays && (
+              <HrvByLoadSkeleton />
+            )
+          )}
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ busy }}
+            accessibilityHint={
+              failed
+                ? "Retries the search and opens the report"
+                : "Opens the report and matching dates"
+            }
             onPress={search}
-            style={[s.line, { minHeight: 44 }]}
+            style={({ pressed }) => [
+              s.reportAction,
+              pressed && { opacity: 0.65 },
+            ]}
           >
-            <Text style={s.link}>
-              {failed
-                ? "Try again →"
-                : busy && preview
-                  ? "Updating…"
-                  : "Explore similar mornings →"}
+            <Text style={[s.sectionTitle, { flex: 1 }]}>
+              Explore similar mornings
             </Text>
+            <Chevron direction="right" />
           </Pressable>
         </View>
       ) : (
@@ -564,7 +807,7 @@ export function SimilarMornings({
                             ? "Workout details"
                             : !sessions
                               ? "No workouts found"
-                              : sessions[0] +
+                              : sessions[0].label +
                                 (sessions.length > 1
                                   ? "  +" + (sessions.length - 1)
                                   : "")}
@@ -593,10 +836,34 @@ export function SimilarMornings({
 const s = StyleSheet.create({
   daily: {
     marginTop: 10,
-    padding: 14,
-    gap: 6,
-    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 4,
+    borderRadius: 16,
     backgroundColor: c.background,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "600",
+    color: c.text,
+  },
+  observation: { fontSize: 15, lineHeight: 23, color: c.text },
+  reportValue: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: c.text,
+    fontVariant: ["tabular-nums"],
+    marginLeft: "auto",
+  },
+  reportAction: {
+    borderTopWidth: 1,
+    borderColor: c.tileEdge,
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 56,
+    paddingVertical: 14,
+    gap: 12,
   },
   button: {
     gap: 4,
