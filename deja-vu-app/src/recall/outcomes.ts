@@ -45,6 +45,7 @@ export function outcomes(
   });
   return {
     rows,
+    horizon,
     hrv: summarize(rows.map((r) => r.hrv)),
     resting: summarize(rows.map((r) => r.resting)),
   };

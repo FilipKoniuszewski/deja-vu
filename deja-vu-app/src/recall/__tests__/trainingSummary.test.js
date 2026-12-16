@@ -201,9 +201,7 @@ function physiology(bands, changes, horizon = 1) {
 test("compares eligible intensity groups by paired days, counting double sessions once", () => {
   const bands = [[2, 2], [2], [2], [2], [3], [3], [3], [undefined], [], []];
   const result = physiology(bands, [4, 8, 2, 6, 40, 40, 40, 60, 8, 9]);
-  expect(result.text).toBe(
-    "Across 7 matched days, average HRV change the next morning ranged from +5 ms to +40 ms.",
-  );
+  expect(result.text).toBe("Average HRV change the next morning · 7 days");
   expect(result.bars.map((b) => [b.name, b.paired, b.extent])).toEqual([
     ["Easy", 4, 6.25],
     ["Moderate", 3, 50],
@@ -215,7 +213,7 @@ test("shared scale covers all measured groups, zero and negative changes", () =>
     [8, 8, 8, 0, 0, 0, -4, -4, -4, 2, 2, 2],
     3,
   );
-  expect(result.text).toContain("3 days later ranged from -4 ms to +8 ms");
+  expect(result.text).toContain("3 days later ·");
   expect(result.bars.map((b) => [b.label, b.value, b.extent])).toEqual([
     ["Easy", "+8 ms", 50],
     ["Moderate", "0 ms", 0],
@@ -228,7 +226,7 @@ test("all zero means have finite empty bars", () => {
     [[2], [2], [2], [3], [3], [3]],
     [1, 0, -1, 0, 0, 0],
   );
-  expect(result.text).toContain("zero in every group");
+  expect(result.text).toContain("Average HRV change");
   expect(result.bars.map((b) => b.extent)).toEqual([0, 0]);
 });
 test("sparse pairs, mixed and unclear days stay in details", () => {

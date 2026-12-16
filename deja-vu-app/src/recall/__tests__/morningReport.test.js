@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { morningReport } from "../morningReport";
 import { outcomes } from "../outcomes";
 
-function report(changes, workouts = null) {
+function report(changes, workouts = null, includeNextDayHrv = true) {
   const dates = changes.map((_, i) => new Date(2026, 0, i * 2 + 1).getTime());
   const history = dates.flatMap((date, i) => [
     { date, hrv: 50, resting: null },
@@ -20,6 +20,7 @@ function report(changes, workouts = null) {
       1,
     ),
     workouts && new Map(workouts.map((sessions, i) => [dates[i], sessions])),
+    includeNextDayHrv,
   );
 }
 
@@ -29,8 +30,9 @@ test("counts sessions on matched dates separately from days and uses all availab
   );
 });
 test("does not interpret missing data as rest or unchanged HRV", () => {
-  expect(report([1, 1, null])).toBe(
-    "Too few paired readings to summarize next-day HRV.",
+  expect(report([1, 1, null])).toBe("");
+  expect(report([1, null], [["Swim"]])).toBe(
+    "You logged 1 workout on 1 of 2 matched days.",
   );
   expect(report([null], [])).toContain("No workouts were found");
   expect(report([])).toBe("");
@@ -46,4 +48,10 @@ test("describes ties without choosing a direction", () => {
 test("keeps unchanged and lower readings distinct", () => {
   expect(report([0, 0, -1])).toContain("unchanged the next morning in 2 of 3");
   expect(report([-1, -1, 0])).toContain("lower the next morning in 2 of 3");
+});
+
+test("expanded reports keep workout counts without repeating next-day HRV", () => {
+  expect(report([1, 2, 3], [["Ride"]], false)).toBe(
+    "You logged 1 workout on 1 of 3 matched days.",
+  );
 });

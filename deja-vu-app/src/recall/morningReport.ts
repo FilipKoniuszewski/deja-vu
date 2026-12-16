@@ -3,6 +3,7 @@ import type { Outcomes } from "./outcomes";
 export function morningReport(
   nextDay: Outcomes,
   workouts: ReadonlyMap<number, readonly string[]> | null,
+  includeNextDayHrv = true,
 ) {
   const { rows, hrv } = nextDay;
   if (!rows.length) return "";
@@ -20,9 +21,7 @@ export function morningReport(
     );
   }
 
-  if (hrv.count < 3) {
-    sentences.push("Too few paired readings to summarize next-day HRV.");
-  } else {
+  if (includeNextDayHrv && hrv.count >= 3) {
     const higher = rows.filter((r) => r.hrv && r.hrv.change > 0).length;
     const lower = rows.filter((r) => r.hrv && r.hrv.change < 0).length;
     const same = hrv.count - higher - lower;

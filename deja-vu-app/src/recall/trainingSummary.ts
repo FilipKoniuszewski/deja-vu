@@ -14,6 +14,7 @@ export type SessionOutcome = {
   end: number;
   mean?: number;
   estimated?: boolean;
+  note?: string;
   rating: Pick<
     Extract<Feedback, { version: 2 }>,
     "satisfaction" | "difficulty"
@@ -43,7 +44,7 @@ const bands = [
   "No workouts found",
 ] as const;
 type Band = (typeof bands)[number];
-function band(mean?: number): Band {
+export function band(mean?: number): Band {
   if (mean == null || !Number.isFinite(mean) || mean < 1 || mean > 5)
     return "Unclassified";
   return Math.round(mean) <= 2
@@ -64,6 +65,7 @@ export function trainingSummary(
         sessions: 0,
         estimated: 0,
         rated: 0,
+        evidence: [] as { date: number; id: string }[],
         ratedDays: 0,
         satisfied: 0,
         harder: 0,
@@ -86,6 +88,7 @@ export function trainingSummary(
       if (session.estimated) group.estimated++;
       if (session.rating) {
         group.rated++;
+        group.evidence.push({ date: row.date, id: session.id });
         ratedBands.add(key);
         if (session.rating.satisfaction === "Satisfied") group.satisfied++;
         if (session.rating.difficulty === "Harder than expected")
@@ -141,12 +144,12 @@ export function workoutObservation(groups: ReturnType<typeof trainingSummary>) {
   if (harder > rated / 2)
     return {
       name,
-      metric: "harder",
+      metric: "harder" as const,
       text: harder + " of the " + workouts + " felt harder than expected.",
     };
   return {
     name,
-    metric: "satisfied",
+    metric: "satisfied" as const,
     text: "You felt satisfied after " + satisfied + " of the " + workouts + ".",
   };
 }
@@ -154,16 +157,7 @@ export function workoutObservation(groups: ReturnType<typeof trainingSummary>) {
 export const minimumPairedDays = 3;
 const countBands = ["No workouts found", "1 workout", "2+ workouts"] as const;
 
-export function workoutCountSummary(
-  report: Outcomes,
-  sessions: readonly SessionOutcome[],
-) {
-  const groups = countBands.map((name) => ({
-    name,
-    days: 0,
-    paired: 0,
-    change: 0,
-  }));
+export function workoutCountsByDate(sessions: readonly SessionOutcome[]) {
   const dates = new Map<number, Set<string>>();
   for (const session of sessions) {
     const date = new Date(session.start).setHours(0, 0, 0, 0);
@@ -171,8 +165,22 @@ export function workoutCountSummary(
     ids.add(session.id);
     dates.set(date, ids);
   }
+  return (date: number) => countBands[Math.min(2, dates.get(date)?.size ?? 0)];
+}
+
+export function workoutCountSummary(
+  report: Outcomes,
+  sessions: readonly SessionOutcome[],
+) {
+  const countBand = workoutCountsByDate(sessions);
+  const groups = countBands.map((name) => ({
+    name,
+    days: 0,
+    paired: 0,
+    change: 0,
+  }));
   for (const row of report.rows) {
-    const group = groups[Math.min(2, dates.get(row.date)?.size ?? 0)];
+    const group = groups.find((g) => g.name === countBand(row.date))!;
     group.days++;
     if (row.hrv) {
       group.paired++;
@@ -242,14 +250,8 @@ export function trainingHrvComparison(
     extent: scale ? (50 * Math.abs(r.delta)) / scale : 0,
   }));
   const total = rows.reduce((sum, r) => sum + r.paired, 0);
-  const change =
-    low === high
-      ? low === 0
-        ? "was zero in every group"
-        : `was ${first.value} in every group`
-      : `ranged from ${signed(low)} to ${signed(high)}`;
   return {
-    text: `Across ${total} matched days, average HRV change ${when} ${change}.`,
+    text: `Average HRV change ${when} · ${total} days`,
     bars,
   };
 }
