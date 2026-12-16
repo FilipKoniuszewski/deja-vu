@@ -55,7 +55,13 @@ test("three distinct observations keep workout evidence separate from paired dat
     worse: 3,
   });
   expect(result[2]).toMatchObject({ total: 3, mean: 1 });
-  expect(result[2].pairs[0]).toEqual({ date: date(0), followUp: date(1) });
+  expect(result[2].pairs[0]).toMatchObject({
+    date: date(0),
+    followUp: date(1),
+    before: 60,
+    after: 61,
+    change: 1,
+  });
 });
 
 test("heart coverage breaks ties and missing scores or sessions never create ratings or rest", () => {
@@ -95,7 +101,9 @@ test("an eligible load wins equal coverage and preserves estimates and independe
     total: 4,
     estimatedLoad: true,
   });
-  expect(felt.pairs).toEqual(heart.pairs.slice(1));
+  expect(felt.pairs).toEqual(
+    heart.pairs.slice(1).map(({ date, followUp }) => ({ date, followUp })),
+  );
 });
 
 test("stronger personal coverage wins over an extreme HRV change in a smaller group", () => {

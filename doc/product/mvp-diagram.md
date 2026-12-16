@@ -218,8 +218,9 @@ flowchart TD
   Prior --> CompareLoads
   Prior --> RelativeDaily[Compare both readings against the same earlier mean]
   Pairs --> RelativeDaily
-  RelativeDaily --> DisplayDaily[Lead with next HRV deviation on full group coverage or mean change in ms otherwise]
-  Context --> DisplayDaily
+  RelativeDaily --> FactDaily[Collect eligible HRV readings, direction counts and baseline coverage]
+  Context --> FactDaily
+  FactDaily --> DisplayDaily[Lead with next HRV deviation on full group coverage or mean change in ms otherwise]
   Context --> RecoveryText[Show Daily recovery with at least three pairs per metric]
   W -->|Today| Ratings[Read feedback for matched workouts]
   Ratings -->|Three ratings across at least two dates| Score[Score rated workouts by intensity]
@@ -349,7 +350,9 @@ flowchart TD
   Context --> Heart[Eligible heart metrics ordered by coverage]
   Training --> Result[Keep up to three observations]
   Feeling --> Result
-  Heart --> Result
+  Heart -->|HRV| Fact[Build the shared HRV observation for this context and horizon]
+  Fact --> Result
+  Heart -->|Resting HR| Result
   Result --> Preview[Show workout feedback and grouped recovery]
   Preview -->|Expand observation| Evidence[Show only contributing sessions or exact paired dates and values]
   Dates --> Personal[Matched check-ins and workout feedback with local notes]

@@ -1,4 +1,4 @@
-import { minimumPairedDays } from "./trainingSummary";
+import { hrvObservation, type HrvObservation } from "./hrvObservation";
 import type { Outcomes } from "./outcomes";
 
 export function morningReport(
@@ -23,19 +23,17 @@ export function morningReport(
   }
 
   if (includeNextDayHrv) {
-    const text = nextMorningHrv(rows);
+    const text = nextMorningHrv(
+      hrvObservation(rows, "All matched days", nextDay.horizon),
+    );
     if (text) sentences.push(text);
   }
   return sentences.join(" ");
 }
 
-export function nextMorningHrv(input: Outcomes["rows"]) {
-  const rows = input.filter((row) => row.hrv);
-  const count = rows.length;
-  if (count < minimumPairedDays) return "";
-  const higher = rows.filter((r) => r.hrv && r.hrv.change > 0).length;
-  const lower = rows.filter((r) => r.hrv && r.hrv.change < 0).length;
-  const same = count - higher - lower;
+export function nextMorningHrv(observation: HrvObservation | null) {
+  if (!observation || observation.horizon !== 1) return "";
+  const { higher, lower, unchanged: same, total: count } = observation;
   const most = Math.max(higher, lower, same);
   if (most > count / 2) {
     const direction =

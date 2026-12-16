@@ -23,6 +23,11 @@ function pair(before: number | null, after: number | null) {
 }
 type Pair = ReturnType<typeof pair>;
 
+export function meanPairChange(pairs: readonly { change: number }[]) {
+  if (!pairs.length) throw new Error("Mean change requires a complete pair");
+  return pairs.reduce((sum, p) => sum + p.change, 0) / pairs.length;
+}
+
 function summarize(pairs: Pair[]) {
   const complete = pairs.filter((p) => p !== null);
   return {

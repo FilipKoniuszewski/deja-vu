@@ -16,6 +16,12 @@ Use the existing ranked dates, exact horizon, deduplicated workouts, eligible mo
 2. Select one shared recovery context. Rank groups by complete feeling-rested pairs if at least three exist overall. Otherwise rank by the heart metric with more complete pairs overall, preferring HRV on ties. Require three pairs of the ranking metric per candidate. Break ties by HRV coverage, then resting HR coverage, then Low, Typical, High load, one workout, multiple workouts, no recorded workout. If no group qualifies, use all matched dates. Unavailable session history cannot establish zero sessions.
 3. Include feeling rested with three pairs. Fill remaining places with heart metrics with at least three pairs each, by descending pair count and HRV first on ties. Keep the raw mean change, including zero. Suppress unsupported sections. No single-date anecdote is generated.
 
+## Shared HRV observation
+
+Daily and the detailed preview use the same local [HRV observation](../../deja-vu-app/src/recall/hrvObservation.ts) after each has selected its own group. All-match summaries use the same function with the full set. Keep the horizon, context, direction counts, mean change in ms, estimated load flags, baseline coverage and exact contributing readings together. Preserve unrounded values until display. A missing [prior average](0012-hrv-recovery-context.md) reduces relative coverage only. Below three available baselines keep the coverage count and omit the percentage summary.
+
+The observation contains local dates and measurements. It is an in-memory calculation with no persistence or transmission. The [synthetic example](../../deja-vu-app/src/recall/__tests__/hrvObservation.test.js) verifies agreement when Daily and details select the same dates.
+
 ## Consequences
 
 Render the selected context alongside recovery text and each metric's own denominator. The underlying dates can differ, even in one group. Do not describe a joint occurrence without checking the intersection. Keep estimated loads identifiable. A broader count group may win over a narrower load group. This prioritizes coverage and needs evaluation on device. These historical summaries cannot establish causation or forecast a specific session.

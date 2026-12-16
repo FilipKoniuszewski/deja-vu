@@ -1,6 +1,6 @@
 # Déjà Vu handoff
 
-Updated 16 December 2026 after the [recovery and ADR audit](recovery-audit.md).
+Daily and detailed HRV summaries now share a [local observation](../adr/0009-report-observations.md#shared-hrv-observation). Compare the same dates, group and horizon when checking agreement. The interface and scoring are unchanged. See the [recovery audit](recovery-audit.md) and [HRV research TODO](hrv-research-todo.md).
 
 Refresh data before comparing earlier results. Dates and counts may change when sleep reached a historical cutoff or rating timestamps were invalid. Scoring weights remain unchanged. Review [HRV context](../adr/0012-hrv-recovery-context.md) and [feedback storage](../adr/0013-workout-feedback.md). No native rebuild is required.
 
@@ -20,7 +20,7 @@ Expand **HRV vs. your average** under Recovery when all pairs have a baseline. C
 
 Verify **Daily → Morning report → HRV by load** appears with two eligible groups even when the headline uses workout count. Tap a group and compare dates, starting values and next-morning changes with the one-day By load view for the same matches. Check that every row uses the same unit. With complete coverage verify percentages against expanded next-morning deviations and mean changes in ms in details. Otherwise verify all rows use ms. Check day counts, mean starting and next-morning HRV, estimate labels and alignment at larger text sizes. Verify both full dates on tap. Check pressed states and expansion with Reduce Motion on and off.
 
-213 app tests, typecheck and iOS export passed. Visual behavior and HealthKit latency still need device verification. The owner shared two v3.4 screenshots without personal memories. Verify swiping and View day once a matched date has an eligible personal entry.
+216 app tests, typecheck and iOS export passed. Visual behavior and HealthKit latency still need device verification. The owner shared two v3.4 screenshots without personal memories. Verify swiping and View day once a matched date has an eligible personal entry.
 
 ## Device feedback and remaining checks
 

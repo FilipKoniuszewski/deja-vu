@@ -23,7 +23,8 @@ import {
 import type { Morning, compareMornings } from "./compare";
 import type { searchMornings } from "./search";
 import type { Scores } from "../checkin/morning";
-import { meanChange, selectContext } from "./reportObservations";
+import { hrvObservation } from "./hrvObservation";
+import { selectContext } from "./reportObservations";
 import { dailyLoadSummary } from "./dailyLoad";
 import { nextMorningHrv } from "./morningReport";
 import { outcomes, reportHistory } from "./outcomes";
@@ -272,7 +273,13 @@ function recoveryPreview(
     recoverySummary({ rows: selected.rested }, scores).rested,
     1,
   );
-  const heart = nextMorningHrv(selected.hrv);
+  const observation = hrvObservation(
+    selected.hrv,
+    selected.context,
+    next.horizon,
+    loads,
+  );
+  const heart = nextMorningHrv(observation);
   const prefixes = {
     "All matched days": null,
     "1 workout": "After days with one recorded workout",
@@ -283,34 +290,33 @@ function recoveryPreview(
     "High load": "After high-load days",
   };
   const prefix = prefixes[selected.context];
-  const estimated = [
-    ...(heart ? selected.hrv : []),
-    ...(rested ? selected.rested : []),
-  ].some(({ date }) => {
-    const value = loads?.get(date);
-    return (
-      value?.name === selected.context &&
-      "estimated" in value &&
-      value.estimated
-    );
-  });
+  const estimated =
+    observation?.estimatedLoad ||
+    (rested ? selected.rested : []).some(({ date }) => {
+      const value = loads?.get(date);
+      return (
+        value?.name === selected.context &&
+        "estimated" in value &&
+        value.estimated
+      );
+    });
   let recovery = [rested, heart].filter(Boolean).join(" ");
   if (prefix && recovery) {
     recovery =
       prefix + ", " + recovery.charAt(0).toLowerCase() + recovery.slice(1);
   }
   if (estimated) recovery += " Includes estimated loads.";
-  if (!heart) return { recovery };
-  const average = Number(meanChange(selected.hrv, "hrv").toFixed(1));
+  if (!observation) return { recovery };
+  const average = Number(observation.mean.toFixed(1));
   const sign = average > 0 ? "+" : average < 0 ? "−" : "";
-  const baseline = baselineContext(selected.hrv);
+  const { baseline } = observation;
   return {
     recovery,
     averageHrv: sign + Math.abs(average) + " ms",
     ...(baseline && {
       baseline,
       nextVsPrior:
-        baseline.count === selected.hrv.length
+        baseline.count === observation.total
           ? signedPercent(baseline.after)
           : undefined,
     }),

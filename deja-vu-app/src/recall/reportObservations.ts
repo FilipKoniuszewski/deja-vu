@@ -1,5 +1,6 @@
+import { hrvObservation } from "./hrvObservation";
 import type { Scores } from "../checkin/morning";
-import type { Outcomes } from "./outcomes";
+import { meanPairChange, type Outcomes } from "./outcomes";
 import {
   minimumRecoveryPairs,
   recoverySummary,
@@ -31,7 +32,7 @@ const contexts = [
   "2+ workouts",
   "No workouts found",
 ] as const;
-type Context = (typeof contexts)[number] | "All matched days";
+export type Context = (typeof contexts)[number] | "All matched days";
 
 function evidence(
   context: Context,
@@ -85,11 +86,6 @@ export function selectContext(
   );
 }
 
-// Call with the eligible pairs for one metric and one context.
-export function meanChange(rows: Row[], metric: "hrv" | "resting") {
-  return rows.reduce((sum, row) => sum + row[metric]!.change, 0) / rows.length;
-}
-
 function dates({ date, followUp }: Row) {
   return { date, followUp };
 }
@@ -123,13 +119,20 @@ export function reportObservations(input: Inputs) {
     .filter((key) => selected[key].length >= minimumPairedDays)
     .sort((a, b) => selected[b].length - selected[a].length)
     .map((metric) => {
+      if (metric === "hrv")
+        return hrvObservation(
+          selected.hrv,
+          selected.context,
+          horizon,
+          input.loads,
+        );
       const rows = selected[metric];
       return {
         metric,
         context: selected.context,
         horizon,
         total: rows.length,
-        mean: meanChange(rows, metric),
+        mean: meanPairChange(rows.map((row) => row.resting!)),
         estimatedLoad: estimatedLoad(rows),
         pairs: rows.map(dates),
       };
@@ -158,6 +161,6 @@ export function reportObservations(input: Inputs) {
           },
         ]
       : []),
-    ...heart,
+    ...heart.filter((o) => o !== null),
   ].slice(0, 3);
 }
