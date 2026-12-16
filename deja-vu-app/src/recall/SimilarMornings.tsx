@@ -2,13 +2,18 @@ import { comparableSleepingHR } from "../health/metrics";
 import { Skeleton } from "../Skeleton";
 import { morningReport } from "./morningReport";
 import { TrainingOutcomes } from "./TrainingOutcomes";
-import { morningRevision } from "../checkin/store";
-import { zoneRevision } from "../health/zoneStore";
+import { morningRevision, subscribeMorning } from "../checkin/store";
+import { zoneRevision, subscribeZones } from "../health/zoneStore";
 import type { RecentLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
-import type { searchMornings } from "./search";
+import {
+  dailyRecovery,
+  dailySearch,
+  dailyText,
+  type SavedSearch,
+} from "./dailyReport";
 import { WorkoutHeart } from "../health/WorkoutHeart";
-import { HorizonTabs, OutcomeDetail } from "./OutcomePanel";
+import { HorizonTabs, OutcomeDetail, type RatesState } from "./OutcomePanel";
 import { outcomes, type DailyReading, type Horizon } from "./outcomes";
 import type { Session } from "../health/workouts";
 import {
@@ -16,7 +21,13 @@ import {
   workoutDetails,
   workoutDuration,
 } from "../health/formatWorkout";
-import { useState, useEffect, useRef, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import {
   Modal,
   Pressable,
@@ -106,9 +117,11 @@ function MatchedWorkouts({
 }
 
 export function SimilarMornings({
+  active,
   day,
   load,
 }: {
+  active: boolean;
   day: Morning & { refreshedAt: Date };
   load: RecentLoad | null | undefined;
 }) {
@@ -120,26 +133,28 @@ export function SimilarMornings({
   const [phase, setPhase] = useState<
     "idle" | "checking" | "applied" | "unavailable"
   >("idle");
-  const saved = useRef<{
-    version: string;
-    search: Awaited<ReturnType<typeof searchMornings>>;
-    final?: Result;
-  } | null>(null);
+  const saved = useRef<SavedSearch | null>(null);
+  const morning = useSyncExternalStore(subscribeMorning, morningRevision);
+  const zones = useSyncExternalStore(subscribeZones, zoneRevision);
+  const version = morning + "-" + zones;
+  const today = day.date === new Date().setHours(0, 0, 0, 0);
+  const [preview, setPreview] = useState<string>();
+  const [attempt, retry] = useState(0);
   const cache = useRef<WorkoutCache>(new Map());
   const [result, setResult] = useState<Result | null>(null);
   const [history, setHistory] = useState<DailyReading[]>([]);
   const [horizon, setHorizon] = useState<Horizon>(1);
   const [showOutcomes, setShowOutcomes] = useState(false);
-  const [rates, setRates] = useState<"idle" | "loading" | "ready" | "failed">(
-    "idle",
-  );
+  const [rates, setRates] = useState<RatesState>("idle");
   const ratesVersion = useRef(0);
   const [showMornings, setShowMornings] = useState(false);
   const nextDay = useMemo(
     () => (result ? outcomes(result.matches, history, day.date, 1) : null),
     [result, history, day.date],
   );
-  const summary = nextDay ? morningReport(nextDay, summaries, !showOutcomes) : "";
+  const summary = nextDay
+    ? morningReport(nextDay, summaries, !showOutcomes)
+    : "";
   const report = useMemo(
     () =>
       !showOutcomes || !result
@@ -175,18 +190,28 @@ export function SimilarMornings({
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+
   function close() {
-    request.current?.abort();
-    setBusy(false);
+    ratesVersion.current++;
+    setShowOutcomes(false);
+    setShowMornings(false);
     setOpen(false);
+    if (saved.current?.final && saved.current.version === version) {
+      setResult(saved.current.final);
+      setPreview(dailyText(saved.current, day.date));
+      setPhase("applied");
+    }
   }
   const includeTraining = !!(load?.threeDays.complete || load?.week.complete);
   const canRefine =
     includeTraining ||
     (load !== undefined && comparableSleepingHR(day) !== null);
   const shouldRefine =
-    open && canRefine && (phase === "idle" || phase === "checking");
+    open &&
+    !busy &&
+    !failed &&
+    canRefine &&
+    (phase === "idle" || phase === "checking");
   useEffect(() => {
     if (!shouldRefine || !result?.available || !saved.current) return;
     const controller = new AbortController();
@@ -206,7 +231,11 @@ export function SimilarMornings({
           return;
         }
         entry.final = next;
-        if (!rankingLocked.current) setResult(next);
+        // Preserve the dates once the user starts exploring this search.
+        if (!rankingLocked.current) {
+          setResult(next);
+          setPreview(dailyText(entry, day.date));
+        }
         setPhase("applied");
       })
       .catch(() => {
@@ -214,6 +243,73 @@ export function SimilarMornings({
       });
     return () => controller.abort();
   }, [shouldRefine, result, includeTraining]);
+  const enabled =
+    (open || (active && today)) && !day.partial && !!day.hrv && !!day.minutes;
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    request.current = controller;
+    setBusy(true);
+    setFailed(false);
+    setPhase("idle");
+    async function run() {
+      try {
+        const { searchMornings } = await import("./search");
+        if (signal.aborted) return;
+        const entry = await dailySearch(
+          day,
+          version,
+          signal,
+          searchMornings,
+          async () => {
+            const { workoutSummaries } = await import("../health/workouts");
+            return workoutSummaries(shiftDay(day.date, -historyDays), day.date);
+          },
+        );
+        if (signal.aborted) return;
+        saved.current = entry;
+        setSummaries(entry.summaries);
+        setResult(entry.final ?? entry.search.result);
+        setHistory(
+          entry.search.history.map(({ date, hrv }) => ({
+            date,
+            hrv,
+            resting: null,
+          })),
+        );
+        setPreview(dailyText(entry, day.date));
+        setPhase(entry.final ? "applied" : "idle");
+      } catch {
+        if (!signal.aborted) {
+          setFailed(true);
+          setResult(null);
+          controller.abort();
+        }
+      } finally {
+        if (request.current === controller) setBusy(false);
+      }
+    }
+    const timer = setTimeout(run, 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      request.current = null;
+    };
+  }, [enabled, day, version, attempt]);
+  useEffect(() => {
+    const entry = saved.current;
+    if (!active || !today || !entry || !result || busy || failed || open)
+      return;
+    const controller = new AbortController();
+    dailyRecovery(entry, day.date, controller.signal)
+      .then(() => {
+        if (!controller.signal.aborted) setPreview(dailyText(entry, day.date));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [active, today, day.date, result, busy, failed, open]);
+
   if (day.partial || !day.hrv || !day.minutes)
     return (
       <Text style={s.note}>
@@ -222,54 +318,16 @@ export function SimilarMornings({
           : "Matching needs sleep and overnight HRV."}
       </Text>
     );
-  async function search() {
-    setOpen(true);
-    if (busy) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setBusy(true);
-    setExpanded(null);
+  function search() {
     rankingLocked.current = false;
-    setPhase("idle");
-    setResult(null);
+    setExpanded(null);
     setShowMornings(false);
     setShowOutcomes(false);
     setHorizon(1);
     setRates("idle");
-    setFailed(false);
-    try {
-      const { searchMornings } = await import("./search");
-      if (controller.signal.aborted) return;
-      const version = morningRevision() + "-" + zoneRevision();
-      if (saved.current?.version !== version) {
-        const search = await searchMornings(day, controller.signal);
-        if (controller.signal.aborted) return;
-        saved.current = { version, search };
-      }
-      const {
-        search: { history, result },
-        final,
-      } = saved.current;
-      setResult(final ?? result);
-      if (final) setPhase("applied");
-      if (!summaries)
-        void import("../health/workouts")
-          .then(({ workoutSummaries }) =>
-            workoutSummaries(shiftDay(day.date, -historyDays), day.date),
-          )
-          .then((data) => {
-            if (!controller.signal.aborted) setSummaries(data);
-          })
-          .catch(() => {});
-      setHistory(
-        history.map(({ date, hrv }) => ({ date, hrv, resting: null })),
-      );
-    } catch {
-      if (!controller.signal.aborted) setFailed(true);
-      controller.abort();
-    } finally {
-      if (request.current === controller) setBusy(false);
-    }
+    if (failed) retry((v) => v + 1);
+    if (!today) setBusy(true);
+    setOpen(true);
   }
   function renderDay(match: Result["matches"][number]) {
     return (
@@ -300,14 +358,42 @@ export function SimilarMornings({
   }
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint={`Searches the previous ${historyDays} days on this device`}
-        onPress={search}
-        style={s.button}
-      >
-        <Text style={s.link}>Find similar mornings →</Text>
-      </Pressable>
+      {today ? (
+        <View style={s.daily}>
+          <Text accessibilityRole="header" style={s.tag}>
+            MORNING REPORT
+          </Text>
+          <Skeleton
+            loading={!preview && !failed}
+            label="Finding similar mornings"
+          >
+            {preview ? <Text style={s.summary}>{preview}</Text> : null}
+          </Skeleton>
+          {failed && <Text style={s.note}>Couldn’t update your report.</Text>}
+          <Pressable
+            accessibilityRole="button"
+            onPress={search}
+            style={[s.line, { minHeight: 44 }]}
+          >
+            <Text style={s.link}>
+              {failed
+                ? "Try again →"
+                : busy && preview
+                  ? "Updating…"
+                  : "Explore similar mornings →"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={`Searches the previous ${historyDays} days on this device`}
+          onPress={search}
+          style={s.button}
+        >
+          <Text style={s.link}>Find similar mornings →</Text>
+        </Pressable>
+      )}
       {open && (
         <Modal
           visible
@@ -505,6 +591,13 @@ export function SimilarMornings({
   );
 }
 const s = StyleSheet.create({
+  daily: {
+    marginTop: 10,
+    padding: 14,
+    gap: 6,
+    borderRadius: 14,
+    backgroundColor: c.background,
+  },
   button: {
     gap: 4,
     backgroundColor: c.secondaryAction,

@@ -9,7 +9,7 @@ import {
 } from "../health/readHealth";
 import { readLoadRecords } from "../health/workouts";
 import { localDay, type Scores } from "../checkin/morning";
-import { readMorning } from "../checkin/store";
+import { readMorning, checkInCutoff } from "../checkin/store";
 import { compareMornings, historyDays, type Morning } from "./compare";
 
 export async function checkIns(cutoff: Date, signal: AbortSignal) {
@@ -48,7 +48,10 @@ export async function searchMornings(
   signal: AbortSignal,
 ) {
   const cutoff = new Date(
-    Math.min(+day.refreshedAt, new Date(day.date).setHours(12)),
+    Math.min(
+      +checkInCutoff(localDay(new Date(day.date)), day.refreshedAt),
+      new Date(day.date).setHours(12),
+    ),
   );
   const count = historyDays + baselineDays;
   const [history, rates, scores] = await Promise.all([

@@ -18,15 +18,15 @@ flowchart TD
     D --> E["Show up to 20 matches scoring at least 75"]
     C --> F["Read eligible sleep heart rates and prior workouts in the background"]
     F --> G["Rescore all eligible dates with available context"]
-    G --> H["Offer refined ranking"]
+    G --> H["Cache refined ranking"]
     E --> I["Active matches"]
-    H -->|User selects Refine matches| I
+    H -->|Before first expansion or on reopening| I
     I --> J["Summarize workouts on matched dates and changes after 1, 3 or 7 days"]
 ```
 
 ### Eligibility and time boundaries
 
-Rank the preceding 365 local dates on demand. Require sleep and at least one valid [sleep-aligned HRV reading](0007-sleep-aligned-heart-metrics.md). Exclude a reference marked as still sleeping. Use the reference refresh time capped at noon as the local cutoff for each date. Restrict resting HR to samples ending by that cutoff. Require saved check-ins recorded and last edited by that time. Read ratings only for scoring. Exclude notes, same-day workouts, post-workout feedback and subsequent outcomes.
+Rank the preceding 365 local dates automatically for today and on demand for earlier days. Require sleep and at least one valid [sleep-aligned HRV reading](0007-sleep-aligned-heart-metrics.md). Exclude a reference marked as still sleeping. Use the later of refresh time and the reference check-in edit time, capped at local noon on each date. See [Daily startup](0011-daily-report.md). Restrict resting HR to samples ending by that cutoff. Require saved check-ins recorded and last edited by that time. Read ratings only for scoring. Exclude notes, same-day workouts, post-workout feedback and subsequent outcomes.
 
 Calculate each baseline from its prior 28 calendar slots with at least 14 valid readings per metric. Read extra dates to support the oldest candidate. The historical sleep windows share the search cutoff, so sleep comparisons can differ from Daily. Current sport boundaries apply to earlier workouts.
 
@@ -77,7 +77,7 @@ score = 75 + (similarity − 75) × paired weight / possible weight
 
 Body and Sleep retain their combined 55 points. This first iteration adjusts for optional morning ratings and previous training only. An absent reference check-in creates no penalty. Before training refinement both training weights are zero. During refinement both use the same completeness and swim rules. No unsupported feature can push a candidate below the cutoff. The order and membership of the top 20 can change. This is a ranking heuristic for evaluation on device.
 
-Return the morning ranking before reading individual workout heart series. Show one-line workout summaries from metadata and load full details only on expansion. Skip background scoring when the reference lacks both a usable Sleeping HR and a complete training window. Otherwise, offer the refined list when ready and keep the first list stable while reading. Cancel outstanding batches on dismissal. Reuse scored sessions by UUID and zone revision in memory until health data reloads. A missing check-in does not earn automatic agreement. Show the closest 20 results scoring at least 75 before rounding. Prefer more recent dates on ties. Use the same result set for follow-up summaries.
+Return the morning ranking before reading individual workout heart series. Show one-line workout summaries from metadata and load full details only on expansion. Skip background scoring when the reference lacks both a usable Sleeping HR and a complete training window. Apply the refined ranking automatically until the report or morning list opens. After that, keep the current dates fixed and reuse a completed refinement on reopening. Cancel outstanding batches on dismissal. Reuse scored sessions by UUID and zone revision in memory until health data reloads. A missing check-in does not earn automatic agreement. Show the closest 20 results scoring at least 75 before rounding. Prefer more recent dates on ties. Use the same result set for follow-up summaries.
 
 The refined pass scores every eligible morning again, including dates outside the initial top 20. A previously completed refinement can be reused on reopening. Switching follow-up dates never reranks the mornings.
 
@@ -100,4 +100,4 @@ Both pass the cutoff. The older match ranks first because all observed features 
 - [Follow-up calculations](../../deja-vu-app/src/recall/outcomes.ts)
 
 ## Consequences
-The score is descriptive. The weights, scales and cutoff are provisional. Comparisons with fewer shared signals may rank highly. Keep group scores internal. Show the overall similarity and paired measurement differences to avoid confusing similarity with sleep quality or recovery. Sample time cannot prove when a record first synced. Reassess coverage, performance and ranking on the athlete's device before drawing conclusions. All personal data stays on the phone.
+The score is descriptive. The weights, scales and cutoff are provisional. Comparisons with fewer shared signals may rank highly. Keep group scores internal. Show the paired measurement differences to avoid confusing similarity with sleep quality or recovery. Sample time cannot prove when a record first synced. Reassess coverage, performance and ranking on the athlete's device before drawing conclusions. All personal data stays on the phone.

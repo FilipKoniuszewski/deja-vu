@@ -179,19 +179,23 @@ The storage key uses the workout UUID, independently of its position in the list
 flowchart TD
   A[Selected date] --> B{Sleep and complete HRV window?}
   B -->|No| C[Explain missing data or refresh after sleep ends]
-  B -->|Yes| D[Tap Find similar mornings]
+  B -->|Today selected| Auto[Prepare Daily summary after first render]
+  Auto --> E
+  Write[Save, edit or remove check-in] --> Auto
+  B -->|Earlier date| D[Tap Find similar mornings]
   D --> E[Read 365 days and extra history for prior baselines]
   E --> F[Require sleep and complete overnight HRV]
   F --> G[Compare relative HRV, morning resting HR and sleep]
-  F --> H{Reference has complete 3D or 7D load?}
-  F -->|At least three reference readings| Q[Read overnight HR in batches]
+  F --> Details[Open similar mornings]
+  Details --> H{Reference has complete 3D or 7D load?}
+  Details -->|At least three reference readings| Q[Read overnight HR in batches]
   Q --> R[Compare Sleeping HR for nights with at least three readings]
-  R -->|User applies refined results| J
+  R -->|Before first expansion or on reopening| J
   F --> I[Compare ratings saved by the common morning cutoff]
   G --> J[Weight shared signals and rank by similarity]
   H -->|Yes| N[Score earlier sessions in background]
   N --> O[Require a shared load window and scale weight by coverage]
-  O -->|User applies refined results| J
+  O -->|Before first expansion or on reopening| J
   I --> J
   J --> K[Keep up to 20 scores of 75 or higher]
   K --> L[Show compact cards with workout summaries]
@@ -199,7 +203,7 @@ flowchart TD
   K --> M[Compute follow-up summaries separately]
 ```
 
-Search uses the same local refresh time on every date, capped at noon. Resting HR samples must end by that time. Training windows end at the start of each date. Missing optional features are omitted. No personal data reaches the demo BFF. See [ADR 5](../adr/0005-personalized-morning-similarity.md).
+Search uses the later of refresh and saved check-in edit time on the reference day, capped at noon. Apply that local time on every date. Resting HR samples must end by that time. Training windows end at the start of each date. Missing optional features are omitted. No personal data reaches the demo BFF. See [ADR 5](../adr/0005-personalized-morning-similarity.md).
 
 ## Phase 8 · What happened next?
 
@@ -208,15 +212,24 @@ flowchart TD
   Matches[Ranked historical dates] --> Open[Expand What happened next?]
   Open --> HRV[Reuse overnight HRV history]
   Open --> RHR[Read resting HR locally for the matched period]
+  Open --> Checkins[Read local morning scores in batches for eligible dates]
+  Checkins --> Saved[Keep entries saved and last edited by local noon]
+  Saved --> Join
   HRV --> Join[Pair each date with its exact local calendar offset]
   RHR --> Join
   Select[Choose 1, 3 or 7 days] --> Join
   Join --> Cutoff{Before the reference date?}
-  Cutoff -->|No| Outside[Mark outside the historical window]
+  Cutoff -->|No| Outside[Omit comparison outside the historical window]
   Cutoff -->|Yes| Pairs[Check both readings independently per metric]
+  Pairs --> Ratings[Count higher, unchanged and lower ratings per field]
+  Ratings --> Rested[Summarize feeling rested from three pairs]
+  Ratings --> Groups[Group by matched day load with three pairs per group]
+  Load[By load selected and load available] --> Groups
   Pairs --> Detail[Show dates, readings and signed differences]
   Pairs --> Mean[Average complete differences and display pair counts]
 ```
+
+Morning ratings use the same fixed dates independently of heart readings. Each matched date contributes at most one pair per horizon. A strict majority determines the summary direction. Otherwise the summary reports mixed results. A lower soreness rating means less soreness. Missing or skipped entries never count as unchanged. Notes stay out of aggregate calculations.
 
 Each difference equals the later reading minus the matched day's reading. Resting HR uses the latest daily estimate. HRV requires a sleep record and an eligible SDNN reading on both dates. Changing the horizon preserves the original ranking. A missing pair contributes neither zero nor an adjacent day's value. A resting HR query failure leaves HRV available.
 
@@ -227,13 +240,13 @@ flowchart TD
   A[Open What happened next on a fixed ranking] --> B[Filter workouts to matched local start dates and deduplicate UUIDs]
   B --> Count[By count · Group days by zero, one or multiple recorded sessions]
   Count --> Pairs[Pair HRV once per date regardless of intensity]
-  Pairs --> Chart[Compare groups with at least three pairs and show coverage for smaller groups]
+  Pairs --> Chart[Compare groups with at least three pairs and keep coverage in details]
   B --> C[Reuse cached intensity or read linked HR and apply current sport zones]
   C --> D[Group sessions by rounded mean zone]
   C -->|By load| Daily[Sum session points per matched date]
   Daily -->|Complete| Prior[Read the preceding 42 local dates per training day]
   Prior -->|At least 12 complete training days| Relative[Low, Typical or High by personal quartiles]
-  Daily -->|Missing score or overnight session| Skip[Show excluded day counts]
+  Daily -->|Missing score or overnight session| Skip[Show excluded day counts in details]
   Prior -->|Too few days| Skip
   Daily -->|No recorded workout| Separate[Keep a separate group]
   Separate --> LoadPairs[Pair HRV once per classified date]
@@ -244,8 +257,8 @@ flowchart TD
   D --> E[Read saved satisfaction and difficulty by UUID]
   E --> F[Count saved v2 ratings per intensity and distinct rated dates]
   F --> N{At least 3 rated workouts across 2 or more days in one intensity group?}
-  N -->|Yes| O[Highlight one count from the most rated eligible group]
-  O --> P[Show remaining counts]
+  N -->|Yes| O[Highlight feedback above the tabs for the most rated eligible group]
+  O --> P[Show remaining counts in details]
   N -->|No| Q[Show available counts only]
   D --> G[Assign one group to each matched day]
   G --> H[Keep mixed, unknown and no recorded workout days separate]
@@ -292,3 +305,27 @@ The reference window for HRV and resting HR ends before the first displayed date
 All ranges end on the final day of the displayed week. The annual view covers 365 dates. Each weekly mean uses available daily readings for that metric, including partial weeks at the edges. Missing HRV and resting HR readings leave gaps in the daily series. The BFF receives no health samples.
 
 [Long-term product vision and data flow](target-diagram.md)
+
+## Report preview and personal memories
+
+The expanded preview uses workout counts and eligible morning scores. Additional load history is limited to the optional comparison and cannot change the preview.
+
+```mermaid
+flowchart TD
+  Dates[Fixed matches] --> Ratings[Rated sessions grouped by intensity]
+  Dates --> Pairs[Exact follow-ups for the selected horizon]
+  Ratings --> Training[At most one workout observation]
+  Pairs --> Context[Choose a group by coverage or use all matches]
+  Context --> Feeling[Feeling rested with supporting dates]
+  Context --> Heart[Eligible heart metrics ordered by coverage]
+  Training --> Result[Keep up to three observations]
+  Feeling --> Result
+  Heart --> Result
+  Result --> Preview[Show workout feedback and grouped recovery]
+  Preview -->|Expand observation| Evidence[Show only contributing sessions or exact paired dates and values]
+  Dates --> Personal[Matched check-ins and workout feedback with local notes]
+  Personal --> Memories[Choose up to five documented experiences]
+  Memories --> Cards[Show original notes and available next-morning changes]
+  Cards -->|View day| Day[Expand ratings and reuse matched workout details]
+  Preview -->|Explore comparisons| Analysis[All matched days and optional workout charts]
+```

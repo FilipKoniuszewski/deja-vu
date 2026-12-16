@@ -12,6 +12,10 @@
 10. **Match quality** — Evaluate thresholds against the athlete’s history. Consider Qdrant and OpenAI when adding search across workout notes.
 11. **[Déjà Vu Report v2](current-state.md)** — Summarize rated workouts by intensity with explicit counts and safeguards for sparse feedback.
 12. **[Relative daily load](../adr/0008-relative-daily-load.md)** — Evaluate coverage and latency on device before adjusting the six-week baseline.
+13. **Subjective recovery** — Compare paired morning ratings at each horizon and show changes in feeling rested by relative daily load.
+14. **Report v3.3** — Verify automatic refinement and the supporting dates under each observation on device.
+15. **Something familiar** — Review up to five personal experiences from the fixed matches and open their full details.
+16. **Daily morning report** — Verify automatic startup, cache reuse, check-in updates and latency on device.
 
 ## History and trends
 

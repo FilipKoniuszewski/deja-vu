@@ -1,6 +1,6 @@
 # Working on Déjà Vu
 
-Start with [current state](doc/plan/current-state.md) and `git status -sb`. Read the relevant code, tests and linked decisions for the requested change. The handoff should be sufficient without the previous chat.
+Start with [current state](doc/plan/current-state.md) and `git status -sb`. Read the [agent context](doc/plan/agent-context.md) for product direction, UI principles, past decisions and the planned report. Read the relevant code, tests and linked decisions for the requested change.
 
 ## Collaborating
 

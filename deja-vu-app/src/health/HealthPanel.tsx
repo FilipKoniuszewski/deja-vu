@@ -1,3 +1,4 @@
+import { dailyEnabled, enableDaily, shouldAdvanceDaily } from "./dailyStartup";
 import { RecentLoadRow, useRecentLoad } from "./RecentLoadRow";
 import type { RecentLoad } from "./recentLoad";
 import { changePercent } from "./baseline";
@@ -10,12 +11,13 @@ import { clock, workoutDuration, workoutDetails } from "./formatWorkout";
 import { SimilarMornings } from "../recall/SimilarMornings";
 import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
 import { MorningCheckIn } from "../checkin/MorningCheckIn";
-import { pageAtOffset } from "./dayNavigation";
+import { pageAtOffset, workoutIndicator } from "./dayNavigation";
 import { colors } from "../colors";
 import Constants from "expo-constants";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  AppState,
   Image,
   type ScrollView,
   Platform,
@@ -242,7 +244,7 @@ function DayPager({
 
   function select(index: number) {
     onSelect(days[index].date);
-    pager.current?.scrollTo({ x: index * width, animated: true });
+    pager.current?.scrollTo({ x: index * width, animated: false });
   }
   function settle(x: number) {
     onSelect(days[pageAtOffset(x, width, days.length)].date);
@@ -252,11 +254,14 @@ function DayPager({
       <View style={s.week}>
         {days.map((day, i) => {
           const active = i === current;
+          const indicator = workoutIndicator(day.workouts?.length);
           return (
             <Pressable
               key={day.date}
               accessibilityRole="button"
-              accessibilityLabel={fullDate.format(day.date)}
+              accessibilityLabel={
+                fullDate.format(day.date) + ", " + indicator.label
+              }
               accessibilityState={{ selected: active }}
               onPress={() => select(i)}
               style={({ pressed }) => [
@@ -276,17 +281,22 @@ function DayPager({
               >
                 <DateLabel date={day.date} selected />
               </Animated.View>
-              {!!day.workouts?.length && (
-                <View
-                  style={[
-                    s.workoutDot,
-                    {
-                      backgroundColor: active
-                        ? colors.background
-                        : colors.accentText,
-                    },
-                  ]}
-                />
+              {indicator.dots > 0 && (
+                <View pointerEvents="none" style={s.workoutDots}>
+                  {Array.from({ length: indicator.dots }, (_, dot) => (
+                    <View
+                      key={dot}
+                      style={[
+                        s.workoutDot,
+                        {
+                          backgroundColor: active
+                            ? colors.background
+                            : colors.accentText,
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
               )}
             </Pressable>
           );
@@ -331,6 +341,7 @@ function DayPager({
             }}
           >
             <DayRow
+              active={current === i}
               day={day}
               load={loads === null ? null : loads?.get(day.date)}
             />
@@ -427,9 +438,11 @@ function DataSources({ day }: { day: Day }) {
 }
 
 const DayRow = memo(function DayRow({
+  active,
   day,
   load,
 }: {
+  active: boolean;
   day: Day;
   load: RecentLoad | null | undefined;
 }) {
@@ -489,8 +502,8 @@ const DayRow = memo(function DayRow({
       </View>
       <RecentLoadRow load={load} />
       <MorningCheckIn date={date} />
+      <SimilarMornings day={day} load={load} active={active} />
       <Workouts sessions={day.workouts} />
-      <SimilarMornings day={day} load={load} />
     </View>
   );
 });
@@ -504,8 +517,35 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [mode, setMode] = useState<"Daily" | "Trends">("Daily");
   const dailyRow = rows.find((row) => row.date === selected) ?? rows[0];
-  async function load(end?: number, target?: number) {
+  const started = useRef(false);
+  const loadedAt = useRef<Date | undefined>(undefined);
+  useEffect(() => {
+    if (!supported) return;
+    let cancelled = false;
+    dailyEnabled()
+      .then((enabled) => {
+        if (enabled && !cancelled && !started.current)
+          void load(undefined, undefined, true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!supported || loading || mode !== "Daily" || !data) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (
+        state === "active" &&
+        shouldAdvanceDaily(selected, loadedAt.current, new Date())
+      )
+        void load(undefined, undefined, true);
+    });
+    return () => sub.remove();
+  }, [loading, mode, selected, data]);
+  async function load(end?: number, target?: number, automatic = false) {
     if (loading) return;
+    started.current = true;
     onTabChange();
     setLoading(true);
     setMessage("");
@@ -515,6 +555,16 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
       const result = await readHealth(end);
       if (!result) setMessage("Apple Health is unavailable on this device.");
       else {
+        if (
+          !automatic &&
+          result.rows[0]?.date === new Date().setHours(0, 0, 0, 0) &&
+          result.rows.some(
+            (d) => d.minutes || d.hrv || d.resting || d.workouts?.length,
+          )
+        )
+          void enableDaily().catch(() => {});
+        // Historical HealthKit snapshots use the selected date as their cutoff.
+        loadedAt.current = new Date();
         setRevision((v) => v + 1);
         setData(result);
         setSelected(target ?? result.rows[0].date);
@@ -694,9 +744,13 @@ const s = StyleSheet.create({
     padding: 12,
     gap: 5,
   },
-  workoutDot: {
+  workoutDots: {
     position: "absolute",
     bottom: 4,
+    flexDirection: "row",
+    gap: 3,
+  },
+  workoutDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
@@ -710,6 +764,7 @@ const s = StyleSheet.create({
   dayButton: {
     flex: 1,
     minHeight: 58,
+    paddingVertical: 10,
     borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",

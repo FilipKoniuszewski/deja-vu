@@ -35,3 +35,13 @@ export function calendarDays(month: number) {
   const monday = shiftDay(first, -((new Date(first).getDay() + 6) % 7));
   return Array.from({ length: 42 }, (_, i) => shiftDay(monday, i));
 }
+
+export function workoutIndicator(count: number | undefined) {
+  if (count === undefined)
+    return { dots: 0, label: "Workout data unavailable" };
+  if (count === 0) return { dots: 0, label: "No recorded workouts" };
+  return {
+    dots: Math.min(count, 3),
+    label: count === 1 ? "1 recorded workout" : count + " recorded workouts",
+  };
+}

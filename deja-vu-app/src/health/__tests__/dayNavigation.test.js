@@ -5,6 +5,7 @@ import {
   monthStart,
   pageAtOffset,
   visibleBottom,
+  workoutIndicator,
 } from "../dayNavigation";
 
 test("the newest date is on the right and a right swipe moves back", () => {
@@ -42,4 +43,17 @@ test("calendar includes leap day and starts each row on Monday", () => {
   expect(cells[0]).toBe(+new Date(2024, 0, 29));
   expect(cells).toContain(+new Date(2024, 1, 29));
   expect(monthStart(cells[0], -1)).toBe(+new Date(2023, 11, 1));
+});
+
+test("workout dots cap at three while VoiceOver keeps the exact session count", () => {
+  expect([0, 1, 2, 3, 4].map((n) => workoutIndicator(n).dots)).toEqual([
+    0, 1, 2, 3, 3,
+  ]);
+  expect(workoutIndicator(1).label).toBe("1 recorded workout");
+  expect(workoutIndicator(4).label).toBe("4 recorded workouts");
+  expect(workoutIndicator(0).label).toBe("No recorded workouts");
+  expect(workoutIndicator(undefined)).toEqual({
+    dots: 0,
+    label: "Workout data unavailable",
+  });
 });

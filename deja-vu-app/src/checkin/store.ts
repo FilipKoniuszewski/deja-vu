@@ -18,10 +18,28 @@ export async function readMorning(day: string) {
   return decode(await read(morningKey(day)));
 }
 let version = 0;
+const listeners = new Set<() => void>();
+let latest: { day: string; updatedAt: number } | undefined;
+export function subscribeMorning(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+export function checkInCutoff(day: string, refreshedAt: Date) {
+  return latest?.day === day && latest.updatedAt > +refreshedAt
+    ? new Date(latest.updatedAt)
+    : refreshedAt;
+}
 export const morningRevision = () => version;
 export async function writeMorning(day: string, entry: Entry | null) {
   await write(morningKey(day), entry);
+  latest =
+    entry?.status === "saved"
+      ? { day, updatedAt: Date.parse(entry.updatedAt) }
+      : undefined;
   version++;
+  listeners.forEach((listener) => listener());
 }
 export async function readFeedback(uuid: string) {
   return decodeFeedback(await read(workoutKey(uuid)));
