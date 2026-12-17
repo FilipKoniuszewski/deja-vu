@@ -1,22 +1,49 @@
 ---
 name: ai-evaluation
-description: Evaluate Déjà Vu report quality, compare prompts or models, inspect synthetic scenarios and prepare reviewed examples for future fine-tuning. Use for ai-evaluation, oceń raporty AI, porównaj prompty or przygotuj zbiór treningowy.
+description: Evaluate the factual accuracy and usefulness of Déjà Vu morning reports, compare model or prompt variants on matched scenarios, and curate reviewed examples for future fine-tuning.
 ---
 
-# Evaluate report writers
+# Evaluate morning reports
 
-Read [the evidence rules](../../../doc/adr/0009-report-observations.md), [writer decision](../../../doc/adr/0015-report-writing.md) and [feedback plan](../../../doc/plan/report-feedback.md). Check current commands in the BFF trial runner before running a comparison.
+Use the [evidence rules](../../../doc/adr/0009-report-observations.md), [report contract](../../../doc/adr/0014-report-context.md) and [writer decision](../../../doc/adr/0015-report-writing.md) for the version under review.
 
-## Choose a mode
+## Establish the expected result
 
-- **Offline review** · Default to the saved fictional outputs under `doc/plan/openai-*.json`. Rebuild corresponding inputs from `deja-vu-app/scripts/reportTrial.ts` or `reportScenarios.ts`. If versions differ, record the mismatch before interpreting the results. Run the relevant Bun tests in both packages.
-- **Live comparison** · Only for an authorized paid trial. Use fixed fictional inputs and the BFF key. From `deja-vu-bff`, run `TZ=Europe/Warsaw bun run trial:openai` for the two original profiles, or append one flag. `--scenarios` compares models, `--prompts` compares A/B/C on Sol, `--selected` exercises the chosen route including local fallback. Confirm the request count and estimated cost from the current runner. Preserve failures and usage. Never silently rerun paid batches.
-- **Dataset preparation** · Keep verified inputs, expected claims, forbidden inferences, reviewed output and provenance together. Separate train and held-out examples by athlete or scenario family. Positive feedback requires independent factual review. Dismissed reports are unrated. Do not use personal records or notes as fixtures. Any real training job needs a supported model, authorized data and an explicit request. Sol is currently the comparison baseline.
+Before reading the drafts, identify the most useful observation for each scenario, the evidence needed to support it, and at least one tempting inference the data cannot justify. Allow different valid wording and observations.
 
-## Review every claim
+Start offline with the saved trials in `doc/plan/openai-*.json` and their reviews, such as the [prompt comparison](../../../doc/plan/openai-prompts.md). Match each result to its profile, prompt variant and revision. Reconstruct the writer's input from [original profiles](../../../deja-vu-app/scripts/reportTrial.ts) or [extended scenarios](../../../deja-vu-app/scripts/reportScenarios.ts) and the [prompt builder](../../../deja-vu-bff/src/trial/prompts.ts). If the historical payload cannot be verified, label the reconstruction and limit the conclusion accordingly.
 
-1. Fix the criteria first. Keep inputs constant across arms, record prompt and model versions and vary one factor where possible. Blind the text review when practical.
-2. Verify each claim using only what the writer actually received. Check timing, units, rated sessions versus days, denominators, missing inputs, zero changes and exact paired overlap. A statement that happens to match hidden fixture data can still be unsupported.
-3. Reject fabricated counts, unsupported links, causal explanations, predictions or prescriptions. Check sparse fallback separately. Distinguish a rejected response from a transport failure.
-4. Compare usefulness, brevity and readability among grounded reports. Record response lengths, elapsed times, usage and estimated costs including rejected drafts. Avoid ranking reliability from a single draw.
-5. Report in Polish with concrete counterexamples, trade-offs, uncertainty and a recommendation. Keep saved research in English. Record an accepted change through create-adr. Evaluation alone does not authorize deployment or training.
+## Check the evidence
+
+Break the report into individual claims. For each disputed claim, quote the phrase, identify the input fields and explain the smallest correction. Distinguish contradictions, unsupported inferences and accurate but misleading wording.
+
+| Check | Failure to catch |
+| --- | --- |
+| Time | Treating matched workouts as today's sessions or a historical change as today's score |
+| Population | Confusing workouts, rated workouts, training days and paired mornings |
+| Overlap | Claiming two outcomes occurred together from separate totals |
+| Physiology | Equating rising HRV with recovery or interpreting lower soreness as worse |
+| Missing data | Treating an unmeasured load as no workout, or a missing score as zero |
+| Scope | Inferring causes, predicting readiness, prescribing training or explaining why dates matched without evidence |
+
+### Calibration case
+
+Check whether a conclusion follows from **all** supplied constraints. Try constructing two assignments consistent with the input that would produce different answers.
+
+- With only four harder sessions and four disappointed ratings among eight workouts, the overlap could be zero through four.
+- In the saved mixed scenario, all eight also have satisfaction ratings, none are neutral, and zero harder sessions are satisfying. All four harder sessions must therefore be disappointing.
+
+Distinguish a logically forced result from an explicit joint count. If the prompt requires an explicit count, flag the instruction mismatch separately from factual accuracy. Never fill gaps using hidden fixture data.
+
+## Compare variants
+
+- Keep scenario inputs fixed. Record model, prompt, context version and generation settings. Blind the review where practical. Note confounded changes and avoid reliability claims from one draw.
+- Reject factual errors and unsupported claims before judging style. Check whether each grounded draft helps the athlete understand what they did and how it went. Favor relevant contrasts, plain language and minimal repetition of visible metrics.
+- Report attempts, transport failures, rejected drafts, local fallbacks and usable model responses separately. Compare cost per usable response including failed attempts with known charges. Flag missing usage. Include latency and length alongside concrete examples.
+- Recommend a variant only when the evidence supports it. Otherwise name the smallest additional test that would resolve the uncertainty.
+
+## Paid runs and training examples
+
+For an authorized live trial, inspect the [BFF runner](../../../deja-vu-bff/src/trial/compare.ts) for the current options, request count, cost estimate and stopping conditions. Use only its fictional inputs and server-side credentials. Preserve failures and avoid automatic paid retries.
+
+For [dataset preparation](../../../doc/plan/report-feedback.md), retain the input, provenance, expected and forbidden claims, reviewed answer and rationale. Keep related scenario variants in the same split to prevent test leakage. A useful vote still requires factual review. Dismissals are unrated. Keep personal records out of fixtures. Training and deployment require separate authorization.

@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review a diff, commit, pull request or local changes for regressions and conformance to intent. Use for code-review, zrób review zmian or sprawdź ten PR. For repository-wide cleanup use repo-audit.
+description: Review a diff, commit, pull request or working tree for regressions, gaps in intended behavior and violations of project standards.
 ---
 
 # Review a change

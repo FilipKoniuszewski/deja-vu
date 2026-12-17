@@ -8,3 +8,5 @@ Interview me relentlessly about every aspect of this plan until we reach a share
 Ask the questions one at a time, waiting for feedback on each question before continuing. Asking multiple questions at once is bewildering.
 
 If a question can be answered by exploring the codebase, explore the codebase instead.
+
+Ask in Polish and check answers against [AGENTS.md](../../../AGENTS.md) and the relevant [ADRs](../../../doc/adr/README.md). When the tree is resolved, summarize the decisions in a short list and offer to record any architecture or scoring choice with [create-adr](../create-adr/SKILL.md).
