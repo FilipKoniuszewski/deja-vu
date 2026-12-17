@@ -3,6 +3,7 @@ import { values } from "../../__tests__/secureStoreMock";
 import {
   dailySearch,
   dailyPreview,
+  dailyReportQuality,
   dailyRecovery,
   dailyRecoveryLoads,
   dailyTraining,
@@ -166,12 +167,13 @@ async function trainingSample() {
     read,
     load,
     controller,
+    quality: () => dailyReportQuality(entry, day.date),
     text: () => dailyPreview(entry, day.date),
   };
 }
 
 test("Daily highlights only rated matched workouts, keeps HRV and reuses the result", async () => {
-  const { entry, score, read, load, text } = await trainingSample();
+  const { entry, score, read, load, text, quality } = await trainingSample();
   await load();
   await load();
   expect(score).toHaveBeenCalledTimes(1);
@@ -183,8 +185,24 @@ test("Daily highlights only rated matched workouts, keeps HRV and reuses the res
   expect(text().recovery).toContain("Your HRV");
   expect(text().headline).toBe("3 similar mornings · 4 workouts");
   expect(JSON.stringify(entry.training)).not.toContain("private");
+  expect(entry.training.observation).toMatchObject({
+    total: 3,
+    ratedDays: 2,
+    classifiedSessions: null,
+    withoutRating: null,
+    satisfaction: { Satisfied: 3 },
+    harderAndSatisfied: 2,
+    text: text().training,
+  });
+  expect(quality().workout).toMatchObject({
+    placement: "caveat",
+    total: 3,
+    possible: null,
+    reasons: expect.arrayContaining(["unknownCoverage"]),
+  });
   await writeFeedback("a", null);
   expect(text().training).toBeNull();
+  expect(quality().workout.placement).toBe("omit");
   await load();
   expect(score).toHaveBeenCalledTimes(2);
   entry.final = { matches: entry.search.result.matches.slice(1) };

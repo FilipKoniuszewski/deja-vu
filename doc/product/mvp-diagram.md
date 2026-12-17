@@ -221,10 +221,19 @@ flowchart TD
   RelativeDaily --> FactDaily[Collect eligible HRV readings, direction counts and baseline coverage]
   Context --> FactDaily
   FactDaily --> DisplayDaily[Lead with next HRV deviation on full group coverage or mean change in ms otherwise]
-  Context --> RecoveryText[Show Daily recovery with at least three pairs per metric]
+  Context --> RestedDaily[Count in-range days and capture paired feeling-rested scores]
+  RestedDaily --> RecoveryText[Show Daily recovery with at least three pairs per metric]
+  FactDaily --> JointDaily[Intersect exact HRV and rating pairs per field]
+  Context --> JointDaily
+  JointDaily --> InternalDaily[Keep change and baseline counts separately on device]
+  InternalDaily --> Eligibility[Assess report eligibility locally on demand]
+  RestedDaily --> Eligibility
+  FeedbackFact --> Eligibility
+  FactDaily --> RecoveryText
   W -->|Today| Ratings[Read feedback for matched workouts]
   Ratings -->|Three ratings across at least two dates| Score[Score rated workouts by intensity]
-  Score -->|Eligible intensity group| DailyText[Lead Daily with training feedback]
+  Score -->|Eligible intensity group| FeedbackFact[Keep both answers per rated workout and their overlap]
+  FeedbackFact --> DailyText[Lead Daily with training feedback]
   L -->|Expand| P[Show measurement differences and load same-day workout details]
   K --> M[Compute follow-up summaries separately]
 ```
@@ -247,9 +256,11 @@ flowchart TD
   Join --> Cutoff{Before the reference date?}
   Cutoff -->|No| Outside[Omit comparison outside the historical window]
   Cutoff -->|Yes| Pairs[Check both readings independently per metric]
-  Pairs --> Ratings[Count higher, unchanged and lower ratings per field]
+  Pairs --> Scores[Keep exact dates and signed score changes per field]
+  Scores --> Ratings[Count better, unchanged and worse per field with lower soreness as better]
   Ratings --> Rested[Summarize feeling rested from three pairs]
-  Ratings --> Groups[Group by matched day load with three pairs per group]
+  Ratings --> Groups[Keep field evidence for load groups with three pairs]
+  Groups --> LoadRested[Display feeling rested by load]
   Load[By load selected and load available] --> Groups
   Pairs --> Detail[Show dates, readings and signed differences]
   Pairs --> Complete[Keep complete HRV pairs with a pre-match baseline]
@@ -342,15 +353,20 @@ The expanded preview uses workout counts and eligible morning scores. Additional
 flowchart TD
   Dates[Fixed matches] --> Ratings[Rated sessions grouped by intensity]
   Dates --> Pairs[Exact follow-ups for the selected horizon]
-  Ratings --> Training[At most one workout observation]
+  Ratings --> SessionFacts[Count rated days and both answers per unique session]
+  SessionFacts --> Training[Select one workout observation with classified session coverage]
   Pairs --> Context
   Dates --> Counts[Recorded workout counts]
   Counts --> Context[Choose a group by coverage or use all matches]
-  Context --> Feeling[Feeling rested with supporting dates]
+  Context --> Coverage[Count in-range days and unpaired days in this group]
+  Coverage -->|At least three complete pairs| Feeling[Shared feeling-rested observation with exact dates and scores]
   Context --> Heart[Eligible heart metrics ordered by coverage]
   Training --> Result[Keep up to three observations]
   Feeling --> Result
   Heart -->|HRV| Fact[Build the shared HRV observation for this context and horizon]
+  Fact --> Joint[Intersect HRV and rating dates within the selected group and horizon]
+  Coverage --> Joint
+  Joint --> Internal[Keep joint counts internal without changing preview selection]
   Fact --> Result
   Heart -->|Resting HR| Result
   Result --> Preview[Show workout feedback and grouped recovery]

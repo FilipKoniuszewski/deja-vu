@@ -1,3 +1,4 @@
+import { recoveryQuality, workoutQuality } from "./reportQuality";
 import { baselineContext, signedPercent } from "./baselineContext";
 import type { WorkoutSummaries } from "../health/workouts";
 import { feedbackRevision, readFeedback } from "../checkin/store";
@@ -285,6 +286,28 @@ function dailyInputs(entry: SavedSearch, result: Result, reference: number) {
     loads,
   );
   return { next, selected, loads, personal, training };
+}
+
+export function dailyReportQuality(entry: SavedSearch, reference: number) {
+  const result = entry.final ?? entry.search.result;
+  if (!result?.matches.length) return null;
+  const { next, selected, loads, personal, training } = dailyInputs(
+    entry,
+    result,
+    reference,
+  );
+  return {
+    recovery: recoveryQuality(
+      selected,
+      next.horizon,
+      loads,
+      personal?.incomplete,
+    ),
+    workout: workoutQuality(
+      training?.observation ?? null,
+      training?.incomplete,
+    ),
+  };
 }
 
 function recoveryPreview({
