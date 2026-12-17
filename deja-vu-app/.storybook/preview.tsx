@@ -1,11 +1,17 @@
 import type { Preview } from "@storybook/react-native-web-vite";
+import MockDate from "mockdate";
 import { View } from "react-native";
 import { colors } from "../src/colors";
 
 // Match the app's dark panels at iPhone width. Reduced motion renders final
-// animation states so visual snapshots stay stable.
+// animation states and a fixed clock keeps "today" stable, so visual
+// snapshots do not change between runs.
 const preview: Preview = {
   tags: ["autodocs"],
+  beforeEach() {
+    MockDate.set(new Date(2026, 5, 12, 8));
+    return () => MockDate.reset();
+  },
   parameters: {
     layout: "fullscreen",
     backgrounds: {

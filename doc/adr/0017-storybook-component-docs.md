@@ -22,9 +22,9 @@ bun run build-storybook  # static output in storybook-static/
 ```
 
 - **Stories** live in a feature-local `__stories__` directory as `*.stories.tsx`, mirroring `__tests__`. Every story gets an autodocs page. A short JSDoc comment on the component becomes its description.
-- **Data** is fictional and built with the app's own calculations where practical, so stories show real formatting and thresholds. No HealthKit, SecureStore or personal records.
+- **Data** is fictional and built with the app's own calculations, so stories show real formatting and thresholds. Report stories share one generated history in `src/recall/__stories__/fixtures.ts`. No HealthKit, SecureStore or personal records.
 - **Scope** is components that receive data through props. Components that read HealthKit or SecureStore directly need a presentational split before they get stories.
-- **Rendering** uses the app palette at iPhone width with reduced motion, so animations show their final state and snapshots stay stable.
+- **Rendering** uses the app palette at iPhone width, reduced motion and a clock fixed at 12 June 2026, so animations show their final state and snapshots stay stable. Expanded states use a `play` function.
 
 An on-device Storybook was not chosen. It renders natively but offers weaker documentation and needs a separate app mode.
 

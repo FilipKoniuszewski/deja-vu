@@ -287,7 +287,7 @@ export function HrvByLoad({ groups }: { groups: Groups }) {
               {estimates.length === groups.length
                 ? "Includes estimated loads."
                 : "Includes estimated loads for " +
-                  estimates.map((g) => labels[g.name][0]).join(" and ") +
+                  estimates.map((g) => labels[g.name]).join(" and ") +
                   "."}
             </Text>
           )}

@@ -353,7 +353,7 @@ function recoveryPreview({
   };
 }
 
-function hrvByLoad(
+export function hrvByLoad(
   next: ReturnType<typeof outcomes>,
   summaries: WorkoutSummaries | null,
   loads?: Loads,

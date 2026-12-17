@@ -26,6 +26,7 @@
     "@storybook/addon-docs": "11.0.7",
     "@storybook/react-native-web-vite": "11.0.7",
     "@types/react": "~19.3.0",
+    "mockdate": "3.0.5",
     "react-dom": "19.3.0",
     "react-native-web": "0.21.4",
     "storybook": "11.0.7",
