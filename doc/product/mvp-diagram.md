@@ -392,3 +392,16 @@ flowchart LR
 ```
 
 See [ADR 0014](../adr/0014-report-context.md). This script runs separately from Daily.
+
+## v5.3 · Offline fixtures and live writing trial
+
+```mermaid
+flowchart LR
+  CLI[BFF trial command] --> Profiles[Two fixed fictional profiles]
+  Profiles --> Prompt[Local calculations and writing instructions]
+  Prompt --> API[OpenAI Responses API]
+  API --> Check[Check completion and word count]
+  Check --> Review[Print drafts and usage for manual review]
+```
+
+The [trial](../plan/openai-trial.md) runs separately from the mobile app and BFF HTTP routes.

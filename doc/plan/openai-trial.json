@@ -1,0 +1,86 @@
+[
+  {
+    "model": "gpt-6-luna",
+    "profile": "new",
+    "resolvedModel": "gpt-6-luna",
+    "ms": 5342,
+    "tokens": {
+      "input": 399,
+      "cached": 0,
+      "output": 357,
+      "reasoning": 250,
+      "estimatedUsd": 0.0002184
+    },
+    "report": "Today: Sleep was 6h 5m; energy 2/5 and motivation 4/5. HRV was 64 ms and resting heart rate 53 bpm. Three sessions were recorded; session details are unavailable.\n\nMatched mornings: 3 matches; paired check-ins were available for 1, and HRV for 3.\n\nNext morning after 1 workout: HRV was higher on all 3 days, averaging +4.3 ms; this was the minimum available sample."
+  },
+  {
+    "model": "gpt-6.1-terra",
+    "profile": "new",
+    "resolvedModel": "gpt-6.1-terra",
+    "ms": 6518,
+    "tokens": {
+      "input": 399,
+      "cached": 0,
+      "output": 240,
+      "reasoning": 131,
+      "estimatedUsd": 0.001599
+    },
+    "report": "Today: Sleep was 6 hours 5 minutes. Energy was 2/5 and motivation 4/5. HRV was 64 ms and resting heart rate 53 bpm. The previous seven days included two sessions totaling 170 points.\n\nAcross 3 matched mornings, 3 sessions were recorded; 1 was rated. Following one-workout days, HRV was higher the next morning on all 3 available days, by 4.3 ms on average. This is a minimum-sized sample."
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "new",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 3302,
+    "tokens": {
+      "input": 399,
+      "cached": 0,
+      "output": 115,
+      "reasoning": 0,
+      "estimatedUsd": 0.001948
+    },
+    "report": "Today: 6 hours 5 minutes of sleep, energy 2/5, and motivation 4/5. HRV was 64 ms and resting heart rate was 53 bpm. The past seven days totaled 170 load points across two measured sessions.\n\nThere were three similar mornings. The matched records included three workouts, only one of which was rated. After days with one workout, next-morning HRV was higher in all three comparisons, averaging 4.3 ms higher. That’s a small sample and doesn’t establish better recovery."
+  },
+  {
+    "model": "gpt-6-luna",
+    "profile": "established",
+    "resolvedModel": "gpt-6-luna",
+    "ms": 3372,
+    "tokens": {
+      "input": 1609,
+      "cached": 0,
+      "output": 291,
+      "reasoning": 180,
+      "estimatedUsd": 0.0003064
+    },
+    "report": "Sleep: 6h 5m; energy 2/5; motivation 4/5.\n\n**Today:** Seven-day load was 171 points across 2 sessions, 20% above the preceding four-week average.\n\n**Matched mornings:** 8 mornings, matched to 1 workout. In 7/8 rated sessions, 5 were harder than expected; 4 of those were also rated satisfying (partial coverage). The following morning, rested ratings were worse on 4/6 mornings (partial coverage)."
+  },
+  {
+    "model": "gpt-6.1-terra",
+    "profile": "established",
+    "resolvedModel": "gpt-6.1-terra",
+    "ms": 3466,
+    "tokens": {
+      "input": 1609,
+      "cached": 0,
+      "output": 190,
+      "reasoning": 52,
+      "estimatedUsd": 0.002559
+    },
+    "report": "**Today:** Sleep was 6 hours 5 minutes, energy 2/5 and motivation 4/5. Rested was 3/5, soreness 2/5, HRV 64 ms and resting heart rate 53 bpm. Seven-day load was 171 points across two sessions, 20% above the preceding four-week average.\n\n**Matched mornings:** There were 8 matches. Training felt harder than expected on 5 of 7 rated days; feedback was incomplete. After one workout, next-morning energy was better on 3 days and unchanged on 3; check-ins were available for 6 of 8 days."
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "established",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2440,
+    "tokens": {
+      "input": 1609,
+      "cached": 0,
+      "output": 98,
+      "reasoning": 0,
+      "estimatedUsd": 0.004198
+    },
+    "report": "Today: 6 hours 5 minutes of sleep, energy 2/5, motivation 4/5. Seven-day training load was 20% above the preceding four-week average.\n\nAcross 8 similar mornings, 5 of 7 rated hard workouts felt harder than expected. After one workout, HRV rose on 4 of the 6 mornings with both HRV and check-in data; on 3 of those 4, you felt less rested."
+  }
+]
