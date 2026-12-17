@@ -1,6 +1,6 @@
 # Déjà Vu
 
-[Current state and next steps](doc/plan/current-state.md) · [Architecture decisions](doc/adr/README.md) · [Report feedback plan](doc/plan/report-feedback.md) · [Working agreements](AGENTS.md)
+[Roadmap](doc/plan/roadmap.md) · [Architecture decisions](doc/adr/README.md) · [Report feedback plan](doc/plan/report-feedback.md) · [Working agreements](AGENTS.md)
 
 Use **Read health data** or **Refresh data** once for the current week. After a successful read with data, future launches load the week automatically. Today's **Morning report** appears above workouts in **Daily** when sleep and overnight HRV are available. The first line shows similar mornings and the total workouts recorded on those dates once available. **Training** describes how training felt when one intensity group has at least three rated sessions across two or more matched days.
 
@@ -157,4 +157,4 @@ Keep tests in a `__tests__` directory inside the feature they cover. For example
 
 Run `bun run typecheck` and `bun test` in each package. Use `TZ=Europe/Warsaw bun test` in the app to exercise both daylight saving transitions.
 
-[Product vision](doc/product/target-diagram.md) · [MVP data flow](doc/product/mvp-diagram.md) · [Roadmap](doc/plan/roadmap.md) · [Architecture decisions](doc/adr)
+[Product vision](doc/product/target-diagram.md) · [MVP data flow](doc/product/mvp-diagram.md) · [iPhone checks](doc/product/iphone-checks.md) · [Architecture decisions](doc/adr)

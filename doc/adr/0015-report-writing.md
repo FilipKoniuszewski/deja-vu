@@ -37,7 +37,7 @@ A missing load measurement does not establish a missing workout. Reassess omissi
 
 ### Evidence
 
-A [single-draw comparison of 18 fictional reports](../plan/openai-prompts.md) tested three prompts on Sol. All passed the length check and none prescribed or predicted. C was about 20 words shorter than A and B and kept the key contrasts. It also compressed one session-versus-day distinction and blurred incomplete load with missing workouts, which motivated the fallback. C changed several instructions at once, so its advantage cannot be attributed to the coaching role.
+A [single-draw comparison of 18 fictional reports](../experiments/ai/openai-prompts.md) tested three prompts on Sol. All passed the length check and none prescribed or predicted. C was about 20 words shorter than A and B and kept the key contrasts. It also compressed one session-versus-day distinction and blurred incomplete load with missing workouts, which motivated the fallback. C changed several instructions at once, so its advantage cannot be attributed to the coaching role.
 
 C is the preferred starting point, not a guarantee. Another draw can still overinterpret evidence, so check each claim before display. Offline tests cover prompt selection and routing, not semantic correctness. See [the data boundary](0002-mobile-bff.md) and [report context](0014-report-context.md).
 

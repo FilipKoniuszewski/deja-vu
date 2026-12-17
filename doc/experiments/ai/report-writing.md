@@ -1,6 +1,6 @@
 # First AI writing trial · v5.3
 
-These two English drafts were written by the assistant in a development session using the fictional [v1 contexts](../adr/0014-report-context.md). This is a single editorial trial. There was no model call from the app. It does not measure reliability across repeated generations.
+These two English drafts were written by the assistant in a development session using the fictional [v1 contexts](../../adr/0014-report-context.md). This is a single editorial trial. There was no model call from the app. It does not measure reliability across repeated generations.
 
 ## New athlete
 
@@ -41,11 +41,11 @@ The first draft is useful mainly for setting expectations. The second captures t
 
 For v5.4, keep the short answer visible and let each observation open its contributing group. The v1 tokens identify the whole comparison group. They cannot identify which three mornings had both changes. To highlight those three dates, resolve the specific joint cell from local evidence. Never take the first three tokens. Keep the existing local summary available when generated copy is unavailable.
 
-The [regression checks](../../deja-vu-app/src/recall/__tests__/reportWriting.test.js) compare the drafts’ numbers with the regenerated examples. Meaning, tone and usefulness still need human review.
+The [regression checks](../../../deja-vu-app/src/recall/__tests__/reportWriting.test.js) compare the drafts’ numbers with the regenerated examples. Meaning, tone and usefulness still need human review.
 
 ## Second trial · Today in context
 
-Codex (GPT-6) wrote these drafts in the development conversation. Run `TZ=Europe/Warsaw bun scripts/report-prompts.ts` in the app package to inspect each fictional request. The script prints prompts only. [writeTrial](../../deja-vu-app/scripts/reportTrial.ts) accepts a writer function so tests can replay the drafts offline. No API model, provider or key is configured.
+Codex (GPT-6) wrote these drafts in the development conversation. Run `TZ=Europe/Warsaw bun scripts/report-prompts.ts` in the app package to inspect each fictional request. The script prints prompts only. [writeTrial](../../../deja-vu-app/scripts/reportTrial.ts) accepts a writer function so tests can replay the drafts offline. No API model, provider or key is configured.
 
 The experiment adds five fictional sessions outside the established athlete’s matched days. The last seven days total 171 points against a 142.5-point average for the preceding four weeks. The existing load calculation produces +20%. The new athlete has 170 points and no eligible average. The trial supplies the comparison separately from context v1. Neither athlete’s match set changes.
 

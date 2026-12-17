@@ -5,7 +5,7 @@ import { fictionalProfile } from "../../../scripts/fictionalProfiles";
 import { reportContext } from "../reportContext";
 
 const trial = readFileSync(
-  new URL("../../../../doc/plan/report-writing.md", import.meta.url),
+  new URL("../../../../doc/experiments/ai/report-writing.md", import.meta.url),
   "utf8",
 );
 

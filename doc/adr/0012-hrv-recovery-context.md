@@ -10,7 +10,7 @@
 
 ## Context
 
-Selecting unusually high mornings can produce large subsequent decreases even in [synthetic data without a training effect](../plan/recovery-audit.md). Load groups can also start at different levels. A decrease alone says little about where the next reading ended relative to the athlete's earlier readings.
+Selecting unusually high mornings can produce large subsequent decreases even in [synthetic data without a training effect](../research/recovery-audit.md). Load groups can also start at different levels. A decrease alone says little about where the next reading ended relative to the athlete's earlier readings.
 
 Extends [Daily](0011-daily-report.md) and [morning similarity](0005-personalized-morning-similarity.md).
 

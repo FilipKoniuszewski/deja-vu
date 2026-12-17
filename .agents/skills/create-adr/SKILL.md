@@ -31,13 +31,13 @@ An ADR records **one decision**, why it was made and what it costs. A reader sho
    - Decision: rules as short paragraphs, bullets or tables. Use subsections only when they aid scanning.
    - Consequences: two to six bullets in total under Easier and Harder. Do not repeat the Decision.
 5. **Update the index.** Add one row to the relevant table in `doc/adr/README.md` with the same key point as the Decision quote.
-6. **Update linked docs** when data paths change: [Mermaid flows](../../../doc/product/mvp-diagram.md) and the [handoff](../../../doc/plan/current-state.md).
+6. **Update linked docs** when data paths change: [Mermaid flows](../../../doc/product/mvp-diagram.md) and the [handoff](../../../doc/agent/current-state.md).
 
 ## Align an existing ADR
 
 1. Read the ADR, the ADRs it links to and the code it names. Confirm what is still current.
 2. Remove repetition within the record and rules owned by another ADR. Replace them with a link.
-3. Move experiment logs, worked walkthroughs and version history to `doc/plan/` or tests if they are still useful. Keep the conclusion and a link.
+3. Keep trial results in `doc/experiments/`, research in `doc/research/` and future work in `doc/plan/`. Leave version history in Git. Keep the conclusion and a link.
 4. Preserve every behavioral rule, threshold and limitation unless the owner confirms it changed. Preserve headings that other documents link to, or update those links. Check with `grep -rn "<file>#" doc README.md .agents`.
 5. Keep the original date and author. Map an old status to the allowed values. Change its meaning only when the decision itself changed.
 

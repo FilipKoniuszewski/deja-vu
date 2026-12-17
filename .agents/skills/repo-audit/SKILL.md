@@ -7,7 +7,7 @@ description: Audit Déjà Vu across the Expo app, native iOS modules and Bun bac
 
 ## Establish scope
 
-Read [AGENTS.md](../../../AGENTS.md), the [handoff](../../../doc/plan/current-state.md) and relevant [decisions](../../../doc/adr/README.md). Record the revision and working tree. Cover both packages by default. For a narrower audit, still check consumers outside the requested directory.
+Read [AGENTS.md](../../../AGENTS.md), the [handoff](../../../doc/agent/current-state.md) and relevant [decisions](../../../doc/adr/README.md). Record the revision and working tree. Cover both packages by default. For a narrower audit, still check consumers outside the requested directory.
 
 Keep the audit read-only. Exclude secrets, personal records, generated builds and dependency internals from the source inventory. Inspect dependency metadata when needed. Use offline checks. Running paid trials or changing code requires a separate request.
 

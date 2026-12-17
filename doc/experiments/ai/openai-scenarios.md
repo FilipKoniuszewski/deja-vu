@@ -1,6 +1,6 @@
 # Six fictional endurance scenarios · 2026-12-17
 
-The [scenario builder and writing brief](../../deja-vu-app/scripts/reportScenarios.ts) use the local report calculations. The brief requests two short paragraphs, one contrast from today, and a historical observation with counts. It distinguishes sessions from days and asks for joint evidence before describing two changes together. The original two-profile trial remains available separately.
+The [scenario builder and writing brief](../../../deja-vu-app/scripts/reportScenarios.ts) use the local report calculations. The brief requests two short paragraphs, one contrast from today, and a historical observation with counts. It distinguishes sessions from days and asks for joint evidence before describing two changes together. The original two-profile trial remains available separately.
 
 ## Live results
 

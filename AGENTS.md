@@ -1,13 +1,13 @@
 # Working on Déjà Vu
 
-Start with [current state](doc/plan/current-state.md) and `git status -sb`. Read the [agent context](doc/plan/agent-context.md) for product direction, UI principles, past decisions and the planned report. Read the relevant code, tests and linked decisions for the requested change.
+Start with [current state](doc/agent/current-state.md) and `git status -sb`. Read the [agent context](doc/agent/context.md) for product direction, UI principles, past decisions and the planned report. Read the relevant code, tests and linked decisions for the requested change.
 
 ## Collaborating
 
 - Discuss work with the owner in Polish. Write UI copy, code, tests, comments, commits, diagrams and documentation in English. Preserve user-entered notes in their original language.
 - Deliver one small, testable feature at a time. Explain what changed, where to see it on iPhone, what was verified and whether a native rebuild is needed. Leave room for device feedback before moving to the next feature.
 - Preserve existing work. Commit and push when requested. Keep credentials, personal health records, screenshots and local environment files out of Git.
-- Update the handoff after significant milestones. Record architecture and scoring decisions in [ADRs](doc/adr) and update [Mermaid flows](doc/product/mvp-diagram.md) when data paths change. Distinguish current behavior from [future ideas](doc/product/target-diagram.md).
+- Replace outdated items in the handoff after significant milestones. Keep one current handoff and leave history in Git. Record architecture and scoring decisions in [ADRs](doc/adr) and update [Mermaid flows](doc/product/mvp-diagram.md) when data paths change. Distinguish current behavior from [future ideas](doc/product/target-diagram.md).
 
 ## Project skills
 

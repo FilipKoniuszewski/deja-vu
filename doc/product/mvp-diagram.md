@@ -404,7 +404,7 @@ flowchart LR
   Check --> Review[Print drafts and usage for manual review]
 ```
 
-The [trial](../plan/openai-trial.md) runs separately from the mobile app and BFF HTTP routes.
+The [trial](../experiments/ai/openai-trial.md) runs separately from the mobile app and BFF HTTP routes.
 
 ## Selected fictional writer · ADR 0015
 

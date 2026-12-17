@@ -1,6 +1,6 @@
 # Prompt comparison on GPT-6.2 Sol · 2026-12-17
 
-Evidence for [ADR 0015](../adr/0015-report-writing.md). [All 18 live outputs](openai-prompts.json) used the same six [fictional scenarios](openai-scenarios.md) per arm, the same model, a 1,024-token output limit and rotated order. Each combination ran once. Review priorities were factual support and absence of advice, followed by relevance and brevity.
+Evidence for [ADR 0015](../../adr/0015-report-writing.md). [All 18 live outputs](openai-prompts.json) used the same six [fictional scenarios](openai-scenarios.md) per arm, the same model, a 1,024-token output limit and rotated order. Each combination ran once. Review priorities were factual support and absence of advice, followed by relevance and brevity.
 
 | Arm | Instructions | Mean words | Estimated USD for six calls |
 | --- | --- | --- | --- |
