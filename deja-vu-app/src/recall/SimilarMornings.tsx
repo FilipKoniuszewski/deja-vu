@@ -1,5 +1,7 @@
+import { dailyCard } from "../dailyCard";
+import { Chevron } from "../Chevron";
 import { BaselineValues } from "./BaselineComparison";
-import { Chevron, useReportMotion } from "./ReportControls";
+import { useReportMotion } from "./ReportControls";
 import { minimumPairedDays } from "./trainingSummary";
 import { HrvByLoad, HrvByLoadSkeleton } from "./HrvByLoad";
 import { useToday } from "../useToday";
@@ -174,7 +176,7 @@ function Observation({ title, body }: { title: string; body: string }) {
     >
       <View style={s.line}>
         <Text style={s.sectionTitle}>{title}</Text>
-        {overflow && <Chevron direction={expanded ? "up" : "down"} />}
+        {overflow && <Chevron expanded={expanded} />}
       </View>
       <View>
         <Text
@@ -228,7 +230,11 @@ function DailySummary({
         minHeight: loading ? Math.ceil(135 * fontScale) + 60 : undefined,
       }}
     >
-      <Skeleton loading={loading} label="Finding similar mornings">
+      <Skeleton
+        loading={loading}
+        variant="report"
+        label="Finding similar mornings"
+      >
         <View>
           {failed && (
             <Text style={s.note}>Couldn’t refresh. Tap Explore to retry.</Text>
@@ -274,9 +280,7 @@ function DailySummary({
               >
                 <Text style={[s.note, { flexShrink: 1 }]}>{label}</Text>
                 <Text style={s.reportValue}>{value}</Text>
-                {preview.baseline && (
-                  <Chevron direction={context ? "up" : "down"} />
-                )}
+                {preview.baseline && <Chevron expanded={context} />}
               </Pressable>
               {context && preview.baseline && (
                 <View style={{ marginTop: 8 }}>
@@ -590,6 +594,29 @@ export function SimilarMornings({
       </>
     );
   }
+  const searchAction = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy }}
+      accessibilityHint={
+        !today
+          ? `Searches the previous ${historyDays} days on this device`
+          : failed
+            ? "Retries the search and opens the report"
+            : "Opens the report and matching dates"
+      }
+      onPress={search}
+      style={({ pressed }) => [
+        today ? s.reportAction : s.historyAction,
+        pressed && { opacity: 0.65 },
+      ]}
+    >
+      <Text style={[s.sectionTitle, { flex: 1 }]}>
+        {today ? "Explore similar mornings" : "Find similar mornings"}
+      </Text>
+      <Chevron direction="right" />
+    </Pressable>
+  );
   return (
     <>
       {today ? (
@@ -607,35 +634,10 @@ export function SimilarMornings({
               <HrvByLoadSkeleton />
             )
           )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ busy }}
-            accessibilityHint={
-              failed
-                ? "Retries the search and opens the report"
-                : "Opens the report and matching dates"
-            }
-            onPress={search}
-            style={({ pressed }) => [
-              s.reportAction,
-              pressed && { opacity: 0.65 },
-            ]}
-          >
-            <Text style={[s.sectionTitle, { flex: 1 }]}>
-              Explore similar mornings
-            </Text>
-            <Chevron direction="right" />
-          </Pressable>
+          {searchAction}
         </View>
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={`Searches the previous ${historyDays} days on this device`}
-          onPress={search}
-          style={s.button}
-        >
-          <Text style={s.link}>Find similar mornings →</Text>
-        </Pressable>
+        searchAction
       )}
       {open && (
         <Modal
@@ -708,8 +710,10 @@ export function SimilarMornings({
                           <Pressable
                             accessibilityRole="button"
                             accessibilityState={{ expanded: showOutcomes }}
-                            style={s.line}
-                            hitSlop={8}
+                            style={[
+                              s.line,
+                              { flexWrap: "nowrap", minHeight: 44 },
+                            ]}
                             onPress={() => {
                               rankingLocked.current = true;
                               if (!showOutcomes) {
@@ -719,10 +723,10 @@ export function SimilarMornings({
                               setShowOutcomes(!showOutcomes);
                             }}
                           >
-                            <Text style={s.value}>What happened next?</Text>
-                            <Text style={s.tag}>
-                              {showOutcomes ? "−" : "+"}
+                            <Text style={[s.value, { flexShrink: 1 }]}>
+                              What happened next?
                             </Text>
+                            <Chevron expanded={showOutcomes} />
                           </Pressable>
                           {!!summary && (
                             <Text style={s.summary}>{summary}</Text>
@@ -768,7 +772,6 @@ export function SimilarMornings({
                               ? "morning"
                               : "mornings"}
                           </Text>
-                          <Text style={s.tag}>{showMornings ? "−" : "+"}</Text>
                         </Pressable>
                       )}
                     </>
@@ -812,7 +815,7 @@ export function SimilarMornings({
                                   ? "  +" + (sessions.length - 1)
                                   : "")}
                         </Text>
-                        <Text style={s.tag}>{shown ? "−" : "+"}</Text>
+                        <Chevron expanded={shown} />
                       </View>
                     </Pressable>
                     {shown && renderDay(match)}
@@ -856,6 +859,11 @@ const s = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     marginLeft: "auto",
   },
+  historyAction: {
+    ...dailyCard.card,
+    flexDirection: "row",
+    alignItems: "center",
+  },
   reportAction: {
     borderTopWidth: 1,
     borderColor: c.tileEdge,
@@ -874,6 +882,7 @@ const s = StyleSheet.create({
     marginTop: 10,
   },
   browse: {
+    justifyContent: "center",
     flexWrap: "nowrap",
     minHeight: 48,
     paddingVertical: 10,

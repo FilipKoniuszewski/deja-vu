@@ -47,7 +47,7 @@ export function WorkoutHeart({ session }: { session: Session }) {
         <Text style={[s.text, { flex: 1 }]}>
           {summary ? summary + " bpm" : "Workout HR"}
         </Text>
-        <Text style={s.link}>Zones ›</Text>
+        <Text style={s.link}>Zones</Text>
       </Pressable>
       {open && <Details session={session} close={() => setOpen(false)} />}
     </>

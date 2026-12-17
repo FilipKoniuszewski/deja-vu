@@ -1,3 +1,4 @@
+import { Chevron } from "../Chevron";
 import { useState } from "react";
 import {
   Modal,
@@ -36,11 +37,9 @@ function Arrow({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={s.arrow}
+      style={[s.arrow, disabled && { opacity: 0.23 }]}
     >
-      <Text style={[s.chevron, disabled && { opacity: 0.23 }]}>
-        {back ? "‹" : "›"}
-      </Text>
+      <Chevron direction={back ? "left" : "right"} color={c.accentText} />
     </Pressable>
   );
 }
@@ -83,10 +82,10 @@ export function DateNavigator({
           accessibilityRole="button"
           disabled={busy}
           accessibilityLabel={"Open calendar, " + caption}
-          style={s.caption}
+          style={({ pressed }) => [s.caption, pressed && { opacity: 0.65 }]}
           onPress={() => show(monthStart(current))}
         >
-          <Text style={s.text}>{caption} ▾</Text>
+          <Text style={s.text}>{caption}</Text>
         </Pressable>
         <Arrow
           label="Next week"
@@ -237,7 +236,6 @@ const s = StyleSheet.create({
   },
   action: { minHeight: 44, justifyContent: "center" },
   text: { fontSize: 15, fontWeight: "600", color: c.text, textAlign: "center" },
-  chevron: { color: c.accentText, fontSize: 30 },
   sheet: { backgroundColor: c.background },
   content: { padding: 18, gap: 9 },
   title: { fontSize: 20, fontWeight: "700", color: c.text },

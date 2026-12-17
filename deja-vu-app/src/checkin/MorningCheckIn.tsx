@@ -1,7 +1,11 @@
+import { dailyCard } from "../dailyCard";
+import { Chevron } from "../Chevron";
 import { useToday } from "../useToday";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import {
   Alert,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -11,6 +15,8 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useReducedMotion } from "../useReducedMotion";
+import { Skeleton } from "../Skeleton";
 import { colors as c } from "../colors";
 import {
   complete,
@@ -26,8 +32,11 @@ import { readMorning, writeMorning } from "./store";
 export function MorningCheckIn({ date }: { date?: number }) {
   const today = useToday();
   const day = date === undefined ? today : localDay(new Date(date));
-  if (date !== undefined && day === today) return null;
-  return <Card key={day} day={day} history={date !== undefined} />;
+  const history = day !== today;
+  // Close the editor if this page becomes historical at midnight.
+  return (
+    <Card key={day + (history ? "-history" : "")} day={day} history={history} />
+  );
 }
 
 function Summary({ entry }: { entry: Extract<Entry, { status: "saved" }> }) {
@@ -36,10 +45,96 @@ function Summary({ entry }: { entry: Extract<Entry, { status: "saved" }> }) {
       {fields.map(([id, label]) => (
         <View key={id} style={s.stat}>
           <Text style={s.small}>{label}</Text>
-          <Text style={s.value}>{entry.scores[id]} / 5</Text>
+          <Text
+            style={s.value}
+            accessibilityLabel={`${entry.scores[id]} out of 5`}
+          >
+            {entry.scores[id]}
+            <Text style={s.denominator}>/5</Text>
+          </Text>
         </View>
       ))}
-      {!!entry.note && <Text style={s.note}>{entry.note}</Text>}
+      {!!entry.note && (
+        <View style={s.quote}>
+          <Text style={s.note}>{entry.note}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function SavedCheckIn({
+  entry,
+  busy,
+  edit,
+}: {
+  entry: Extract<Entry, { status: "saved" }>;
+  busy: boolean;
+  edit?: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const reduced = useReducedMotion();
+  const [height] = useState(() => new Animated.Value(0));
+  const [measured, setMeasured] = useState(0);
+  useLayoutEffect(() => {
+    const target = expanded ? measured : 0;
+    if (reduced) {
+      height.setValue(target);
+      return;
+    }
+    const animation = Animated.timing(height, {
+      toValue: target,
+      duration: 190,
+      easing: Easing.inOut(Easing.ease),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [expanded, measured, height, reduced]);
+  return (
+    <View>
+      <View style={s.line}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Morning check-in saved"
+          accessibilityHint={
+            expanded ? "Hide ratings and note" : "Show ratings and note"
+          }
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((value) => !value)}
+          style={({ pressed }) => [s.toggle, pressed && { opacity: 0.65 }]}
+        >
+          <Text style={s.savedTitle}>Morning check-in</Text>
+          <Chevron expanded={expanded} />
+        </Pressable>
+        {edit && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit today’s morning check-in"
+            disabled={busy}
+            onPress={edit}
+            style={s.action}
+          >
+            <Text style={s.link}>Edit</Text>
+          </Pressable>
+        )}
+      </View>
+      <Animated.View
+        style={{ height, overflow: "hidden" }}
+        accessibilityElementsHidden={!expanded}
+        importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
+        pointerEvents={expanded ? "auto" : "none"}
+      >
+        {/* Measure at full width independently of the animated clipping height. */}
+        <View
+          style={s.details}
+          onLayout={({ nativeEvent }) =>
+            setMeasured(Math.ceil(nativeEvent.layout.height))
+          }
+        >
+          <Summary entry={entry} />
+        </View>
+      </Animated.View>
     </View>
   );
 }
@@ -105,34 +200,23 @@ function Card({ day, history }: { day: string; history: boolean }) {
   const saved = entry?.status === "saved";
   if (history && !entry && !error) return null;
   return (
-    <View style={history ? s.history : s.card}>
-      <View style={s.line}>
-        <Text style={[s.tag, history && s.historyTag]}>
-          {history ? "MORNING CHECK-IN" : "TODAY  /  MORNING CHECK-IN"}
-        </Text>
-        {saved && !history && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={edit}
-            hitSlop={10}
-          >
-            <Text style={s.link}>Edit</Text>
-          </Pressable>
-        )}
-      </View>
-      {error ? (
+    <View style={s.card}>
+      {saved ? (
+        <SavedCheckIn
+          entry={entry}
+          busy={busy}
+          edit={history ? undefined : edit}
+        />
+      ) : error ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => retry(attempt + 1)}
         >
           <Text style={s.small}>{error} Tap to retry.</Text>
         </Pressable>
-      ) : saved ? (
-        <Summary entry={entry} />
       ) : entry?.status === "skipped" ? (
         <View style={s.line}>
-          <Text style={s.small}>Skipped</Text>
+          <Text style={s.small}>Morning check-in skipped</Text>
           {!history && (
             <Pressable
               disabled={busy}
@@ -144,28 +228,32 @@ function Card({ day, history }: { day: string; history: boolean }) {
             </Pressable>
           )}
         </View>
+      ) : busy ? (
+        <View style={s.placeholder}>
+          <Skeleton loading variant="line" label="Loading morning check-in">
+            {null}
+          </Skeleton>
+        </View>
       ) : (
-        !busy && (
-          <>
-            <Text style={s.title}>How did you wake up?</Text>
-            <View style={s.line}>
-              <Pressable
-                accessibilityRole="button"
-                style={s.primary}
-                onPress={edit}
-              >
-                <Text style={s.dark}>Check in</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => persist({ status: "skipped" })}
-                style={s.action}
-              >
-                <Text style={s.small}>Skip for today</Text>
-              </Pressable>
-            </View>
-          </>
-        )
+        <>
+          <Text style={s.value}>How did you wake up?</Text>
+          <View style={s.line}>
+            <Pressable
+              accessibilityRole="button"
+              style={s.primary}
+              onPress={edit}
+            >
+              <Text style={s.dark}>Check in</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => persist({ status: "skipped" })}
+              style={s.action}
+            >
+              <Text style={s.small}>Skip for today</Text>
+            </Pressable>
+          </View>
+        </>
       )}
       {open && (
         <Modal
@@ -278,17 +366,23 @@ function Card({ day, history }: { day: string; history: boolean }) {
   );
 }
 const s = StyleSheet.create({
-  card: { backgroundColor: c.panel, borderRadius: 22, padding: 18, gap: 12 },
-  history: {
-    backgroundColor: c.background,
-    borderLeftColor: c.easier,
-    borderLeftWidth: 2,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 4,
-    gap: 10,
+  card: { ...dailyCard.card, justifyContent: "center" },
+  placeholder: { minHeight: 44, justifyContent: "center" },
+  savedTitle: { color: c.text, fontSize: 15, fontWeight: "600", flexShrink: 1 },
+  details: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingVertical: 6,
   },
-  historyTag: { color: c.easier },
+  toggle: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+    gap: 6,
+  },
   sheet: { flex: 1, backgroundColor: c.background },
   form: { padding: 22, gap: 18, paddingBottom: 52 },
   tag: {
@@ -309,9 +403,17 @@ const s = StyleSheet.create({
     gap: 10,
     flexWrap: "wrap",
   },
-  summary: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  stat: { width: "47%", gap: 3 },
-  note: { width: "100%", color: c.text, lineHeight: 20 },
+  summary: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 8 },
+  stat: { width: "47%", gap: 2 },
+  denominator: { color: c.muted, fontSize: 13, fontWeight: "400" },
+  quote: {
+    width: "100%",
+    marginTop: 4,
+    paddingLeft: 12,
+    borderLeftWidth: 2,
+    borderLeftColor: c.easier,
+  },
+  note: { color: c.text, lineHeight: 20 },
   field: { gap: 7 },
   scale: { flexDirection: "row", gap: 7 },
   choice: {
@@ -340,6 +442,11 @@ const s = StyleSheet.create({
     minHeight: 46,
     paddingHorizontal: 24,
   },
-  action: { minHeight: 44, justifyContent: "center", alignItems: "center" },
+  action: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   disabled: { opacity: 0.45 },
 });

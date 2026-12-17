@@ -14,7 +14,9 @@ For an earlier date under **Overview**, tap **Find similar mornings**. The app s
 
 Open **Data sources** below **Refresh data** in **Daily** to inspect the sleep intervals, individual HRV timestamps and values, Sleeping HR sample count, and sources for heart readings and workouts.
 
-Use **Refresh data** after new health readings. A morning check-in updates the report automatically. HealthKit comparisons keep the snapshot time. A later check-in can extend the ratings window only. Both cutoffs use local time and stop at noon. Tap a longer observation with a chevron to read the full text. Each result uses only earlier training history. Reopening a completed search can reuse its refined results until a refresh or a change to ratings or zones. See [personalized similarity](doc/adr/0005-personalized-morning-similarity.md) for scoring and missing data rules.
+In **Daily**, tap ⓘ beside the date to see the averages behind **vs usual**. Sleep uses minutes, HRV uses percent and resting heart rate uses bpm. Each comparison requires at least 14 eligible readings in the previous 28 days.
+
+Use **Refresh data** after new health readings. The time beside it shows when the app last read Apple Health, including when browsing earlier weeks. **Partial update** means some data could not be loaded. A morning check-in updates the report automatically. HealthKit comparisons keep the snapshot time. A later check-in can extend the ratings window only. Both cutoffs use local time and stop at noon. Tap a longer observation with a chevron to read the full text. Each result uses only earlier training history. Reopening a completed search can reuse its refined results until a refresh or a change to ratings or zones. See [personalized similarity](doc/adr/0005-personalized-morning-similarity.md) for scoring and missing data rules.
 
 For UI changes, follow the [everyday use principles](doc/product/target-diagram.md#everyday-use).
 
@@ -53,6 +55,8 @@ HRV is averaged over matched **days** with both readings at the selected horizon
 ## Morning check-in
 
 Rebuild the iOS development client after installing Expo SecureStore. Tap **Check in** without connecting Apple Health or the demo server. Rate energy, muscle soreness, motivation and feeling rested from 1 to 5. Higher soreness means more discomfort. Add up to 240 characters or leave the note empty.
+
+On **Daily**, find today's check-in between training load and the morning report. Saved entries start collapsed on all dates. Tap **Morning check-in** to see all four ratings and the original note. Only today has **Edit**. Earlier entries are read-only. Trends hides the check-in.
 
 Choose **Skip for today** to dismiss the prompt. **Check in now** reopens it. **Edit** lets you update or delete today's saved entry. Close and reopen the app to verify persistence. After loading the seven-day panel, select an earlier date to review a prior check-in. Only today's entry can be changed.
 
@@ -111,9 +115,9 @@ In refined morning matching, HR-based features that include estimated swims rece
 
 ### Recent training load
 
-In **Daily**, **7D Training Load** sums estimated points from the seven local calendar days before the selected date. The selected day is excluded. Compare a morning after a double session with the individual workout scores. The total is rounded once.
+In **Daily**, **Load · Previous 7 days** sums estimated points from the seven local calendar days before the selected date. The selected day is excluded. Compare a morning after a double session with the individual workout scores. The total is rounded once.
 
-**vs usual** compares this week with the mean of the four preceding, non-overlapping weeks. Each of the five weeks needs a recorded workout and a score for every recorded session. A missing profile, insufficient heart rate coverage or an unfinished session at midnight prevents a full comparison. A fraction such as **3/4 workouts** marks a subtotal. No recorded workouts means unknown load.
+The **4-week avg** compares this week with the mean of the four preceding, non-overlapping weeks. Each of the five weeks needs a recorded workout and a score for every recorded session. A missing profile, insufficient heart rate coverage or an unfinished session at midnight prevents a full comparison. A label such as **Based on 3 of 4 workouts** marks a subtotal. No recorded workouts means unknown load.
 
 Current zone settings apply to all dates. Saving zones recalculates the row. Complete prior windows contribute to similar morning rankings.
 

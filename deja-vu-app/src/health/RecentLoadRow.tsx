@@ -1,3 +1,5 @@
+import { weeklyLoadText } from "./overview";
+import { Skeleton } from "../Skeleton";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
@@ -45,44 +47,45 @@ export function RecentLoadRow({
 }: {
   load: RecentLoad | null | undefined;
 }) {
-  let detail = "Loading…";
-  if (load === null) detail = "Unavailable";
-  else if (load) {
-    const { week, change } = load;
-    if (!week.sessions) detail = "No workouts found";
-    else if (week.points === null) detail = "Check zones and HR data";
-    else {
-      const score = Math.round(week.points) + " pts";
-      if (!week.complete)
-        detail =
-          score + " · " + week.measured + "/" + week.sessions + " workouts";
-      else if (change === null) detail = score;
-      else
-        detail =
-          score + " · " + (change > 0 ? "+" : "") + change + "% vs usual";
-      if (week.estimated || (change !== null && load.estimatedChange))
-        detail += " · Estimated";
-    }
-  }
+  const summary = load === undefined ? null : weeklyLoadText(load);
   return (
     <View style={s.row}>
-      <Text style={s.label}>7D TRAINING LOAD</Text>
-      <Text style={s.value}>{detail}</Text>
+      <View style={s.heading}>
+        <Text style={s.label}>LOAD · PREVIOUS 7 DAYS</Text>
+        {!!summary?.score && <Text style={s.value}>{summary.score}</Text>}
+      </View>
+      {!summary ? (
+        <View style={{ minHeight: 16, justifyContent: "center" }}>
+          <Skeleton
+            loading
+            variant="line"
+            label="Loading seven-day training load"
+          >
+            {null}
+          </Skeleton>
+        </View>
+      ) : summary.detail ? (
+        <Text style={s.detail}>{summary.detail}</Text>
+      ) : null}
     </View>
   );
 }
 const s = StyleSheet.create({
   row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
     gap: 6,
     marginTop: 8,
     paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: c.tileEdge,
   },
+  heading: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  detail: { color: c.muted, fontSize: 13, lineHeight: 18 },
   label: {
     color: c.muted,
     fontSize: 11,
@@ -91,7 +94,7 @@ const s = StyleSheet.create({
   },
   value: {
     color: c.text,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },

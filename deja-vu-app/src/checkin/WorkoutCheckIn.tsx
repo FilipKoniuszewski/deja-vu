@@ -1,3 +1,4 @@
+import { Skeleton } from "../Skeleton";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -91,7 +92,7 @@ function WorkoutNote({ note }: { note: string }) {
 }
 
 export function WorkoutCheckIn({ session }: { session: Session }) {
-  const [entry, setEntry] = useState<Feedback | null>(null);
+  const [entry, setEntry] = useState<Feedback | null>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
@@ -153,6 +154,14 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
       >
         <Text style={s.link}>Couldn’t read feedback. Tap to retry.</Text>
       </Pressable>
+    );
+  if (entry === undefined)
+    return (
+      <View style={[s.wrap, { minHeight: 44, justifyContent: "center" }]}>
+        <Skeleton loading variant="line" label="Loading workout feedback">
+          {null}
+        </Skeleton>
+      </View>
     );
   return (
     <View style={rating ? s.ratedWrap : s.wrap}>
@@ -445,8 +454,16 @@ const s = StyleSheet.create({
   pencil: { height: 17, width: 17, tintColor: c.muted },
   noteBlock: { gap: 2, paddingHorizontal: 2 },
   note: { fontSize: 14, lineHeight: 20, color: c.muted },
-  noteToggle: { alignSelf: "flex-start", paddingVertical: 6 },
-  noteLink: { color: c.accentText, fontWeight: "600", fontSize: 13 },
+  noteToggle: {
+    alignSelf: "flex-start",
+    minHeight: 32,
+    justifyContent: "center",
+  },
+  noteLink: {
+    color: c.accentText,
+    fontWeight: "600",
+    fontSize: 13,
+  },
   wrap: { borderTopColor: c.divider, borderTopWidth: 1, marginTop: 4 },
   row: {
     flexDirection: "row",

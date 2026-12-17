@@ -15,3 +15,11 @@ export const colors = {
   text: "#F4F6FA",
   muted: "#B0BECB",
 } as const;
+
+// Load colors encode relative effort without judging recovery.
+export const loadColors = {
+  "Low load": "#C4DDF6",
+  "Typical load": colors.easier,
+  "High load": "#559FE9",
+  "No workouts found": colors.muted,
+} as const;

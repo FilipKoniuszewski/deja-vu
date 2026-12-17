@@ -394,6 +394,7 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
               <Chart {...props} metric="resting" />
               <Skeleton
                 loading={estimates === undefined}
+                variant="chart"
                 label="Loading VO₂ max"
               >
                 {estimates === null ? (

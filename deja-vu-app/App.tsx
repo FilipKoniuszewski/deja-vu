@@ -1,4 +1,4 @@
-import { MorningCheckIn } from "./src/checkin/MorningCheckIn";
+import { Skeleton } from "./src/Skeleton";
 import { colors } from "./src/colors";
 import { HealthPanel } from "./src/health/HealthPanel";
 import { visibleBottom } from "./src/health/dayNavigation";
@@ -84,7 +84,6 @@ export default function App() {
         accessibilityRole="header"
         accessibilityLabel="Déjà Vu"
       />
-      <MorningCheckIn />
       <HealthPanel onTabChange={() => setMinHeight(bottom.current)} />
       {showDemo && (
         <>
@@ -103,7 +102,9 @@ export default function App() {
                 </Text>
               </Pressable>
             ) : (
-              <Text style={s.body}>Comparing mornings…</Text>
+              <Skeleton loading variant="report" label="Comparing mornings">
+                {null}
+              </Skeleton>
             )
           ) : (
             <>

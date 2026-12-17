@@ -1,7 +1,17 @@
-import { dailyEnabled, enableDaily, shouldAdvanceDaily } from "./dailyStartup";
+import { Skeleton } from "../Skeleton";
+import { Chevron } from "../Chevron";
+import {
+  dailyEnabled,
+  enableDaily,
+  shouldAdvanceDaily,
+  refreshLabel,
+} from "./dailyStartup";
+import { useReducedMotion } from "../useReducedMotion";
+import { useToday } from "../useToday";
 import { RecentLoadRow, useRecentLoad } from "./RecentLoadRow";
 import type { RecentLoad } from "./recentLoad";
-import { changePercent } from "./baseline";
+import { baselineDays } from "./baseline";
+import { overviewComparison } from "./overview";
 import type { TrendDay } from "./trends";
 import { WorkoutHeart } from "../health/WorkoutHeart";
 import { DateNavigator } from "./DateNavigator";
@@ -14,7 +24,14 @@ import { MorningCheckIn } from "../checkin/MorningCheckIn";
 import { pageAtOffset, workoutIndicator } from "./dayNavigation";
 import { colors } from "../colors";
 import Constants from "expo-constants";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   AppState,
@@ -38,14 +55,17 @@ const formatDay = new Intl.DateTimeFormat("en-GB", {
 });
 
 function Workouts({ sessions }: { sessions: Day["workouts"] }) {
-  if (!sessions) return <Text style={s.note}>Workouts unavailable</Text>;
-  if (!sessions.length) return <Text style={s.note}>No workouts found</Text>;
   return (
     <View style={s.training}>
-      <Text style={s.tag}>
-        {sessions.length} {sessions.length === 1 ? "WORKOUT" : "WORKOUTS"}
+      <Text accessibilityRole="header" style={s.tag}>
+        {sessions?.length
+          ? sessions.length + (sessions.length === 1 ? " WORKOUT" : " WORKOUTS")
+          : "WORKOUTS"}
       </Text>
-      {sessions.map((item) => (
+      {!sessions?.length && (
+        <Text style={s.note}>{workoutIndicator(sessions?.length).label}</Text>
+      )}
+      {sessions?.map((item) => (
         <View key={item.id} style={s.session}>
           <View style={s.line}>
             <Text style={s.label}>
@@ -226,9 +246,14 @@ function DayPager({
   const target = heights[current];
   const height = useRef(new Animated.Value(0)).current;
   const [measured, setMeasured] = useState(false);
-  useEffect(() => {
+  const reduced = useReducedMotion();
+  const lastPage = useRef(current);
+  useLayoutEffect(() => {
     if (!target) return;
-    if (!measured) {
+    const switched = lastPage.current !== current;
+    lastPage.current = current;
+    // Follow inline reveals directly instead of starting another animation per frame.
+    if (!measured || !switched || reduced) {
       height.setValue(target);
       setMeasured(true);
       return;
@@ -240,7 +265,7 @@ function DayPager({
     });
     animation.start();
     return () => animation.stop();
-  }, [target, measured, height]);
+  }, [target, measured, height, current, reduced]);
 
   function select(index: number) {
     onSelect(days[index].date);
@@ -353,31 +378,15 @@ function DayPager({
 }
 
 function Comparison({
-  mean,
-  value,
-  unit,
+  comparison,
 }: {
-  mean: number | null;
-  value: number | null;
-  unit: "ms" | "bpm" | "sleep";
+  comparison: ReturnType<typeof overviewComparison>;
 }) {
-  if (mean === null) return null;
-  const rounded = Math.round(mean);
-  const avg =
-    unit === "sleep"
-      ? Math.floor(rounded / 60) + "h " + (rounded % 60) + "m"
-      : Math.round(mean * 10) / 10 + " " + unit;
-  const change = changePercent(value, mean);
+  if (!comparison) return null;
   return (
-    <View style={s.comparison}>
-      <Text style={s.average}>28D avg {avg}</Text>
-      {change !== null && (
-        <Text style={s.change}>
-          {change > 0 ? "+" : ""}
-          {change}%
-        </Text>
-      )}
-    </View>
+    <Text style={s.average}>
+      <Text style={s.change}>{comparison.difference}</Text> vs usual
+    </Text>
   );
 }
 
@@ -421,11 +430,14 @@ function DataSources({ day }: { day: Day }) {
         onPress={() => setOpen(!open)}
         style={{
           minHeight: 44,
+          flexDirection: "row",
+          gap: 6,
           justifyContent: "center",
           alignItems: "center",
         }}
       >
-        <Text style={s.note}>Data sources {open ? "−" : "+"}</Text>
+        <Text style={[s.note, { flexShrink: 1 }]}>Data sources</Text>
+        <Chevron expanded={open} />
       </Pressable>
       {open &&
         lines.map((line, i) => (
@@ -447,27 +459,63 @@ const DayRow = memo(function DayRow({
   load: RecentLoad | null | undefined;
 }) {
   const { date, minutes, hrv, resting, partial } = day;
+  const [showAverages, setShowAverages] = useState(false);
+  const sleep = overviewComparison(minutes, day.baseline.minutes, "sleep");
+  const variability = overviewComparison(
+    partial ? null : hrv,
+    day.baseline.hrv,
+    "ms",
+  );
+  const heart = overviewComparison(resting, day.baseline.resting, "bpm");
+  const averages = [
+    sleep && "Sleep · " + sleep.average,
+    variability && "HRV · " + variability.average,
+    heart && "Resting HR · " + heart.average,
+  ].filter(Boolean);
   return (
     <View style={s.row}>
       <View style={s.line}>
-        <Text accessibilityRole="header" style={s.date}>
-          {formatDay.format(date)}
-        </Text>
-        <Text style={s.label}>
-          {minutes === null
-            ? "No sleep data"
-            : Math.floor(minutes / 60) + " h " + (minutes % 60) + " min"}
-        </Text>
-      </View>
-      <View style={s.line}>
-        <Comparison value={minutes} mean={day.baseline.minutes} unit="sleep" />
-        {minutes !== null && (
-          <Text style={s.note}>
-            Sleeping HR · {day.sleeping === null ? "—" : day.sleeping + " bpm"}
+        <View>
+          <View style={s.dayHeading}>
+            <Text
+              accessibilityRole="header"
+              style={[s.date, { flexShrink: 1 }]}
+            >
+              {formatDay.format(date)}
+            </Text>
+            {averages.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Previous ${baselineDays}-day averages`}
+                accessibilityState={{ expanded: showAverages }}
+                onPress={() => setShowAverages(!showAverages)}
+                hitSlop={8}
+                style={({ pressed }) => [s.info, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={{ fontSize: 18, color: colors.muted }}>ⓘ</Text>
+              </Pressable>
+            )}
+          </View>
+          {minutes !== null && (
+            <Text style={s.note}>
+              Sleeping HR ·{" "}
+              {day.sleeping === null ? "—" : day.sleeping + " bpm"}
+            </Text>
+          )}
+        </View>
+        <View style={s.sleep}>
+          <Text style={s.label}>
+            {minutes === null
+              ? "No sleep data"
+              : "Sleep · " +
+                Math.floor(minutes / 60) +
+                " h " +
+                (minutes % 60) +
+                " min"}
           </Text>
-        )}
+          <Comparison comparison={sleep} />
+        </View>
       </View>
-
       <View style={s.line}>
         <View style={s.metric}>
           <View style={s.metricHeading}>
@@ -479,11 +527,7 @@ const DayRow = memo(function DayRow({
             <Text style={s.tag}>HRV{partial ? " · PARTIAL" : ""}</Text>
           </View>
           <Text style={s.value}>{hrv === null ? "—" : hrv + " ms"}</Text>
-          <Comparison
-            value={partial ? null : hrv}
-            mean={day.baseline.hrv}
-            unit="ms"
-          />
+          <Comparison comparison={variability} />
         </View>
         <View style={s.metric}>
           <View style={s.metricHeading}>
@@ -497,9 +541,15 @@ const DayRow = memo(function DayRow({
           <Text style={s.value}>
             {resting === null ? "—" : resting + " bpm"}
           </Text>
-          <Comparison value={resting} mean={day.baseline.resting} unit="bpm" />
+          <Comparison comparison={heart} />
         </View>
       </View>
+      {showAverages && averages.length > 0 && (
+        <View style={s.averages}>
+          <Text style={s.label}>Your {baselineDays}-day averages</Text>
+          <Text style={s.note}>{averages.join("\n")}</Text>
+        </View>
+      )}
       <RecentLoadRow load={load} />
       <MorningCheckIn date={date} />
       <SimilarMornings day={day} load={load} active={active} />
@@ -517,17 +567,22 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [mode, setMode] = useState<"Daily" | "Trends">("Daily");
   const dailyRow = rows.find((row) => row.date === selected) ?? rows[0];
+  const [starting, setStarting] = useState(supported);
   const started = useRef(false);
-  const loadedAt = useRef<Date | undefined>(undefined);
+  const [loadedAt, setLoadedAt] = useState<Date>();
+  const today = useToday();
   useEffect(() => {
     if (!supported) return;
     let cancelled = false;
     dailyEnabled()
       .then((enabled) => {
         if (enabled && !cancelled && !started.current)
-          void load(undefined, undefined, true);
+          return load(undefined, undefined, true);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setStarting(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -537,12 +592,12 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
     const sub = AppState.addEventListener("change", (state) => {
       if (
         state === "active" &&
-        shouldAdvanceDaily(selected, loadedAt.current, new Date())
+        shouldAdvanceDaily(selected, loadedAt, new Date())
       )
         void load(undefined, undefined, true);
     });
     return () => sub.remove();
-  }, [loading, mode, selected, data]);
+  }, [loading, mode, selected, data, loadedAt]);
   async function load(end?: number, target?: number, automatic = false) {
     if (loading) return;
     started.current = true;
@@ -564,7 +619,7 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
         )
           void enableDaily().catch(() => {});
         // Historical HealthKit snapshots use the selected date as their cutoff.
-        loadedAt.current = new Date();
+        setLoadedAt(new Date());
         setRevision((v) => v + 1);
         setData(result);
         setSelected(target ?? result.rows[0].date);
@@ -623,6 +678,10 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
           selected={selected}
           onSelect={setSelected}
         />
+      ) : loading ? (
+        <Skeleton loading variant="overview" label="Reading Apple Health">
+          {null}
+        </Skeleton>
       ) : (
         <Text style={s.note}>
           {supported
@@ -630,32 +689,56 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
             : "Open the iOS development build on your iPhone to read Apple Health."}
         </Text>
       )}
+      {!rows.length && !starting && !loading && <MorningCheckIn />}
       {!!message && (
         <Text accessibilityLiveRegion="polite" style={s.note}>
           {message}
         </Text>
       )}
-      {supported && (
-        <Pressable
-          accessibilityRole="button"
-          disabled={loading}
-          onPress={() => load(rows[0]?.date, selected ?? undefined)}
-          style={s.button}
-        >
-          <Text
-            style={[
-              s.tag,
-              { color: colors.background, fontSize: 12, fontWeight: "800" },
-            ]}
+      {supported &&
+        (rows.length && loadedAt ? (
+          <View style={s.refreshRow}>
+            <Text style={s.note}>
+              {refreshLabel(loadedAt, today, !!data?.failed.length)}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: loading, disabled: loading }}
+              disabled={loading}
+              onPress={() => load(rows[0].date, selected ?? undefined)}
+              style={({ pressed }) => [
+                s.refreshAction,
+                pressed && { opacity: 0.65 },
+              ]}
+            >
+              <Text
+                style={[
+                  s.label,
+                  { color: loading ? colors.muted : colors.accentText },
+                ]}
+              >
+                {loading ? "Refreshing…" : "Refresh data"}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy: loading, disabled: loading }}
+            disabled={loading}
+            onPress={() => load()}
+            style={s.button}
           >
-            {loading
-              ? "READING…"
-              : rows.length
-                ? "REFRESH DATA"
-                : "READ HEALTH DATA"}
-          </Text>
-        </Pressable>
-      )}
+            <Text
+              style={[
+                s.tag,
+                { color: colors.background, fontSize: 12, fontWeight: "800" },
+              ]}
+            >
+              {loading ? "READING…" : "READ HEALTH DATA"}
+            </Text>
+          </Pressable>
+        ))}
       {mode === "Daily" && dailyRow && (
         <DataSources key={dailyRow.date} day={dailyRow} />
       )}
@@ -710,11 +793,23 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   metricIcon: { width: 18, height: 18, tintColor: colors.muted },
-  comparison: {
+  dayHeading: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
-    columnGap: 6,
+    alignSelf: "flex-start",
+  },
+  info: {
+    minWidth: 32,
+    minHeight: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sleep: { paddingTop: 5, gap: 6, alignItems: "flex-end", marginLeft: "auto" },
+  averages: {
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
   },
   average: { fontSize: 12, color: colors.muted, lineHeight: 17 },
   change: {
@@ -791,6 +886,16 @@ const s = StyleSheet.create({
   },
   selectedText: { color: colors.background },
   date: { fontSize: 18, fontWeight: "700", color: colors.text },
+  refreshRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.tileEdge,
+  },
+  refreshAction: { minHeight: 44, justifyContent: "center" },
   button: {
     alignItems: "center",
     padding: 15,

@@ -169,7 +169,6 @@ export function FamiliarMornings({
         style={[s.line, { minHeight: 44 }]}
       >
         <Text style={s.blue}>{expanded ? "Hide day" : "View day"}</Text>
-        <Text style={s.blue}>{expanded ? "−" : "+"}</Text>
       </Pressable>
       {expanded && (
         <View style={{ gap: 9 }}>

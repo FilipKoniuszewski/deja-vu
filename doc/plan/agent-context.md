@@ -61,7 +61,7 @@ This illustrates the tone and hierarchy. The date, numbers and narrative are inv
 
 Aim for a restrained, athletic, premium feel. WHOOP, Athlytic, Apple Health, Strava and Oura are references for quality. Keep Déjà Vu's own identity, existing mark without a wordmark or background, [palette](../../deja-vu-app/src/colors.ts), dark panels, typography and spacing. The cyclist background was intentionally removed.
 
-- Use subtle separators, generous spacing and clear hierarchy. Historical morning check-ins have blue accents. Workout feedback has orange accents. Maintain legibility at larger text sizes and use accessible labels.
+- Use subtle separators, generous spacing and clear hierarchy. Morning notes have blue accents. Check-in chevrons stay neutral on all dates. Workout feedback has orange accents. Maintain legibility at larger text sizes and use accessible labels.
 - Keep day swiping smooth. Preserve the selected date and scroll position across Daily and Trends. Keep existing content visible during refresh. Use the shared [Skeleton](../../deja-vu-app/src/Skeleton.tsx) when delayed content would move the layout. Respect reduced motion.
 - Show a weekday with every historical date. Training routines vary by weekday. Show signed differences relative to the selected morning, including zero. Omit missing comparisons.
 - Keep score breakdowns, match diagnostics, Data quality panels and technical HRV explanations out of everyday views. They were deliberately removed. Show actionable data issues when they materially affect interpretation. Data sources is available below Refresh data.

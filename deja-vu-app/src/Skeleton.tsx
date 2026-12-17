@@ -18,7 +18,11 @@ export function Skeleton({
     | "trends"
     | "search"
     | "workout"
-    | "title";
+    | "title"
+    | "line"
+    | "report"
+    | "chart"
+    | "overview";
 }) {
   const gap = {
     metric: 5,
@@ -28,6 +32,10 @@ export function Skeleton({
     search: 14,
     workout: 9,
     title: 0,
+    line: 0,
+    report: 0,
+    chart: 0,
+    overview: 0,
   }[variant];
   const opacity = useRef(new Animated.Value(loading ? 0.65 : 1)).current;
   const motion = useRef(false);
@@ -81,9 +89,38 @@ export function Skeleton({
           style={{ gap: 9 }}
         >
           {variant === "title" ? (
-            <View
-              style={[s.bar, { width: "44%", height: 16, alignSelf: "center" }]}
-            />
+            <View style={[s.bar, { width: "40%", height: 16 }]} />
+          ) : variant === "line" ? (
+            <View style={[s.bar, { width: "64%", height: 12 }]} />
+          ) : variant === "overview" ? (
+            <View style={{ gap: 16 }}>
+              <View style={[s.bar, { height: 44, opacity: 0.6 }]} />
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {Array.from({ length: 7 }, (_, i) => (
+                  <View key={i} style={[s.bar, { flex: 1, height: 54 }]} />
+                ))}
+              </View>
+              <View style={[s.bar, { width: "45%", height: 18 }]} />
+              <View style={{ flexDirection: "row", gap: 12 }}>
+                <View style={[s.bar, { flex: 1, height: 68 }]} />
+                <View style={[s.bar, { flex: 1, height: 68 }]} />
+              </View>
+            </View>
+          ) : variant === "report" ? (
+            <View style={{ gap: 10 }}>
+              <View style={[s.bar, { width: "72%", height: 14 }]} />
+              <View
+                style={[s.bar, { width: "32%", height: 16, marginTop: 10 }]}
+              />
+              <View style={s.bar} />
+              <View style={[s.bar, { width: "90%" }]} />
+              <View style={[s.bar, { width: "58%" }]} />
+              <View
+                style={[s.bar, { width: "75%", height: 14, marginTop: 10 }]}
+              />
+            </View>
+          ) : variant === "chart" ? (
+            <ChartPlaceholder />
           ) : variant === "zones" ? (
             <View style={{ gap: 18, paddingVertical: 6 }}>
               <View
@@ -113,11 +150,7 @@ export function Skeleton({
             <View style={{ gap: 16, minHeight: 450 }}>
               <View style={[s.bar, { width: "36%", height: 18 }]} />
               {["hrv", "resting", "vo2"].map((key) => (
-                <View key={key} style={{ gap: 12, paddingTop: 14 }}>
-                  <View style={[s.bar, { width: "32%" }]} />
-                  <View style={[s.bar, { width: "45%", height: 24 }]} />
-                  <View style={[s.bar, { height: 112, opacity: 0.55 }]} />
-                </View>
+                <ChartPlaceholder key={key} />
               ))}
             </View>
           ) : variant === "search" ? (
@@ -173,6 +206,16 @@ export function Skeleton({
         children
       )}
     </Animated.View>
+  );
+}
+
+function ChartPlaceholder() {
+  return (
+    <View style={{ gap: 12, paddingTop: 14 }}>
+      <View style={[s.bar, { width: "32%" }]} />
+      <View style={[s.bar, { width: "45%", height: 24 }]} />
+      <View style={[s.bar, { height: 112, opacity: 0.55 }]} />
+    </View>
   );
 }
 

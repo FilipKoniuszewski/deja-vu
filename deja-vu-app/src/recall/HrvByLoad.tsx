@@ -1,3 +1,4 @@
+import { Chevron } from "../Chevron";
 import { BaselineComparison } from "./BaselineComparison";
 import { baselineDetail } from "./baselineContext";
 import { useState } from "react";
@@ -9,19 +10,19 @@ import {
   View,
 } from "react-native";
 import { Skeleton } from "../Skeleton";
-import { colors as c } from "../colors";
+import { colors as c, loadColors } from "../colors";
 import type { DailyPreview } from "./dailyReport";
 import { morningDate } from "./morningDifferences";
 import { loadDate, loadPercentages, pairedChange } from "./loadDisplay";
-import { Chevron, useReportMotion } from "./ReportControls";
+import { useReportMotion } from "./ReportControls";
 
 type Groups = NonNullable<DailyPreview["byLoad"]>;
 type Group = Groups[number];
 const labels = {
-  "Low load": ["Low", c.improved],
-  "Typical load": ["Typical", c.easier],
-  "High load": ["High", c.accentText],
-  "No workouts found": ["No recorded workout", c.muted],
+  "Low load": "Low",
+  "Typical load": "Typical",
+  "High load": "High",
+  "No workouts found": "No recorded workout",
 } as const;
 
 function Dates({
@@ -192,7 +193,7 @@ export function HrvByLoad({ groups }: { groups: Groups }) {
         }}
       >
         <Text style={[s.title, s.grow]}>HRV by load</Text>
-        <Chevron direction={open ? "up" : "down"} />
+        <Chevron expanded={open} />
       </Pressable>
       {open && (
         <View style={{ paddingBottom: 12 }}>
@@ -222,7 +223,7 @@ export function HrvByLoad({ groups }: { groups: Groups }) {
           )}
           {groups.map((group, index) => {
             const { name, label, pairs, estimated, value } = group;
-            const [title, color] = labels[name];
+            const title = labels[name];
             const shown = selected === name;
             const change = percentages?.[index] ?? value.replace("-", "−");
             return (
@@ -257,7 +258,9 @@ export function HrvByLoad({ groups }: { groups: Groups }) {
                 >
                   <View style={[s.row, s.grow, stacked && s.stack]}>
                     <View style={[s.label, !stacked && s.grow]}>
-                      <View style={[s.dot, { backgroundColor: color }]} />
+                      <View
+                        style={[s.dot, { backgroundColor: loadColors[name] }]}
+                      />
                       <View style={{ flexShrink: 1, gap: 3 }}>
                         <Text style={s.labelText}>{title}</Text>
                         <Text style={s.note}>{pairs.length} days</Text>
@@ -267,7 +270,7 @@ export function HrvByLoad({ groups }: { groups: Groups }) {
                       {change}
                     </Text>
                   </View>
-                  <Chevron direction={shown ? "up" : "right"} />
+                  <Chevron expanded={shown} />
                 </Pressable>
                 {shown && (
                   <Dates
