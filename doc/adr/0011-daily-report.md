@@ -1,8 +1,16 @@
 # The Daily morning report
 
-[All decisions](README.md) · **ADR 0011** · Accepted for iPhone evaluation
+[All decisions](README.md) · **ADR 0011**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted for iPhone evaluation | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Show a local summary for today. Start historical searches on request and reuse completed work.
+
+## Context
+
+The athlete needs a useful first summary before workout metadata and longer comparisons finish loading. Changing dates or editing a check-in can invalidate an in-flight search.
 
 ## Decision
 
@@ -73,6 +81,11 @@ Cancel pending batches when leaving the active page. Discard in-flight results a
 
 ## Consequences
 
+### Easier
+
+- Daily can show an early summary without sending reports or personal records to a server.
+
+### Harder
+
 - Reserve space during loading. Training and The next morning expand only when text exceeds four scaled lines. Keep their supporting dates and sessions in Explore similar mornings.
-- Keep ranking refinement, full comparisons and personal notes in details. Earlier days search on request.
-- Verify cold launch and check-in latency on iPhone. No report or personal record goes to the server.
+- Keep ranking refinement, full comparisons and personal notes in details. Earlier days search on request. Verify cold launch and check-in latency on iPhone.

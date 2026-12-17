@@ -1,10 +1,22 @@
 # Report feedback and training examples
 
-[All decisions](README.md) · **ADR 0016** · Planned · 2026-12-17
+[All decisions](README.md) · **ADR 0016**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Planned | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Let the athlete rate a specific AI report once. Keep useful examples available for review on the phone.
 
-## Interaction
+## Context
+
+An athlete may find a report useful, disagree with it or prefer to skip feedback. A future writing trial needs to distinguish those outcomes and identify exactly which report was shown.
+
+## Decision
+
+This decision describes a future feature. [Daily](0011-daily-report.md) currently generates local summaries. No feedback database or model training runs in the app.
+
+### Interaction
 
 Place a single quiet row below a generated daily report. Use native accessible controls with the labels below. Keep the report readable without answering.
 
@@ -16,7 +28,7 @@ Place a single quiet row below a generated daily report. Use native accessible c
 
 Leaving the screen unanswered records no choice. A dismissal applies to that report version only. The local fallback has no model feedback row.
 
-## Local record
+### Local record
 
 - **Identity** · Key the response by immutable report version. Reopening or tapping twice cannot duplicate the example. Regeneration produces a separate version.
 - **Useful** · Retain the displayed text, minimal input snapshot, context version, model and prompt version together. Exclude notes, raw HealthKit records and workout identifiers. The snapshot can still contain sensitive information.
@@ -24,8 +36,11 @@ Leaving the screen unanswered records no choice. A dismissal applies to that rep
 
 ## Consequences
 
-A positive vote signals usefulness. It does not certify accuracy or authorize export. Review [the training plan](../plan/report-feedback.md) before selecting examples. Include difficult cases and reviewed corrections to avoid learning only from popular answers.
+### Easier
 
-Personal examples stay on the phone by default. Before any export, define consent, deletion, retention, access and transport under [ADR 0002](0002-mobile-bff.md). Require separate permission for training use.
+- A positive vote identifies a useful example for review. Personal examples stay on the phone by default.
 
-This decision describes a future feature. [Daily](0011-daily-report.md) currently generates local summaries. No feedback database or model training runs in the app.
+### Harder
+
+- A vote cannot certify accuracy or authorize export. Include difficult cases and reviewed corrections in [the training plan](../plan/report-feedback.md) to avoid learning only from popular answers.
+- Before any export, define consent, deletion, retention, access and transport under [ADR 0002](0002-mobile-bff.md). Require separate permission for training use.

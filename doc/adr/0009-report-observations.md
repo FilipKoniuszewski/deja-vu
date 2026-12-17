@@ -1,16 +1,20 @@
 # Selecting report observations
 
-[All decisions](README.md) · **ADR 0009** · Provisional
+[All decisions](README.md) · **ADR 0009**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Provisional | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Choose up to three observations by evidence coverage. Keep the matched dates fixed.
-
-[Report v3.1](../../deja-vu-app/src/recall/reportObservations.ts) is used by the v3.3 preview. The expanded preview supplies no load classifications so its content stays stable when optional analysis loads additional history.
-
-[Daily](0011-daily-report.md) separately supplies eligible load groups and may therefore choose a different context for the same dates.
 
 ## Context
 
 Several groupings can describe the same dates. Picking the largest change can favor a small group. A user with few ratings can still have extensive heart readings.
+
+[Report v3.1](../../deja-vu-app/src/recall/reportObservations.ts) is used by the v3.3 preview. The expanded preview supplies no load classifications so its content stays stable when optional analysis loads additional history.
+
+[Daily](0011-daily-report.md) separately supplies eligible load groups and may therefore choose a different context for the same dates.
 
 ## Decision
 
@@ -32,7 +36,7 @@ Require three rated sessions on at least two dates within one intensity. Rank by
 
 Include feeling rested with three pairs. Fill remaining places with heart metrics with at least three pairs each, by descending pair count and HRV first on ties. Keep the raw mean change, including zero. Suppress unsupported sections. No single-date anecdote is generated.
 
-## Shared workout observation
+### Shared workout observation
 
 Daily and details use the same [workout observation](../../deja-vu-app/src/recall/trainingSummary.ts). Count distinct rated sessions and distinct local dates in the selected intensity. Keep the distributions of satisfaction and difficulty, plus the number of sessions rated both satisfied and harder than expected.
 
@@ -44,7 +48,7 @@ Daily scores rated sessions only. Its total classified sessions in the band and 
 
 An unavailable rating may reflect a skipped, legacy, missing or unreadable entry. Do not infer dissatisfaction. Keep the local observation in memory for the current ranking and feedback revision.
 
-## Shared HRV observation
+### Shared HRV observation
 
 Daily and the detailed preview use the same local [HRV observation](../../deja-vu-app/src/recall/hrvObservation.ts) after each has selected its own group. All-match summaries use the same function with the full set.
 
@@ -54,7 +58,7 @@ Preserve unrounded values until display. A missing [prior average](0012-hrv-reco
 
 The observation contains local dates and measurements. It is an in-memory calculation with no persistence or transmission. The [synthetic example](../../deja-vu-app/src/recall/__tests__/hrvObservation.test.js) verifies agreement when Daily and details select the same dates.
 
-## Shared feeling-rested observation
+### Shared feeling-rested observation
 
 Daily and the detailed preview use the same [feeling-rested observation](../../deja-vu-app/src/recall/reportObservations.ts) after context selection. Count only days in that group whose exact follow-up precedes the reference date. The number of complete pairs plus unpaired days equals that count.
 
@@ -66,7 +70,7 @@ Three pairs still unlock a sentence. A strict majority determines direction. Kee
 
 The detailed preview renders recovery evidence directly from the paired values used for each observation, including resting HR and HRV. This local snapshot adds no storage or reads. Compare reports only for matching contexts, horizons and dates.
 
-## Morning rating evidence
+### Morning rating evidence
 
 Use one [rating observation](../../deja-vu-app/src/recall/recovery.ts) per field for energy, muscle soreness, motivation and feeling rested. Keep each pair's raw later score minus its earlier score. Only muscle soreness interprets a negative change as improvement.
 
@@ -74,7 +78,7 @@ Derive the displayed counts from the same pairs. Keep zero differences, local da
 
 The detailed report keeps all four observations for all matches and each eligible load group. Its existing load summary and the Daily headline still use feeling rested. Additional fields do not affect selection, thresholds or ranking. Compare physiological and subjective changes on shared date pairs only.
 
-## Joint HRV and morning ratings
+### Joint HRV and morning ratings
 
 Daily and the detailed report attach [joint evidence](../../deja-vu-app/src/recall/jointRecovery.ts) to eligible HRV observations in the selected context. Require the same group, horizon, matched date and follow-up date. Compare each rating separately.
 
@@ -86,7 +90,7 @@ Use unrounded values. Missing baselines exclude only the relative comparison. Re
 
 These counts describe co-occurrence. Higher HRV does not establish better recovery. Even two eligible summaries can share fewer than three pairs. Keep joint counts internal. No new reads, ranking inputs, UI or transmission.
 
-## Report eligibility
+### Report eligibility
 
 [Assess each observation](../../deja-vu-app/src/recall/reportQuality.ts) on demand before generating future report copy. These provisional editorial rules do not measure statistical significance or change the current preview. Keep reasons internal.
 
@@ -105,6 +109,11 @@ For workouts use rated sessions over classified sessions of that intensity. Dail
 
 ## Consequences
 
-Render the selected context alongside recovery text and each metric's own denominator. The underlying dates can differ, even in one group. Do not describe a joint occurrence without checking the intersection.
+### Easier
 
-Keep estimated loads identifiable. A broader count group may win over a narrower load group. This prioritizes coverage and needs evaluation on device. These historical summaries cannot establish causation or forecast a specific session.
+- The report can show useful evidence even with few ratings. Render the selected context and each metric’s own denominator.
+
+### Harder
+
+- Dates can differ even within one group. Check the intersection before describing co-occurrence and keep estimated loads identifiable.
+- A broader count group may win over a narrower load group. Evaluate this coverage trade-off on device. Historical summaries cannot establish causation or forecast a specific session.

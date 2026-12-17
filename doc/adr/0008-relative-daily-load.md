@@ -1,6 +1,10 @@
 # Relative daily training load
 
-[All decisions](README.md) · **ADR 0008** · Accepted for on-device evaluation
+[All decisions](README.md) · **ADR 0008**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted for on-device evaluation | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Compare each training day with its preceding 42 local days. Require at least 12 fully scored days.
 
@@ -40,14 +44,19 @@ When re-reading matched sessions, require the same UUIDs on the same local start
 
 In Daily date details reuse the preceding seven local dates from the same history for a recorded load total. Require at least one scored session and no incomplete training day in that week. Exclude the matched date. This detail does not change the six-week classification.
 
-## Consequences
-
-The result describes relative recorded workload. It cannot establish training adaptation or readiness. For example, 180 points falls above an upper quartile of 160 and within a later range of 140–220.
-
-Changes to sport zone settings can reclassify historical days. Missing sessions or uneven sensor coverage can bias both the totals and comparison limits.
-
 ### Loading and reuse
 
 In details, read additional history on opening the tab. Today's [Daily report](0011-daily-report.md) also checks load after its initial observations, when paired workout days could match or exceed the count group’s coverage or support two HRV groups in the [Daily comparison](0011-daily-report.md).
 
 Reuse matched records and cached session scores, cancel pending batches on exit and retain completed classifications across horizon changes. All calculations stay on the phone. See [dailyLoad.ts](../../deja-vu-app/src/recall/dailyLoad.ts).
+
+## Consequences
+
+### Easier
+
+- Labels adapt to recorded history. For example, 180 points falls above an upper quartile of 160 and within a later range of 140–220.
+
+### Harder
+
+- Relative workload cannot establish adaptation or readiness. Sport zone changes can reclassify past days.
+- Missing sessions or uneven sensor coverage can bias both daily totals and comparison limits.

@@ -1,8 +1,16 @@
 # Individual memories
 
-[All decisions](README.md) · **ADR 0010** · Provisional · Device evaluation
+[All decisions](README.md) · **ADR 0010**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Provisional · Device evaluation | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Show up to five documented experiences separately from group statistics.
+
+## Context
+
+A single documented day can help an athlete remember an experience even when there are too few observations to summarize a pattern.
 
 ## Decision
 
@@ -18,6 +26,11 @@ Prefer a rated session with a note, then a rated session, then a session with a 
 
 ## Consequences
 
-The set highlights documented experiences and may overrepresent days the athlete chose to describe. Keep it separate from group statistics.
+### Easier
 
-Reuse local reads and keep original notes on device. Never include a follow-up on or after the reference date. Always compare the next local morning independently of the selected report horizon.
+- A single experience can be recalled using existing local reads. Original notes stay on the device.
+
+### Harder
+
+- Documented experiences may overrepresent days the athlete chose to describe. Keep them separate from group statistics.
+- Always compare the next local morning independently of the selected horizon. Exclude follow-ups on or after the reference date.

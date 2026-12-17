@@ -1,14 +1,18 @@
 # Workout feedback versions
 
-[All decisions](README.md) · **ADR 0013** · Accepted
+[All decisions](README.md) · **ADR 0013**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Save feedback per workout. Only explicit version 2 responses qualify for intensity highlights.
-
-Records existing behavior in [workout feedback](../../deja-vu-app/src/checkin/workout.ts) and [storage](../../deja-vu-app/src/checkin/store.ts).
 
 ## Context
 
 Multiple sessions can share a local date. An older response about feeling better or worse cannot tell us whether the athlete was satisfied or how difficult the session felt relative to expectations.
+
+Records existing behavior in [workout feedback](../../deja-vu-app/src/checkin/workout.ts) and [storage](../../deja-vu-app/src/checkin/store.ts).
 
 ## Decision
 
@@ -28,4 +32,11 @@ Refresh feedback-dependent summaries after edits. Keep feedback and notes out of
 
 ## Consequences
 
-Historical sessions can be rated later, so recall timing varies. A replaced workout UUID can break the association. Session counts and paired morning counts have different denominators. Notes remain local and retain the user's language. See [Daily](0011-daily-report.md).
+### Easier
+
+- Notes stay local and retain the athlete’s language. [Daily](0011-daily-report.md) can distinguish difficulty from satisfaction.
+
+### Harder
+
+- Historical sessions can be rated later, so recall timing varies. A replaced workout UUID can break the association.
+- Session counts and paired morning counts require separate denominators.

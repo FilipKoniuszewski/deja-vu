@@ -1,14 +1,18 @@
 # Overnight heart metrics
 
-[All decisions](README.md) · **ADR 0007** · Accepted for on-device evaluation
+[All decisions](README.md) · **ADR 0007**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted for on-device evaluation | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Use recorded sleep intervals for HRV and sleeping heart rate. Keep resting heart rate separate.
-
-Updates the HRV window in [ADR 0005](0005-personalized-morning-similarity.md).
 
 ## Context
 
 A fixed midnight to 6 am window misses early and late sleep and can include wake periods. The athlete wants to compare mornings after nights of different lengths and verify the underlying samples.
+
+Updates the HRV window in [ADR 0005](0005-personalized-morning-similarity.md).
 
 ## Decision
 
@@ -33,6 +37,11 @@ At equality the available interval cannot reliably distinguish a clipped night f
 
 ## Consequences
 
-The Apple Health overview may aggregate different samples. Daily exposes the sleep intervals, HRV readings and source information under Data sources.
+### Easier
 
-Recorded sleep can be incomplete or revised after sync. Older HRV values and match ordering can change on refresh. No stored check-ins are modified. Longer trend ranges now need sleep history.
+- Daily exposes sleep intervals, HRV readings and source information under Data sources. Refresh leaves stored check-ins intact.
+
+### Harder
+
+- Apple Health may aggregate different samples. Incomplete sleep or later sync revisions can change older HRV values and match ordering.
+- Longer trend ranges require sleep history.

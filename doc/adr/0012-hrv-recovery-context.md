@@ -1,14 +1,18 @@
 # HRV against a fixed prior average
 
-[All decisions](README.md) · **ADR 0012** · Accepted for on-device evaluation
+[All decisions](README.md) · **ADR 0012**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted for on-device evaluation | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Compare both readings against the same earlier average. Keep the number of eligible pairs visible.
-
-Extends [Daily](0011-daily-report.md) and [morning similarity](0005-personalized-morning-similarity.md).
 
 ## Context
 
 Selecting unusually high mornings can produce large subsequent decreases even in [synthetic data without a training effect](../plan/recovery-audit.md). Load groups can also start at different levels. A decrease alone says little about where the next reading ended relative to the athlete's earlier readings.
+
+Extends [Daily](0011-daily-report.md) and [morning similarity](0005-personalized-morning-similarity.md).
 
 ## Decision
 
@@ -38,6 +42,11 @@ This prevents mixing units or silently dropping dates. Keep mean changes in ms a
 
 ## Consequences
 
-The percentage measures distance from the earlier average. It is neither the percentage change since training nor a statistical adjustment for selection.
+### Easier
 
-Groups can differ in starting HRV, sample coverage, previous load and other circumstances. These observations cannot establish a training effect, prescribe a session or predict recovery. No additional HealthKit reads are required.
+- Both readings share a reference without additional HealthKit reads. Percentages measure distance from the earlier average.
+
+### Harder
+
+- The percentage is neither a change since training nor a statistical adjustment for selection. Groups can differ in starting HRV, sample coverage, previous load and other circumstances.
+- These observations cannot establish a training effect, prescribe a session or predict recovery.

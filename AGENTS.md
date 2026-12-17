@@ -9,6 +9,18 @@ Start with [current state](doc/plan/current-state.md) and `git status -sb`. Read
 - Preserve existing work. Commit and push when requested. Keep credentials, personal health records, screenshots and local environment files out of Git.
 - Update the handoff after significant milestones. Record architecture and scoring decisions in [ADRs](doc/adr) and update [Mermaid flows](doc/product/mvp-diagram.md) when data paths change. Distinguish current behavior from [future ideas](doc/product/target-diagram.md).
 
+## Project skills
+
+Use the relevant project skill for the requested scope. Each link points to its instructions.
+
+| Skill | Scope |
+| --- | --- |
+| [`$grill-me`](.agents/skills/grill-me/SKILL.md) | Stress-test a plan one decision at a time. |
+| [`$create-adr`](.agents/skills/create-adr/SKILL.md) | Create or align ADRs using the [project template](doc/adr/template.md). |
+| [`$ai-evaluation`](.agents/skills/ai-evaluation/SKILL.md) | Check report claims against fictional inputs and compare writers. |
+| [`$code-review`](.agents/skills/code-review/SKILL.md) | Review a change against intent and project standards. |
+| [`$repo-audit`](.agents/skills/repo-audit/SKILL.md) | Audit reachability, dependencies and abstractions across packages. |
+
 ## Product and interface
 
 Help an athlete answer “Have I felt like this before? What did I do, and how did it go?” Favor short, specific observations with counts. Avoid causal claims, predictions and training prescriptions.

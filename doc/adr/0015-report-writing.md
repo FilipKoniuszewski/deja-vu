@@ -1,8 +1,16 @@
 # Choosing the report writer
 
-[All decisions](README.md) · **ADR 0015** · Accepted for fictional trials · 2026-12-17
+[All decisions](README.md) · **ADR 0015**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted for fictional trials | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Use GPT-6.2 Sol with prompt C for supported examples. Keep a local fallback for insufficient evidence.
+
+## Context
+
+The writer needs to summarize personal experience without inferring readiness or inventing relationships between different samples.
 
 Production data transfer and automated publication remain outside this decision.
 
@@ -27,7 +35,7 @@ The [selected trial](../../deja-vu-bff/src/trial/compare.ts) returns a local cou
 
 A missing load measurement does not establish a missing workout. Reassess omission of just the incomplete field before production.
 
-## Evidence
+### Evidence
 
 [All 18 live outputs](../plan/openai-prompts.json) used the same six fictional inputs per arm, the same model, a 1,024-token output limit and rotated order. Each combination ran once. Review priorities were factual support and absence of advice, followed by relevance and brevity.
 
@@ -50,7 +58,7 @@ All passed the length check. No prescription or prediction was observed. Costs u
 
 C is the preferred starting point. Another draw can still overinterpret evidence. Check each claim before display. The offline checks exercise prompt selection and routing, not semantic correctness. The selected route was tested offline after the live comparison.
 
-## Reproduction
+### Reproduction
 
 Run from the BFF. Both commands use paid fictional requests independently of HTTP routes, Daily and HealthKit.
 
@@ -63,6 +71,11 @@ See [the data boundary](0002-mobile-bff.md) and [report context](0014-report-con
 
 ## Consequences
 
-**Model constraint** · [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) does not support fine-tuning. OpenAI [closed self-service fine-tuning](https://developers.openai.com/api/docs/deprecations) on 2026-12-15. Prompt C and the evidence rules remain our controls for Sol.
+### Easier
 
-Keep [report feedback](0016-report-feedback.md) independent of the model provider. A future fine-tuning experiment needs a compatible model and a separately reviewed dataset. Follow the [comparison and replacement plan](../plan/report-feedback.md) before switching writers.
+- Prompt C and the evidence rules let us refine report writing while keeping [report feedback](0016-report-feedback.md) independent of the model provider.
+
+### Harder
+
+- **Model constraint** · [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) does not support fine-tuning. OpenAI [closed self-service fine-tuning](https://developers.openai.com/api/docs/deprecations) on 2026-12-15.
+- A future fine-tuning experiment needs a compatible model and a separately reviewed dataset. Follow the [comparison and replacement plan](../plan/report-feedback.md) before switching writers.

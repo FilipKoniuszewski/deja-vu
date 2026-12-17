@@ -1,6 +1,10 @@
 # Personalized morning similarity
 
-[All decisions](README.md) · **ADR 0005** · Accepted for on-device evaluation
+[All decisions](README.md) · **ADR 0005**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted for on-device evaluation | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Rank up to 20 mornings from the last 365 days. Only information available by the morning cutoff can influence similarity.
 
@@ -131,7 +135,7 @@ The [missing ratings test](../../deja-vu-app/src/recall/__tests__/compare.test.j
 
 Both pass the cutoff. The older match ranks first because all observed features agree. Its score says nothing about how the athlete felt. If yesterday instead differs by one step on energy alone, its score is 98.67 and it ranks above the older morning. Verify this trade-off with actual check-ins before changing the cutoff.
 
-## Implementation
+### Implementation
 
 - [Search and check-in cutoffs](../../deja-vu-app/src/recall/search.ts)
 - [Feature weights, scoring and ordering](../../deja-vu-app/src/recall/compare.ts)
@@ -140,6 +144,11 @@ Both pass the cutoff. The older match ranks first because all observed features 
 
 ## Consequences
 
-The score is descriptive. The weights, scales and cutoff are provisional. Comparisons with fewer shared signals may rank highly. Keep group scores internal. Show the paired measurement differences to avoid confusing similarity with sleep quality or recovery.
+### Easier
 
-Sample time cannot prove when a record first synced. Reassess coverage, performance and ranking on the athlete's device before drawing conclusions. All personal data stays on the phone.
+- All personal data stays on the phone. Showing paired differences while keeping group scores internal helps explain similarity.
+
+### Harder
+
+- The score is descriptive. It cannot establish sleep quality or recovery. Comparisons with fewer shared signals may rank highly.
+- Sample time cannot prove when a record first synced. Weights, scales and cutoff remain provisional. Reassess coverage, performance and ranking on the athlete’s device.

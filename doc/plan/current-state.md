@@ -1,5 +1,7 @@
 # Déjà Vu handoff
 
+[Project skills](../../AGENTS.md#project-skills) now cover design interviews, ADRs, report evaluation, code review and repository audits. Follow the [ADR template and index instructions](../adr/README.md#writing-a-decision). The next product step remains v5.4.
+
 v5.4 · Keep Training and The next morning concise on Daily. Only clipped text expands. Use Explore similar mornings to inspect dates, measurements and sessions. Next, focus on the layout of the short report with the local fallback.
 
 Browse the [decision index](../adr/README.md). [Report feedback](../adr/0016-report-feedback.md) and [future model evaluation](report-feedback.md) are planned. Daily still uses local copy. No report votes, training examples or personal uploads are collected.

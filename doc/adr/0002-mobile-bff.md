@@ -1,6 +1,10 @@
 # The mobile BFF and the data boundary
 
-[All decisions](README.md) · **ADR 0002** · Accepted · 2026-12-13
+[All decisions](README.md) · **ADR 0002**
+
+| Status | Date | Author(s) |
+| --- | --- | --- |
+| Accepted | 2026-12-13 | Filip Koniuszewski |
 
 > **Decision** · The demo backend serves fictional data. Personal HealthKit reads and reports stay on the phone.
 
@@ -8,7 +12,7 @@
 
 HealthKit reads and basic statistics can run on the device. Future searches for similar experiences may use services that require private API keys.
 
-## Rationale
+### Rationale
 
 A backend for frontend (BFF) keeps the report format independent of service providers and lets us test calculations without a phone. The demo screen depends on a network connection as a result.
 
@@ -20,6 +24,11 @@ All personal HealthKit reads, matching, check-ins and [reports](0011-daily-repor
 
 ## Consequences
 
-Before transmitting personal data, document the scope, consent, retention, TLS and authentication requirements in a separate decision.
+### Easier
 
-A shared secret embedded in the app cannot establish user identity. Revisit the need for a BFF if the report stays entirely on the device.
+- The fictional demo can exercise the report contract without a phone or personal records.
+
+### Harder
+
+- The demo needs a connection. Revisit the BFF if the report stays entirely on the device.
+- Before transmitting personal data, document scope, consent, retention, TLS and authentication in a separate decision. A shared secret embedded in the app cannot establish user identity.

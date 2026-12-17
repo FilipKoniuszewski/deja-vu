@@ -2,6 +2,12 @@
 
 Start with [Daily](0011-daily-report.md), [morning similarity](0005-personalized-morning-similarity.md) or the [report feedback plan](../plan/report-feedback.md).
 
+## Writing a decision
+
+Use [`$create-adr`](../../.agents/skills/create-adr/SKILL.md) or copy the [template](template.md). Pick the next four-digit number and add one row to the relevant table. The skill’s `docs/adr/` path links to this directory.
+
+Earlier records retain their original scope and status. Missing authors and dates were filled from each record’s first Git commit.
+
 ## Reports and feedback
 
 | Decision | Key point |
