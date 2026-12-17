@@ -1,6 +1,8 @@
 # Déjà Vu handoff
 
-v5.2 includes [report context v1 and two fictional examples](../adr/0014-report-context.md). Run `TZ=Europe/Warsaw bun scripts/report-examples.ts` in the app package. Next, test generated copy against the acceptance examples in v5.3 using only this fictional output. Daily remains unchanged. No native rebuild is required.
+v5.3 includes [two AI-written fictional reports and an evidence review](report-writing.md). This was a writing trial in the development session. No app or network integration. Review the copy before the v5.4 redesign. Source tokens cover comparison groups. A subset of dates needs local evidence for the specific observation.
+
+v5.2 includes [report context v1 and two fictional examples](../adr/0014-report-context.md). Run `TZ=Europe/Warsaw bun scripts/report-examples.ts` in the app package. Daily remains unchanged. No native rebuild is required.
 
 v5.1 ends with [report eligibility](../adr/0009-report-observations.md#report-eligibility). Daily can assess the current snapshot locally on demand. The visible preview is unchanged.
 
