@@ -21,6 +21,7 @@ export const zoneColors = [
   "#FF424F",
 ] as const;
 
+/** Time in each heart rate zone for one workout, with intensity and load when coverage meets the policy. Percentages use covered time as the denominator. */
 export function ZoneDistribution({
   seconds,
   policy,

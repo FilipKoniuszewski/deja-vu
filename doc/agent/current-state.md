@@ -14,6 +14,10 @@ Finish the short report in **Daily → Morning Report**. The report runs on the 
 
 Check a double day, missing metadata, missing ratings, no matches and an edited rating. Verify larger text, VoiceOver, Reduce Motion and startup latency on an iPhone using the [device checklist](../product/iphone-checks.md). Stop for Filip’s feedback before settling the layout.
 
+## Component documentation
+
+[Storybook](../adr/0017-storybook-component-docs.md) covers Skeleton, ZoneDistribution and RecoveryPanel. Next, add stories for the remaining presentational components, then split HealthPanel, SimilarMornings and WorkoutHeart before documenting them. Chromatic needs Filip's account and a token outside Git.
+
 ## Boundaries
 
 [Sol with prompt C](../adr/0015-report-writing.md) is the choice for fictional trials. The trial fallback for incomplete weekly load is separate from Daily. Personal reports, uploads and report votes have no production integration. See the [roadmap](../plan/roadmap.md) before moving beyond layout.

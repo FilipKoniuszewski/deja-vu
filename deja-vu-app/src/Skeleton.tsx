@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
 import { colors as c } from "./colors";
 
+/** Reserves the final layout while a delayed section loads, then fades in its content. Pulses only without reduced motion. */
 export function Skeleton({
   loading,
   label,

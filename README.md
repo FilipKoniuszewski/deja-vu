@@ -151,6 +151,10 @@ The app connects to http://127.0.0.1:3017 by default. To use an iPhone on a trus
 
 The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Create a dedicated Déjà Vu collection before writing to Qdrant.
 
+## Component documentation
+
+Run `bun run storybook` in `deja-vu-app` and open http://localhost:6006. Keep stories in a `__stories__` directory inside the feature, like tests. For example, `src/health/__stories__/ZoneDistribution.stories.tsx` covers `src/health/ZoneDistribution.tsx`. Modules directly under `src` use `src/__stories__`. Stories use fictional data only. Storybook renders through react-native-web, so check visual changes on an iPhone as well. See [ADR 0017](doc/adr/0017-storybook-component-docs.md).
+
 ## Verify changes
 
 Keep tests in a `__tests__` directory inside the feature they cover. For example, `src/health/__tests__/metrics.test.js` covers `src/health/metrics.ts`. Modules directly under `src` use `src/__tests__`. Keep the `.test.js` or `.test.ts` suffix so Bun discovers the files.

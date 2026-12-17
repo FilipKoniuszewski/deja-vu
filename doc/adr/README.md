@@ -38,3 +38,4 @@ Status is **Accepted**, **Provisional** (thresholds still evaluated on device), 
 | [0013 · Workout feedback versions](0013-workout-feedback.md) | Save feedback per workout. Only explicit version 2 responses qualify for intensity highlights. |
 | [0002 · The mobile BFF and the data boundary](0002-mobile-bff.md) | The demo backend serves fictional data. Personal HealthKit reads and reports stay on the phone. |
 | [0001 · Bun and the TypeScript toolchain](0001-bun-as-the-runtime-and-toolchain.md) | Use Bun 1.4.5 in both packages. Metro bundles the app and Hermes runs it on iOS. |
+| [0017 · Storybook for component documentation](0017-storybook-component-docs.md) | Document presentational components in a web Storybook rendered through react-native-web, using fictional data only. |

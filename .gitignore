@@ -6,3 +6,4 @@ dist/
 .DS_Store
 *.tsbuildinfo
 /deja-vu-app/ios/
+storybook-static/

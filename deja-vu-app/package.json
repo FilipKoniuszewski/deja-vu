@@ -7,7 +7,9 @@
     "start": "expo start",
     "typecheck": "tsc --noEmit",
     "run:ios": "expo run:ios --device",
-    "test": "bun test"
+    "test": "bun test",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build -o storybook-static"
   },
   "dependencies": {
     "@kingstinct/react-native-healthkit": "16.2.0",
@@ -21,8 +23,14 @@
     "react-native-nitro-modules": "0.37.2"
   },
   "devDependencies": {
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/react-native-web-vite": "11.0.7",
     "@types/react": "~19.3.0",
-    "typescript": "~6.0.3"
+    "react-dom": "19.3.0",
+    "react-native-web": "0.21.4",
+    "storybook": "11.0.7",
+    "typescript": "~6.0.3",
+    "vite": "8.4.4"
   },
   "private": true
 }
