@@ -1,7 +1,5 @@
 import type { reportObservations } from "./reportObservations";
-import type { SessionOutcome } from "./trainingSummary";
-import type { Scores } from "../checkin/morning";
-import type { Horizon, Outcomes } from "./outcomes";
+import type { Horizon } from "./outcomes";
 
 type Observations = ReturnType<typeof reportObservations>;
 
@@ -63,47 +61,25 @@ function heartSentence(
   return `Across ${count} comparisons, your ${name} was ${difference} on average ${when}.`;
 }
 
-export type Evidence = {
-  report: Outcomes;
-  sessions: readonly SessionOutcome[];
-  scores?: ReadonlyMap<number, Scores>;
-};
-
-export function supportingDays(
-  observation: Observations[number],
-  { report, sessions, scores }: Evidence,
-) {
+export function supportingDays(observation: Observations[number]) {
   if ("sessions" in observation) {
-    const days = new Map<number, SessionOutcome[]>();
-    for (const { date, id } of observation.sessions) {
-      const session = sessions.find((s) => s.id === id);
-      if (session?.rating) days.set(date, [...(days.get(date) ?? []), session]);
+    const days = new Map<number, typeof observation.sessions>();
+    for (const session of observation.sessions) {
+      days.set(session.date, [...(days.get(session.date) ?? []), session]);
     }
     return Array.from(days, ([date, workouts]) => ({ date, workouts }));
   }
   const metric = observation.metric;
-  return observation.pairs.flatMap(({ date, followUp }) => {
-    const row = report.rows.find(
-      (r) => r.date === date && r.followUp === followUp && r.inRange,
-    );
-    if (!row) return [];
-    const before =
-      metric === "rested" ? scores?.get(date)?.rested : row[metric]?.before;
-    const after =
-      metric === "rested" ? scores?.get(followUp)?.rested : row[metric]?.after;
-    if (before == null || after == null) return [];
-    const unit =
-      metric === "hrv" ? " ms" : metric === "resting" ? " bpm" : "/5";
-    const delta = Number((after - before).toFixed(1));
-    return [
-      {
-        date,
-        followUp,
-        before: before + unit,
-        after: after + unit,
-        change:
-          (delta > 0 ? "+" : "") + delta + (metric === "rested" ? "" : unit),
-      },
-    ];
+  const unit = metric === "hrv" ? " ms" : metric === "resting" ? " bpm" : "/5";
+  return observation.pairs.map(({ date, followUp, before, after, change }) => {
+    const delta = Number(change.toFixed(1));
+    return {
+      date,
+      followUp,
+      before: before + unit,
+      after: after + unit,
+      change:
+        (delta > 0 ? "+" : "") + delta + (metric === "rested" ? "" : unit),
+    };
   });
 }

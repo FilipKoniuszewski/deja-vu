@@ -81,7 +81,7 @@ test("pairs are independent of HRV, keep exact offsets and reverse soreness", ()
   expect(summary(1).total).toBe(0);
   expect(summary(3, 3).total).toBe(0);
   expect(
-    summary(3).metrics.map((m) => [m.key, m.better, m.same, m.worse]),
+    summary(3).metrics.map((m) => [m.metric, m.better, m.same, m.worse]),
   ).toEqual([
     ["energy", 1, 0, 0],
     ["soreness", 1, 0, 0],
@@ -149,4 +149,105 @@ test("one unreadable entry leaves other dates and their paired observations inta
     recoverySummary(outcomes(matches(0, 2, 4, 6), [], date(8), 1), scores)
       .total,
   ).toBe(3);
+});
+
+test("each field keeps its own raw scores and direction across the spring clock change", () => {
+  const report = outcomes(matches(0, 4, 8, 12, 16), [], date(19), 3);
+  const scores = new Map(
+    [0, 4, 8, 12, 16].map((i) => [date(i), { ...base, soreness: 4 }]),
+  );
+  scores.set(date(3), {
+    ...base,
+    energy: 2,
+    motivation: 5,
+    soreness: 2,
+    note: "private",
+  });
+  scores.set(date(7), { ...base, energy: 4, motivation: 3, soreness: 4 });
+  scores.set(date(11), { ...base, energy: 3, motivation: 2, soreness: 5 });
+  scores.set(date(19), base);
+  const { metrics } = recoverySummary(report, scores);
+  for (const item of metrics) {
+    expect(item).toMatchObject({
+      context: "All matched days",
+      horizon: 3,
+      total: 3,
+      inRangeDays: 4,
+      unpairedDays: 1,
+    });
+    expect(item.pairs.map((p) => p.followUp)).toEqual([
+      date(3),
+      date(7),
+      date(11),
+    ]);
+  }
+  const [energy, soreness, motivation, rested] = metrics;
+  expect(soreness.pairs[0]).toEqual({
+    date: date(0),
+    followUp: date(3),
+    before: 4,
+    after: 2,
+    change: -2,
+    estimatedLoad: false,
+  });
+  expect(soreness).toMatchObject({
+    lowerIsBetter: true,
+    better: 1,
+    same: 1,
+    worse: 1,
+  });
+  expect(energy.pairs.map((p) => p.change)).toEqual([-1, 1, 0]);
+  expect(motivation.pairs.map((p) => p.change)).toEqual([2, 0, -1]);
+  expect(rested.same).toBe(3);
+  scores.get(date(3)).energy = 5;
+  expect(energy.pairs[0].after).toBe(2);
+  expect(JSON.stringify(metrics)).not.toContain("private");
+});
+
+test("load evidence includes only estimates with an eligible pair at the chosen horizon", () => {
+  const report = outcomes(matches(0, 1, 2, 3, 4, 5), [], date(12), 7);
+  const loads = new Map(
+    [0, 1, 2, 3, 4, 5].map((i) => [
+      date(i),
+      {
+        name: i === 4 ? "Low load" : "High load",
+        estimated: i !== 1 && i !== 2,
+      },
+    ]),
+  );
+  const scores = new Map(
+    [0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 12].map((i) => [
+      date(i),
+      {
+        ...base,
+        energy: i >= 7 ? 1 : 3,
+        motivation: i >= 7 ? 5 : 3,
+        soreness: i >= 7 ? 2 : 3,
+      },
+    ]),
+  );
+  const summary = recoverySummary(report, scores, loads);
+  expect(summary.byLoad).toHaveLength(1);
+  const [energy, soreness, motivation] = summary.byLoad[0].metrics;
+  expect(energy).toMatchObject({
+    context: "High load",
+    horizon: 7,
+    total: 3,
+    inRangeDays: 4,
+    unpairedDays: 1,
+    estimatedLoad: true,
+    worse: 3,
+  });
+  expect(energy.pairs.map((p) => p.estimatedLoad)).toEqual([
+    true,
+    false,
+    false,
+  ]);
+  expect(soreness.better).toBe(3);
+  expect(motivation.better).toBe(3);
+  expect(summary.metrics[0].estimatedLoad).toBe(false);
+  loads.get(date(0)).estimated = false;
+  expect(
+    recoverySummary(report, scores, loads).byLoad[0].metrics[0].estimatedLoad,
+  ).toBe(false);
 });

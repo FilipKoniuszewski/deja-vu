@@ -8,6 +8,7 @@ import {
 import { readMorning } from "../checkin/store";
 import { shiftDay } from "../health/dayNavigation";
 import { horizons, type Horizon, type Outcomes } from "./outcomes";
+import type { Context } from "./reportObservations";
 import type { classifyDailyLoads } from "./dailyLoad";
 
 export const minimumRecoveryPairs = 3;
@@ -64,6 +65,75 @@ export async function readReportMornings(
   return { scores, notes, incomplete: failures > 0 };
 }
 
+export function ratingPairs(
+  rows: Outcomes["rows"],
+  scores: ReadonlyMap<number, Scores>,
+) {
+  return rows.flatMap(({ date, followUp, inRange }) => {
+    if (!inRange) return [];
+    const before = scores.get(date);
+    const after = scores.get(followUp);
+    return before && after ? [{ date, followUp, before, after }] : [];
+  });
+}
+
+type RatingGroup = {
+  context: Context;
+  inRangeDays: number;
+  ratings: ReturnType<typeof ratingPairs>;
+};
+
+export function estimatedOn(date: number, context: Context, loads?: Loads) {
+  const load = loads?.get(date);
+  return load?.name === context && "estimated" in load && load.estimated;
+}
+
+export function ratingDirection(change: number, lowerIsBetter: boolean) {
+  const delta = lowerIsBetter ? -change : change;
+  return delta > 0 ? "better" : delta < 0 ? "worse" : "same";
+}
+
+// Preserve the signed score difference even when a lower score is preferable.
+export function ratingObservation<Key extends keyof Scores>(
+  metric: Key,
+  { context, inRangeDays, ratings }: RatingGroup,
+  horizon: Horizon,
+  loads?: Loads,
+) {
+  const lowerIsBetter = metric === "soreness";
+  const pairs = ratings.flatMap(({ date, followUp, before, after }) => {
+    const start = before[metric];
+    const end = after[metric];
+    if (start == null || end == null) return [];
+    return [
+      {
+        date,
+        followUp,
+        before: start,
+        after: end,
+        change: end - start,
+        estimatedLoad: estimatedOn(date, context, loads),
+      },
+    ];
+  });
+  const counts = { better: 0, worse: 0, same: 0 };
+  for (const { change } of pairs)
+    counts[ratingDirection(change, lowerIsBetter)]++;
+  const total = pairs.length;
+  return {
+    metric,
+    context,
+    horizon,
+    lowerIsBetter,
+    ...counts,
+    total,
+    inRangeDays,
+    unpairedDays: inRangeDays - total,
+    estimatedLoad: pairs.some((pair) => pair.estimatedLoad),
+    pairs,
+  };
+}
+
 const loadNames = [
   "Low load",
   "Typical load",
@@ -71,55 +141,42 @@ const loadNames = [
   "No workouts found",
 ] as const;
 export function recoverySummary(
-  report: Pick<Outcomes, "rows">,
+  report: Pick<Outcomes, "rows" | "horizon">,
   scores: ReadonlyMap<number, Scores>,
   loads?: Loads,
 ) {
-  const pairs = report.rows.flatMap((row) => {
-    if (!row.inRange) return [];
-    const before = scores.get(row.date),
-      after = scores.get(row.followUp);
-    return before && after
-      ? [{ before, after, load: loads?.get(row.date)?.name }]
-      : [];
-  });
-  function counts(rows: typeof pairs, key: keyof Scores) {
-    let better = 0,
-      worse = 0;
-    for (const { before, after } of rows) {
-      const delta = (after[key] - before[key]) * (key === "soreness" ? -1 : 1);
-      if (delta > 0) better++;
-      if (delta < 0) worse++;
-    }
-    return {
-      better,
-      worse,
-      same: rows.length - better - worse,
-      total: rows.length,
+  const rows = report.rows.filter((row) => row.inRange);
+  function observations(context: Context, days: typeof rows) {
+    const group = {
+      context,
+      inRangeDays: days.length,
+      ratings: ratingPairs(days, scores),
     };
+    const metrics = fields.map(([key, label]) => ({
+      label,
+      ...ratingObservation(key, group, report.horizon, loads),
+    }));
+    const rested = metrics.find((item) => item.metric === "rested")!;
+    return { rested, metrics };
   }
+  const { rested, metrics } = observations("All matched days", rows);
   const byLoad = loads
     ? loadNames.flatMap((name) => {
-        const rows = pairs.filter((p) => p.load === name);
-        return rows.length >= minimumRecoveryPairs
-          ? [{ name, ...counts(rows, "rested") }]
+        const days = rows.filter((row) => loads.get(row.date)?.name === name);
+        const group = observations(name, days);
+        return group.rested.total >= minimumRecoveryPairs
+          ? [{ name, ...group.rested, metrics: group.metrics }]
           : [];
       })
     : [];
-  return {
-    total: pairs.length,
-    rested: counts(pairs, "rested"),
-    byLoad,
-    metrics: fields.map(([key, label]) => ({
-      key,
-      label,
-      ...counts(pairs, key),
-    })),
-  };
+  return { total: rested.total, rested, byLoad, metrics };
 }
 
 export function restedText(
-  counts: ReturnType<typeof recoverySummary>["rested"],
+  counts: Pick<
+    ReturnType<typeof ratingObservation>,
+    "better" | "worse" | "same" | "total"
+  >,
   horizon: Horizon,
 ) {
   const { better, worse, same, total } = counts;

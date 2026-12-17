@@ -17,14 +17,16 @@ import {
   type Loads,
   minimumRecoveryPairs,
   readReportMornings,
-  recoverySummary,
-  restedText,
 } from "./recovery";
 import type { Morning, compareMornings } from "./compare";
 import type { searchMornings } from "./search";
 import type { Scores } from "../checkin/morning";
-import { hrvObservation } from "./hrvObservation";
-import { selectContext } from "./reportObservations";
+import type { jointRecovery } from "./jointRecovery";
+import {
+  restedObservation,
+  selectContext,
+  selectedHrvObservation,
+} from "./reportObservations";
 import { dailyLoadSummary } from "./dailyLoad";
 import { nextMorningHrv } from "./morningReport";
 import { outcomes, reportHistory } from "./outcomes";
@@ -46,7 +48,7 @@ export type SavedSearch = {
     result: Result;
     revision: number;
     incomplete: boolean;
-    text: string | null;
+    observation: ReturnType<typeof workoutObservation>;
   };
   summaries: WorkoutSummaries | null;
 };
@@ -177,7 +179,7 @@ export async function dailyTraining(
     revision !== feedbackRevision() ||
     (entry.final ?? entry.search.result) !== result;
   if (stale()) return;
-  let text = null;
+  let observation = null;
   if (ratings.size >= minimumRatedSessions && dates.size >= minimumRatedDays) {
     const records = await score(dates, new Set(ratings.keys()), signal);
     if (stale()) return;
@@ -186,11 +188,14 @@ export async function dailyTraining(
       rating: ratings.get(record.id) ?? null,
     }));
     const report = outcomes(result.matches, [], reference, 1);
-    text = workoutObservation(trainingSummary(report, sessions))?.text ?? null;
+    observation = workoutObservation(
+      trainingSummary(report, sessions),
+      "ratedOnly",
+    );
     if (records.some((r) => r.issue === "heartRead" || r.issue === "settings"))
       failed = true;
   }
-  entry.training = { result, revision, text, incomplete: failed };
+  entry.training = { result, revision, observation, incomplete: failed };
 }
 
 function nextDayReport(entry: SavedSearch, result: Result, reference: number) {
@@ -259,26 +264,36 @@ export async function dailyRecoveryLoads(
   entry.loads = { result, values };
 }
 
-function recoveryPreview(
-  next: ReturnType<typeof outcomes>,
-  summaries: WorkoutSummaries | null,
-  scores: ReadonlyMap<number, Scores> = new Map(),
-  loads?: Loads,
-) {
+function dailyInputs(entry: SavedSearch, result: Result, reference: number) {
+  const next = nextDayReport(entry, result, reference);
+  const loads = entry.loads?.result === result ? entry.loads.values : undefined;
+  const personal =
+    entry.personal?.result === result ? entry.personal : undefined;
+  const training =
+    entry.training?.result === result &&
+    entry.training.revision === feedbackRevision()
+      ? entry.training
+      : undefined;
+  const summaries = entry.summaries;
   const count = summaries
     ? (date: number) => workoutCountBand(summaries.get(date)?.length ?? 0)
     : undefined;
-  const selected = selectContext(next, scores, count, loads);
-  const rested = restedText(
-    recoverySummary({ rows: selected.rested }, scores).rested,
-    1,
-  );
-  const observation = hrvObservation(
-    selected.hrv,
-    selected.context,
-    next.horizon,
+  const selected = selectContext(
+    next,
+    personal?.scores ?? new Map(),
+    count,
     loads,
   );
+  return { next, selected, loads, personal, training };
+}
+
+function recoveryPreview({
+  next,
+  selected,
+  loads,
+}: ReturnType<typeof dailyInputs>) {
+  const rested = restedObservation(selected, next.horizon, loads);
+  const observation = selectedHrvObservation(selected, next.horizon, loads);
   const heart = nextMorningHrv(observation);
   const prefixes = {
     "All matched days": null,
@@ -290,17 +305,8 @@ function recoveryPreview(
     "High load": "After high-load days",
   };
   const prefix = prefixes[selected.context];
-  const estimated =
-    observation?.estimatedLoad ||
-    (rested ? selected.rested : []).some(({ date }) => {
-      const value = loads?.get(date);
-      return (
-        value?.name === selected.context &&
-        "estimated" in value &&
-        value.estimated
-      );
-    });
-  let recovery = [rested, heart].filter(Boolean).join(" ");
+  const estimated = observation?.estimatedLoad || rested?.estimatedLoad;
+  let recovery = [rested?.text, heart].filter(Boolean).join(" ");
   if (prefix && recovery) {
     recovery =
       prefix + ", " + recovery.charAt(0).toLowerCase() + recovery.slice(1);
@@ -312,6 +318,7 @@ function recoveryPreview(
   const { baseline } = observation;
   return {
     recovery,
+    ...(observation.joint.length && { joint: observation.joint }),
     averageHrv: sign + Math.abs(average) + " ms",
     ...(baseline && {
       baseline,
@@ -382,6 +389,7 @@ export type DailyPreview = {
   headline: string;
   training?: string | null;
   recovery?: string;
+  joint?: NonNullable<ReturnType<typeof jointRecovery>>[];
   averageHrv?: string;
   nextVsPrior?: string;
   baseline?: NonNullable<ReturnType<typeof baselineContext>>;
@@ -399,15 +407,8 @@ export function dailyPreview(
         ? "No close matches yet."
         : "No comparable mornings yet.",
     };
-  const next = nextDayReport(entry, result, reference);
-  const loads = entry.loads?.result === result ? entry.loads.values : undefined;
-  const scores =
-    entry.personal?.result === result ? entry.personal.scores : undefined;
-  const training =
-    entry.training?.result === result &&
-    entry.training.revision === feedbackRevision()
-      ? entry.training.text
-      : null;
+  const inputs = dailyInputs(entry, result, reference);
+  const { next, loads, training } = inputs;
   const mornings = result.matches.length;
   const workouts = entry.summaries;
   let headline =
@@ -426,8 +427,8 @@ export function dailyPreview(
   }
   return {
     headline,
-    training,
-    ...recoveryPreview(next, entry.summaries, scores, loads),
+    training: training?.observation?.text ?? null,
+    ...recoveryPreview(inputs),
     ...(loads && { byLoad: hrvByLoad(next, workouts, loads) }),
   };
 }

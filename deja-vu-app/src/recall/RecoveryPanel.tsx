@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Chevron } from "../Chevron";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 
@@ -42,7 +43,10 @@ export function useRecovery({ matches, reference, report, loads }: Props) {
       ? result.data
       : undefined;
   const scores = data && data.scores;
-  const summary = scores ? recoverySummary(report, scores, loads) : null;
+  const summary = useMemo(
+    () => (scores ? recoverySummary(report, scores, loads) : null),
+    [report, scores, loads],
+  );
   return {
     scores,
     notes: data?.notes,
@@ -78,7 +82,7 @@ export function RecoveryPanel({
               onPress={() => setOpen(!open)}
             >
               <Text style={s.title}>How you felt</Text>
-              <Text style={s.action}>{open ? "−" : "+"}</Text>
+              <Chevron expanded={open} />
             </Pressable>
             {text ? (
               <Text style={s.body}>{text}</Text>
@@ -99,15 +103,17 @@ export function RecoveryPanel({
                     {when}
                   </Text>
                 )}
-                {summary.metrics.map(({ key, label, better, same, worse }) => (
-                  <View key={key} style={s.item}>
-                    <Text style={s.title}>{label}</Text>
-                    <Text style={s.note}>
-                      {key === "soreness" ? "Less" : "More"} {better} · Same{" "}
-                      {same} · {key === "soreness" ? "More" : "Less"} {worse}
-                    </Text>
-                  </View>
-                ))}
+                {summary.metrics.map(
+                  ({ metric, label, lowerIsBetter, better, same, worse }) => (
+                    <View key={metric} style={s.item}>
+                      <Text style={s.title}>{label}</Text>
+                      <Text style={s.note}>
+                        {lowerIsBetter ? "Less" : "More"} {better} · Same {same}{" "}
+                        · {lowerIsBetter ? "More" : "Less"} {worse}
+                      </Text>
+                    </View>
+                  ),
+                )}
               </View>
             )}
           </>
@@ -137,7 +143,6 @@ const s = StyleSheet.create({
   title: { fontSize: 15, fontWeight: "700", color: c.text, flexShrink: 1 },
   body: { fontSize: 15, lineHeight: 22, color: c.text },
   note: { fontSize: 13, lineHeight: 19, color: c.muted },
-  action: { color: c.accentText, fontWeight: "700" },
   details: {
     padding: 12,
     borderRadius: 12,

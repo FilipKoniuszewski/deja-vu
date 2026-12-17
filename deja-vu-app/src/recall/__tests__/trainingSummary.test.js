@@ -153,7 +153,7 @@ test("counts sessions on mixed days once and keeps the observation across horizo
     session("d", 1, 4, rating),
     session("e", 3, 2),
   ];
-  expect(observe(sessions)).toEqual({
+  expect(observe(sessions)).toMatchObject({
     name: "Easy",
     metric: "satisfied",
     text: "You felt satisfied after 2 of the 3 easy workouts you rated.",
@@ -169,7 +169,7 @@ test("selects the most rated group first and reports a strict difficulty majorit
       session("h" + d, d, 4, d === 3 ? usual : rating),
     ),
   ];
-  expect(observe(sessions)).toEqual({
+  expect(observe(sessions)).toMatchObject({
     name: "Hard",
     metric: "harder",
     text: "3 of the 4 hard workouts you rated felt harder than expected.",
@@ -351,4 +351,61 @@ test("an overnight session belongs to its local start day across DST", () => {
   expect(
     trainingHrvComparison([{ ...groups[0], paired: 3, days: 3 }], 1).text,
   ).toContain("3 days with one recorded workout");
+});
+
+test("the two ratings overlap only on the same unique workout in the selected intensity", () => {
+  const first = {
+    ...session("a", 0, 4, rating),
+    estimated: true,
+    note: "private",
+  };
+  const observed = observe([
+    first,
+    first,
+    session("b", 0, 4, { ...rating, satisfaction: "Neutral" }),
+    session("c", 1, 4, usual),
+    session("d", 2, 4, {
+      satisfaction: "Disappointed",
+      difficulty: "Easier than expected",
+    }),
+    { ...session("e", 2, 4), estimated: true },
+    session("unknown", 2, undefined, rating),
+    session("other", 0, 1, rating),
+    session("outside", 5, 4, rating),
+  ]);
+  expect(observed).toMatchObject({
+    name: "Hard",
+    metric: "satisfied",
+    count: 2,
+    total: 4,
+    ratedDays: 3,
+    classifiedSessions: 5,
+    withoutRating: 1,
+    ratedWithEstimatedIntensity: 1,
+    satisfaction: { Satisfied: 2, Neutral: 1, Disappointed: 1 },
+    difficulty: {
+      "Harder than expected": 2,
+      "As expected": 1,
+      "Easier than expected": 1,
+    },
+    harderAndSatisfied: 1,
+  });
+  expect(observed.sessions.map((s) => s.id)).toEqual(["a", "b", "c", "d"]);
+  expect(JSON.stringify(observed)).not.toContain("private");
+});
+
+test("Daily and details agree on both dimensions when only details classify unrated sessions", () => {
+  const sessions = [easy("a", 0), easy("b", 1), session("c", 1, 2, rating)];
+  const daily = workoutObservation(
+    trainingSummary(report(4), sessions),
+    "ratedOnly",
+  );
+  const detailed = observe([...sessions, session("d", 3, 2)]);
+  expect(detailed).toEqual({
+    ...daily,
+    classifiedSessions: 4,
+    withoutRating: 1,
+  });
+  expect(daily.classifiedSessions).toBeNull();
+  expect(daily.withoutRating).toBeNull();
 });

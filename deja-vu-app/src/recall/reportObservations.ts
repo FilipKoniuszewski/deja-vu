@@ -1,9 +1,12 @@
 import { hrvObservation } from "./hrvObservation";
-import type { Scores } from "../checkin/morning";
-import { meanPairChange, type Outcomes } from "./outcomes";
+import { jointRecovery } from "./jointRecovery";
+import { fields, type Scores } from "../checkin/morning";
+import { meanPairChange, type Horizon, type Outcomes } from "./outcomes";
 import {
   minimumRecoveryPairs,
-  recoverySummary,
+  estimatedOn,
+  ratingObservation,
+  ratingPairs,
   restedText,
   type Loads,
 } from "./recovery";
@@ -39,12 +42,10 @@ function evidence(
   rows: Row[],
   scores: ReadonlyMap<number, Scores>,
 ) {
-  const rested = rows.filter(
-    (r) => scores.has(r.date) && scores.has(r.followUp),
-  );
+  const rested = ratingPairs(rows, scores);
   const hrv = rows.filter((r) => r.hrv);
   const resting = rows.filter((r) => r.resting);
-  return { context, rested, hrv, resting };
+  return { context, inRangeDays: rows.length, rested, hrv, resting };
 }
 
 export function selectContext(
@@ -86,8 +87,51 @@ export function selectContext(
   );
 }
 
-function dates({ date, followUp }: Row) {
-  return { date, followUp };
+export function selectedRating<Key extends keyof Scores>(
+  key: Key,
+  selected: ReturnType<typeof selectContext>,
+  horizon: Horizon,
+  loads?: Loads,
+) {
+  return ratingObservation(
+    key,
+    {
+      context: selected.context,
+      inRangeDays: selected.inRangeDays,
+      ratings: selected.rested,
+    },
+    horizon,
+    loads,
+  );
+}
+
+export function selectedHrvObservation(
+  selected: ReturnType<typeof selectContext>,
+  horizon: Horizon,
+  loads?: Loads,
+) {
+  const hrv = hrvObservation(selected.hrv, selected.context, horizon, loads);
+  if (!hrv) return null;
+  const joint = fields.flatMap(([key]) => {
+    const comparison = jointRecovery(
+      hrv,
+      selectedRating(key, selected, horizon, loads),
+    );
+    return comparison ? [comparison] : [];
+  });
+  return { ...hrv, joint };
+}
+
+// Coverage belongs to the selected group and horizon. A missing pair does
+// not tell us whether an entry was skipped, late or unavailable on this read.
+export function restedObservation(
+  selected: ReturnType<typeof selectContext>,
+  horizon: Horizon,
+  loads?: Loads,
+) {
+  const observation = selectedRating("rested", selected, horizon, loads);
+  const text = restedText(observation, horizon);
+  return text ? { ...observation, text } : null;
 }
 
 // Inputs come from the same fixed matches and already eligible local check-ins.
@@ -97,35 +141,19 @@ export function reportObservations(input: Inputs) {
   const { horizon } = report;
   const groups = sessions ? trainingSummary(report, sessions) : [];
   const feedback = workoutObservation(groups);
-  const training = feedback
-    ? groups.find((g) => g.name === feedback.name)
-    : undefined;
   const selected = selectContext(
     report,
     scores,
     sessions && workoutCountsByDate(sessions),
     input.loads,
   );
-  const estimatedLoad = (rows: Row[]) =>
-    rows.some(({ date }) => {
-      const load = input.loads?.get(date);
-      return (
-        load?.name === selected.context && "estimated" in load && load.estimated
-      );
-    });
-  const rested = recoverySummary({ rows: selected.rested }, scores).rested;
-  const text = restedText(rested, horizon);
+  const rested = restedObservation(selected, horizon, input.loads);
   const heart = (["hrv", "resting"] as const)
     .filter((key) => selected[key].length >= minimumPairedDays)
     .sort((a, b) => selected[b].length - selected[a].length)
     .map((metric) => {
       if (metric === "hrv")
-        return hrvObservation(
-          selected.hrv,
-          selected.context,
-          horizon,
-          input.loads,
-        );
+        return selectedHrvObservation(selected, horizon, input.loads);
       const rows = selected[metric];
       return {
         metric,
@@ -133,34 +161,19 @@ export function reportObservations(input: Inputs) {
         horizon,
         total: rows.length,
         mean: meanPairChange(rows.map((row) => row.resting!)),
-        estimatedLoad: estimatedLoad(rows),
-        pairs: rows.map(dates),
+        estimatedLoad: rows.some(({ date }) =>
+          estimatedOn(date, selected.context, input.loads),
+        ),
+        pairs: rows.map(({ date, followUp, resting }) => ({
+          date,
+          followUp,
+          ...resting!,
+        })),
       };
     });
   return [
-    ...(feedback && training
-      ? [
-          {
-            ...feedback,
-            count: training[feedback.metric],
-            total: training.rated,
-            sessions: training.evidence,
-          },
-        ]
-      : []),
-    ...(text
-      ? [
-          {
-            metric: "rested" as const,
-            context: selected.context,
-            horizon,
-            text,
-            ...rested,
-            estimatedLoad: estimatedLoad(selected.rested),
-            pairs: selected.rested.map(dates),
-          },
-        ]
-      : []),
+    ...(feedback ? [feedback] : []),
+    ...(rested ? [rested] : []),
     ...heart.filter((o) => o !== null),
   ].slice(0, 3);
 }

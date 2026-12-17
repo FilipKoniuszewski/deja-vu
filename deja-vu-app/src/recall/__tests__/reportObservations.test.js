@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { dailyPreview } from "../dailyReport";
 import { outcomes } from "../outcomes";
 import { reportObservations } from "../reportObservations";
 
@@ -95,13 +96,15 @@ test("an eligible load wins equal coverage and preserves estimates and independe
     context: "Typical load",
     total: 3,
     estimatedLoad: false,
+    inRangeDays: 4,
+    unpairedDays: 1,
   });
   expect(heart).toMatchObject({
     context: "Typical load",
     total: 4,
     estimatedLoad: true,
   });
-  expect(felt.pairs).toEqual(
+  expect(felt.pairs.map(({ date, followUp }) => ({ date, followUp }))).toEqual(
     heart.pairs.slice(1).map(({ date, followUp }) => ({ date, followUp })),
   );
 });
@@ -151,4 +154,86 @@ test("no common check-in history is required for workout feedback or paired phys
     "hrv",
     "resting",
   ]);
+});
+
+test("rested coverage excludes other groups and dates reaching the reference, even with scores", () => {
+  const input = sample(6, 3, 13);
+  input.sessions = undefined;
+  input.loads = new Map(
+    input.report.rows.map(({ date }, i) => [
+      date,
+      { name: i === 4 ? "Low load" : "High load", estimated: i === 1 },
+    ]),
+  );
+  input.scores.delete(date(9));
+  input.scores.get(date(3)).rested = 4;
+  input.scores.get(date(5)).rested = 3;
+  const [felt] = reportObservations(input);
+  expect(felt).toMatchObject({
+    context: "High load",
+    horizon: 3,
+    inRangeDays: 4,
+    unpairedDays: 1,
+    better: 1,
+    same: 1,
+    worse: 1,
+    total: 3,
+    estimatedLoad: true,
+    text: "How rested you felt 3 days later varied across 3 comparisons.",
+  });
+  expect(felt.pairs).toEqual([
+    {
+      date: date(0),
+      followUp: date(3),
+      before: 3,
+      after: 4,
+      change: 1,
+      estimatedLoad: false,
+    },
+    {
+      date: date(2),
+      followUp: date(5),
+      before: 3,
+      after: 3,
+      change: 0,
+      estimatedLoad: true,
+    },
+    {
+      date: date(4),
+      followUp: date(7),
+      before: 3,
+      after: 2,
+      change: -1,
+      estimatedLoad: false,
+    },
+  ]);
+});
+
+test("Daily and details share the same rested sentence without heart readings or session metadata", () => {
+  const { scores, report } = sample(5, 1, 9);
+  scores.delete(date(2));
+  const matches = report.rows.map(({ date }) => ({ date }));
+  const result = { matches };
+  const entry = {
+    search: { result, history: [] },
+    summaries: null,
+    personal: { result, scores, incomplete: true },
+  };
+  const [felt] = reportObservations({
+    scores,
+    report: outcomes(matches, [], date(9), 1),
+  });
+  expect(felt).toMatchObject({
+    context: "All matched days",
+    inRangeDays: 4,
+    unpairedDays: 1,
+    total: 3,
+    worse: 3,
+  });
+  expect(dailyPreview(entry, date(9)).recovery).toBe(felt.text);
+  scores.delete(date(4));
+  expect(dailyPreview(entry, date(9)).recovery).toBeFalsy();
+  expect(
+    reportObservations({ scores, report: outcomes(matches, [], date(9), 1) }),
+  ).toEqual([]);
 });

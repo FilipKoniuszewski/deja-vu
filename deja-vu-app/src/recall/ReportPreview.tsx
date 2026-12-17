@@ -1,24 +1,17 @@
+import { Chevron } from "../Chevron";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { clock } from "../health/formatWorkout";
 import { morningDate } from "./morningDifferences";
-import { reportPreview, supportingDays, type Evidence } from "./previewContent";
+import type { Horizon } from "./outcomes";
+import { reportPreview, supportingDays } from "./previewContent";
 import type { reportObservations } from "./reportObservations";
 
 type Observations = ReturnType<typeof reportObservations>;
 
-function Sources({
-  item,
-  evidence,
-  text,
-}: {
-  item: Observations[number];
-  evidence: Evidence;
-  text: string;
-}) {
+function Sources({ item, text }: { item: Observations[number]; text: string }) {
   const [open, setOpen] = useState(false);
-  const training = "sessions" in item;
   return (
     <View style={s.source}>
       <Pressable
@@ -31,10 +24,10 @@ function Sources({
         style={s.row}
       >
         <Text style={s.body}>{text}</Text>
-        <Text style={[s.title, training && s.orange]}>{open ? "−" : "+"}</Text>
+        <Chevron expanded={open} />
       </Pressable>
       {open &&
-        supportingDays(item, evidence).map((day) => (
+        supportingDays(item).map((day) => (
           <View key={day.date} style={s.day}>
             <Text style={s.date}>{morningDate.format(day.date)}</Text>
             {"workouts" in day ? (
@@ -44,7 +37,7 @@ function Sources({
                     {clock.format(w.start)} · {w.activity}
                   </Text>
                   <Text style={s.note}>
-                    {w.rating?.difficulty} · {w.rating?.satisfaction}
+                    {w.rating.difficulty} · {w.rating.satisfaction}
                   </Text>
                 </View>
               ))
@@ -64,12 +57,12 @@ function Sources({
 
 export function ReportPreview({
   observations,
-  ...evidence
-}: Evidence & { observations: Observations }) {
-  const { training, recovery } = reportPreview(
-    observations,
-    evidence.report.horizon,
-  );
+  horizon,
+}: {
+  observations: Observations;
+  horizon: Horizon;
+}) {
+  const { training, recovery } = reportPreview(observations, horizon);
   if (!training && !recovery)
     return (
       <Text style={s.note}>Not enough comparisons for a summary yet.</Text>
@@ -81,7 +74,7 @@ export function ReportPreview({
           <Text accessibilityRole="header" style={[s.title, s.orange]}>
             How training felt
           </Text>
-          <Sources item={training} evidence={evidence} text={training.text} />
+          <Sources item={training} text={training.text} />
         </View>
       )}
       {recovery && (
@@ -90,19 +83,10 @@ export function ReportPreview({
             {recovery.context}
           </Text>
           {recovery.rested && (
-            <Sources
-              item={recovery.rested}
-              evidence={evidence}
-              text={recovery.rested.text}
-            />
+            <Sources item={recovery.rested} text={recovery.rested.text} />
           )}
           {recovery.metrics.map(({ observation, text }) => (
-            <Sources
-              key={observation.metric}
-              item={observation}
-              evidence={evidence}
-              text={text}
-            />
+            <Sources key={observation.metric} item={observation} text={text} />
           ))}
           {recovery.estimated && (
             <Text style={s.note}>Includes estimated swim loads.</Text>

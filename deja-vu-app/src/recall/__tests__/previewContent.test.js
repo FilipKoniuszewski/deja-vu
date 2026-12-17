@@ -87,7 +87,10 @@ test("every observation opens just its own pairs across DST, including zero and 
   );
   const input = { report, scores, sessions: [] };
   const [felt, hrv, resting] = reportObservations(input);
-  const days = supportingDays(hrv, input);
+  // An open observation retains its original evidence after the inputs change.
+  scores.clear();
+  report.rows.length = 0;
+  const days = supportingDays(hrv);
   expect(days.map((d) => d.date)).toEqual([day(1), day(2), day(3)]);
   expect(days[1]).toEqual({
     date: day(2),
@@ -96,13 +99,13 @@ test("every observation opens just its own pairs across DST, including zero and 
     after: "53 ms",
     change: "+1 ms",
   });
-  expect(supportingDays(resting, input).map((d) => d.date)).toEqual([
+  expect(supportingDays(resting).map((d) => d.date)).toEqual([
     day(0),
     day(1),
     day(2),
   ]);
-  expect(supportingDays(resting, input)[0].change).toBe("0 bpm");
-  expect(supportingDays(felt, input)[0]).toMatchObject({
+  expect(supportingDays(resting)[0].change).toBe("0 bpm");
+  expect(supportingDays(felt)[0]).toMatchObject({
     before: "5/5",
     after: "4/5",
     change: "-1",
@@ -124,7 +127,12 @@ test("training sources group multiple rated workouts per day and omit unrelated 
   sessions.push(sessions[0]);
   const input = { report, sessions };
   const [training] = reportObservations(input);
+  sessions[0].rating.satisfaction = "Disappointed";
+  sessions.length = 0;
+  expect(supportingDays(training)[0].workouts[0].rating.satisfaction).toBe(
+    "Satisfied",
+  );
   expect(
-    supportingDays(training, input).map((d) => d.workouts.map((w) => w.id)),
+    supportingDays(training).map((d) => d.workouts.map((w) => w.id)),
   ).toEqual([["0", "1"], ["2"]]);
 });

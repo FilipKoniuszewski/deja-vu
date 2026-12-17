@@ -8,7 +8,7 @@ import { dailyLoadSummary, type classifyDailyLoads } from "./dailyLoad";
 import { Skeleton } from "../Skeleton";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors as c } from "../colors";
+import { colors as c, loadColors } from "../colors";
 import { subscribeZones, zoneRevision } from "../health/zoneStore";
 import {
   trainingHrvComparison,
@@ -17,6 +17,17 @@ import {
   type SessionOutcome,
 } from "./trainingSummary";
 import type { Outcomes } from "./outcomes";
+
+const comparisonColors = {
+  ...loadColors,
+  Easy: c.easier,
+  Moderate: c.fitness,
+  Hard: c.accentText,
+  "1 workout": c.easier,
+  "2+ workouts": c.fitness,
+  Mixed: c.muted,
+  Unclassified: c.muted,
+} as const;
 
 function count(n: number, noun: string) {
   return n + " " + noun + (n === 1 ? "" : "s");
@@ -135,9 +146,7 @@ export function TrainingOutcomes({
         <ReportPreview
           key={horizon}
           observations={observations}
-          report={report}
-          sessions={sessions ?? []}
-          scores={recovery.scores ?? undefined}
+          horizon={horizon}
         />
       </Skeleton>
       {!pending && (
@@ -159,13 +168,10 @@ export function TrainingOutcomes({
         accessibilityRole="button"
         accessibilityState={{ expanded: analysis }}
         onPress={() => setAnalysis(!analysis)}
-        style={[s.line, { minHeight: 44, flexWrap: "nowrap" }]}
+        style={({ pressed }) => [s.action, pressed && { opacity: 0.65 }]}
       >
-        <Text style={[s.title, { flexShrink: 1 }]}>
-          {analysis ? "Hide comparisons" : "Explore comparisons"}
-        </Text>
         <Text style={[s.title, { color: c.accentText }]}>
-          {analysis ? "−" : "+"}
+          {analysis ? "Hide comparisons" : "Explore comparisons"}
         </Text>
       </Pressable>
       {analysis && (
@@ -255,18 +261,7 @@ export function TrainingOutcomes({
                   <View style={s.comparison}>
                     {comparison.bars.map(
                       ({ name, label, value, paired, extent, delta }) => {
-                        const color =
-                          name === "Easy" ||
-                          name === "1 workout" ||
-                          name === "Low load"
-                            ? c.easier
-                            : name === "Hard" || name === "High load"
-                              ? c.accentText
-                              : name === "Moderate" ||
-                                  name === "2+ workouts" ||
-                                  name === "Typical load"
-                                ? c.fitness
-                                : c.muted;
+                        const color = comparisonColors[name];
                         return (
                           <View
                             key={name}
@@ -315,13 +310,15 @@ export function TrainingOutcomes({
                   accessibilityRole="button"
                   accessibilityState={{ expanded: details }}
                   onPress={() => setDetails(!details)}
-                  style={[s.line, { minHeight: 44, flexWrap: "nowrap" }]}
+                  style={({ pressed }) => [
+                    s.action,
+                    pressed && { opacity: 0.65 },
+                  ]}
                 >
-                  <Text style={s.note}>
+                  <Text
+                    style={[s.note, { color: c.accentText, fontWeight: "600" }]}
+                  >
                     {details ? "Hide details" : "View details"}
-                  </Text>
-                  <Text style={[s.title, { color: c.accentText }]}>
-                    {details ? "−" : "+"}
                   </Text>
                 </Pressable>
                 {details && !byIntensity && (
@@ -475,6 +472,7 @@ const s = StyleSheet.create({
     backgroundColor: c.background,
     borderRadius: 12,
   },
+  action: { minHeight: 44, justifyContent: "center" },
   line: {
     flexDirection: "row",
     alignItems: "center",

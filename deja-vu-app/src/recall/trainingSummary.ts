@@ -20,6 +20,12 @@ export type SessionOutcome = {
     "satisfaction" | "difficulty"
   > | null;
 };
+type RatedWorkout = Pick<SessionOutcome, "id" | "start" | "activity"> & {
+  date: number;
+  estimated: boolean;
+  rating: NonNullable<SessionOutcome["rating"]>;
+};
+
 export function savedRating(
   feedback: Feedback | null,
 ): SessionOutcome["rating"] {
@@ -53,6 +59,34 @@ export function band(mean?: number): Band {
       ? "Moderate"
       : "Hard";
 }
+function ratingSummary(evidence: RatedWorkout[]) {
+  const satisfaction = { Satisfied: 0, Neutral: 0, Disappointed: 0 };
+  const difficulty = {
+    "Easier than expected": 0,
+    "As expected": 0,
+    "Harder than expected": 0,
+  };
+  let harderAndSatisfied = 0;
+  for (const { rating } of evidence) {
+    satisfaction[rating.satisfaction]++;
+    difficulty[rating.difficulty]++;
+    if (
+      rating.satisfaction === "Satisfied" &&
+      rating.difficulty === "Harder than expected"
+    )
+      harderAndSatisfied++;
+  }
+  return {
+    rated: evidence.length,
+    ratedDays: new Set(evidence.map((session) => session.date)).size,
+    satisfaction,
+    difficulty,
+    satisfied: satisfaction.Satisfied,
+    harder: difficulty["Harder than expected"],
+    harderAndSatisfied,
+  };
+}
+
 export function trainingSummary(
   report: Outcomes,
   sessions: readonly SessionOutcome[],
@@ -64,11 +98,7 @@ export function trainingSummary(
         name,
         sessions: 0,
         estimated: 0,
-        rated: 0,
-        evidence: [] as { date: number; id: string }[],
-        ratedDays: 0,
-        satisfied: 0,
-        harder: 0,
+        evidence: [] as RatedWorkout[],
         days: 0,
         paired: 0,
         change: 0,
@@ -80,23 +110,26 @@ export function trainingSummary(
     const next = shiftDay(row.date, 1);
     const todays = unique.filter((s) => s.start >= row.date && s.start < next);
     const categories = new Set<Band>();
-    const ratedBands = new Set<Band>();
     for (const session of todays) {
       const key = band(session.mean);
       const group = groups.get(key)!;
       group.sessions++;
       if (session.estimated) group.estimated++;
       if (session.rating) {
-        group.rated++;
-        group.evidence.push({ date: row.date, id: session.id });
-        ratedBands.add(key);
-        if (session.rating.satisfaction === "Satisfied") group.satisfied++;
-        if (session.rating.difficulty === "Harder than expected")
-          group.harder++;
+        group.evidence.push({
+          date: row.date,
+          id: session.id,
+          activity: session.activity,
+          start: session.start,
+          estimated: !!session.estimated,
+          rating: {
+            satisfaction: session.rating.satisfaction,
+            difficulty: session.rating.difficulty,
+          },
+        });
       }
       categories.add(session.end > next ? "Unclassified" : key);
     }
-    for (const key of ratedBands) groups.get(key)!.ratedDays++;
     // Ratings belong to sessions. A follow-up belongs to just one calendar day.
     const dayBand: Band = !todays.length
       ? "No workouts found"
@@ -114,7 +147,11 @@ export function trainingSummary(
   }
   return [...groups.values()]
     .filter((g) => g.sessions || g.days)
-    .map((g) => ({ ...g, mean: g.paired ? g.change / g.paired : null }));
+    .map((g) => ({
+      ...g,
+      ...ratingSummary(g.evidence),
+      mean: g.paired ? g.change / g.paired : null,
+    }));
 }
 
 export function missingByReason(sessions: readonly SessionOutcome[]) {
@@ -132,7 +169,10 @@ export const minimumRatedSessions = 3;
 export const minimumRatedDays = 2;
 
 // Select by available evidence before looking at satisfaction or difficulty.
-export function workoutObservation(groups: ReturnType<typeof trainingSummary>) {
+export function workoutObservation(
+  groups: ReturnType<typeof trainingSummary>,
+  scope: "all" | "ratedOnly" = "all",
+) {
   const best = groups
     .filter(
       (g) =>
@@ -142,19 +182,29 @@ export function workoutObservation(groups: ReturnType<typeof trainingSummary>) {
     )
     .sort((a, b) => b.rated - a.rated || b.ratedDays - a.ratedDays)[0];
   if (!best) return null;
-  const { name, rated, harder, satisfied } = best;
+  const { name, rated, harder, satisfied, evidence } = best;
   const workouts = rated + " " + name.toLowerCase() + " workouts you rated";
-  if (harder > rated / 2)
-    return {
-      name,
-      metric: "harder" as const,
-      text: harder + " of the " + workouts + " felt harder than expected.",
-    };
+  const metric = harder > rated / 2 ? "harder" : "satisfied";
   return {
     name,
-    metric: "satisfied" as const,
-    text: "You felt satisfied after " + satisfied + " of the " + workouts + ".",
-  };
+    metric,
+    count: best[metric],
+    total: rated,
+    ratedDays: best.ratedDays,
+    // Daily does not classify sessions without feedback.
+    classifiedSessions: scope === "all" ? best.sessions : null,
+    withoutRating: scope === "all" ? best.sessions - rated : null,
+    ratedWithEstimatedIntensity: evidence.filter((session) => session.estimated)
+      .length,
+    satisfaction: best.satisfaction,
+    difficulty: best.difficulty,
+    harderAndSatisfied: best.harderAndSatisfied,
+    sessions: evidence,
+    text:
+      metric === "harder"
+        ? harder + " of the " + workouts + " felt harder than expected."
+        : "You felt satisfied after " + satisfied + " of the " + workouts + ".",
+  } as const;
 }
 
 export const minimumPairedDays = 3;
