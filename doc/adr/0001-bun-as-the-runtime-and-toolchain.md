@@ -10,11 +10,7 @@
 
 ## Context
 
-We maintain two small TypeScript packages. Triathlon Coach already uses Bun to run its API and install dependencies.
-
-### Rationale
-
-Bun runs TypeScript directly. Its HTTP server, watch mode and test runner cover the needs of the morning report. Using the same commands across projects makes it easier to switch between them.
+We maintain two small TypeScript packages. Triathlon Coach already uses Bun to run its API and install dependencies. Bun runs TypeScript directly. Its HTTP server, watch mode and test runner cover the needs of the morning report. Using the same commands across projects makes it easier to switch between them.
 
 ## Decision
 

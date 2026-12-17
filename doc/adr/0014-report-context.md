@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Fictional examples · Version 1 | 2026-12-17 | Filip Koniuszewski |
+| Accepted | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Give the writer eligible observations and source tokens. Resolve dates locally.
 
@@ -40,7 +40,7 @@ Each source token identifies a matched morning within one example. Training repe
 
 The context still contains sensitive information if populated from real data. Only the fictional generator is in scope. Revisit consent, authentication, transport, data scope and retention before any personal data leaves the phone.
 
-### Acceptance examples for v5.3
+### Acceptance examples
 
 - **New athlete** · Three matched mornings have HRV pairs. Mention the small sample if using HRV. One paired check-in and one rated session cannot support patterns.
 - **Established athlete** · Eight matches span 105 days. Five of seven rated hard sessions felt harder than expected. Four were also satisfying. Among six shared morning pairs, HRV rose while feeling less rested on three occasions. Only five shared pairs have a prior average. Avoid implying that all seven HRV pairs had check-ins or that the workout caused a change.

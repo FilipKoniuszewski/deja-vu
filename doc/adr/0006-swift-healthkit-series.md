@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Accepted · Device validation pending | 2026-12-15 | Filip Koniuszewski |
+| Accepted | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Expand HealthKit series in Swift. Keep scoring and zone calculations in TypeScript.
 
@@ -14,7 +14,7 @@ Some older workouts showed an average heart rate but no usable intervals for zon
 
 The quantity sample interface in `@kingstinct/react-native-healthkit` 16.2.0 exposes a single quantity and timestamps per sample. It does not expose the individual values inside a series.
 
-A workout average cannot tell us how long the athlete spent in each zone. Increasing the allowed gap between readings would still leave the underlying values inaccessible.
+A workout average cannot tell us time in each zone, and a wider gap limit would still leave the underlying values inaccessible.
 
 ## Decision
 
@@ -32,10 +32,6 @@ Use Swift in a [local Expo module](../../deja-vu-app/modules/workout-heart/ios/)
 - A fork of the HealthKit library would couple our change to its release cycle and require maintaining unrelated native code.
 - A workout average or a time-only query could misrepresent intensity or include unrelated measurements.
 
-### Device checks
-
-Verify older workouts with known heart rate charts and check that recent workouts still agree with prior results. Missing source data cannot be recovered by this reader. Revisit the module if the library exposes individual series quantities and their time intervals.
-
 ## Consequences
 
 ### Easier
@@ -45,4 +41,4 @@ Verify older workouts with known heart rate charts and check that recent workout
 ### Harder
 
 - Native changes require an iOS rebuild. If an installed reader fails, the app leaves intensity unavailable.
-- Missing source data cannot be recovered. Check older workout charts and recent results on iPhone. Revisit the module if the library exposes individual series quantities and intervals.
+- Missing source data cannot be recovered. Verify older workouts against known heart rate charts and check that recent results still agree on iPhone. Revisit the module if the library exposes individual series quantities and intervals.

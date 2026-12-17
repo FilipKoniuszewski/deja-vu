@@ -10,11 +10,7 @@
 
 ## Context
 
-HealthKit reads and basic statistics can run on the device. Future searches for similar experiences may use services that require private API keys.
-
-### Rationale
-
-A backend for frontend (BFF) keeps the report format independent of service providers and lets us test calculations without a phone. The demo screen depends on a network connection as a result.
+HealthKit reads and basic statistics can run on the device. Future searches for similar experiences may use services that require private API keys. A backend for frontend (BFF) keeps the report format independent of service providers and lets us test calculations without a phone.
 
 ## Decision
 

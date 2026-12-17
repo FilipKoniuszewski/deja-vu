@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Provisional · Device evaluation | 2026-12-16 | Filip Koniuszewski |
+| Provisional | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Show up to five documented experiences separately from group statistics.
 

@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Accepted for fictional trials | 2026-12-17 | Filip Koniuszewski |
+| Accepted | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Use GPT-6.2 Sol with prompt C for supported examples. Keep a local fallback for insufficient evidence.
 
@@ -37,37 +37,9 @@ A missing load measurement does not establish a missing workout. Reassess omissi
 
 ### Evidence
 
-[All 18 live outputs](../plan/openai-prompts.json) used the same six fictional inputs per arm, the same model, a 1,024-token output limit and rotated order. Each combination ran once. Review priorities were factual support and absence of advice, followed by relevance and brevity.
+A [single-draw comparison of 18 fictional reports](../plan/openai-prompts.md) tested three prompts on Sol. All passed the length check and none prescribed or predicted. C was about 20 words shorter than A and B and kept the key contrasts. It also compressed one session-versus-day distinction and blurred incomplete load with missing workouts, which motivated the fallback. C changed several instructions at once, so its advantage cannot be attributed to the coaching role.
 
-| Arm | Instructions | Mean words | Estimated USD for six calls |
-| --- | --- | --- | --- |
-| A | Original brief | 78.5 | 0.0136901 |
-| B | A plus professional endurance coach | 80.0 | 0.0138725 |
-| C | B plus personal context, evidence limits and shorter target | 60.7 | 0.0167158 |
-
-All passed the length check. No prescription or prediction was observed. Costs use the trial's standard token rates. The role alone did not shorten the reports. C changed multiple instructions, so its advantage cannot be attributed to the role alone.
-
-### Scenario review
-
-- **Doubles** · All arms distinguished 13 ratings from 7 rated days. C compressed the wording enough that 7 days could be misread as covering all 14 sessions.
-- **High HRV** · All arms distinguished the 37% deviation today from three joint changes in six historical pairs.
-- **Short sleep** · B and C retained the three consecutive days of hard workouts. A omitted them.
-- **Motivation** · Only two pairs overlapped. C chose the supported rested comparison without attempting to interpret the intersection.
-- **Missing data** · A described the gaps most clearly. B overlooked the available one-workout grouping. C blurred the difference between incomplete load and incomplete workout records. This motivated the local guard.
-- **Mixed ratings** · C preserved the four versus four split and unchanged rested scores. B claimed that all four harder sessions were disappointing. The input supplied no joint disappointment count. That inference was unsupported even though the fixture happened to match it.
-
-C is the preferred starting point. Another draw can still overinterpret evidence. Check each claim before display. The offline checks exercise prompt selection and routing, not semantic correctness. The selected route was tested offline after the live comparison.
-
-### Reproduction
-
-Run from the BFF. Both commands use paid fictional requests independently of HTTP routes, Daily and HealthKit.
-
-| Command | Scope |
-| --- | --- |
-| `bun run trial:openai --prompts` | All 18 comparisons |
-| `bun run trial:openai --selected` | Chosen writer on eligible examples |
-
-See [the data boundary](0002-mobile-bff.md) and [report context](0014-report-context.md).
+C is the preferred starting point, not a guarantee. Another draw can still overinterpret evidence, so check each claim before display. Offline tests cover prompt selection and routing, not semantic correctness. See [the data boundary](0002-mobile-bff.md) and [report context](0014-report-context.md).
 
 ## Consequences
 

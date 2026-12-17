@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Accepted for on-device evaluation | 2026-12-16 | Filip Koniuszewski |
+| Provisional | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Compare both readings against the same earlier average. Keep the number of eligible pairs visible.
 

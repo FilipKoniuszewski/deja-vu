@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Accepted for on-device evaluation | 2026-12-15 | Filip Koniuszewski |
+| Provisional | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Compare each training day with its preceding 42 local days. Require at least 12 fully scored days.
 

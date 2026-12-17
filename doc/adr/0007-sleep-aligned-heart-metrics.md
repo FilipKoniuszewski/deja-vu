@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Accepted for on-device evaluation | 2026-12-15 | Filip Koniuszewski |
+| Provisional | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Use recorded sleep intervals for HRV and sleeping heart rate. Keep resting heart rate separate.
 

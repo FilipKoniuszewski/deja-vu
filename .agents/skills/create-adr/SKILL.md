@@ -1,71 +1,46 @@
 ---
 name: create-adr
-description: Generate a new Architecture Decision Record. Use when the user wants to document an architectural decision, or uses /create-adr.
+description: Create a new Déjà Vu Architecture Decision Record in doc/adr, or align and shorten existing ones to the project template. Use when a decision about architecture, data boundaries, scoring or report evidence should be recorded.
 ---
 
-# Create ADR
+# Create or align an ADR
 
-Generate a properly numbered ADR file in `docs/adr/` following the repo's template.
+ADRs live in [`doc/adr/`](../../../doc/adr). The [template](../../../doc/adr/template.md) defines the structure and the [index](../../../doc/adr/README.md) groups decisions by area.
 
-## Invocation
+## What belongs in an ADR
 
-- `/create-adr <description>` — generate ADR from provided context (one-shot)
-- `/create-adr` — interactive mode, ask questions first
-- Natural triggers: "let's document this decision", "we should add an ADR for this"
+An ADR records **one decision**, why it was made and what it costs. A reader should understand it in about two minutes.
 
-## Step 1: Gather Context
+- Keep: the choice, the constraint that forced it, thresholds and rules that define behavior, rejected alternatives worth remembering, known limits.
+- Leave out: step-by-step code walkthroughs, UI copy, experiment logs, release numbers and rules already owned by another ADR. Link to code, tests, [plans](../../../doc/plan) or the governing ADR instead.
+- State each rule once. If two ADRs need the same threshold, one owns it and the other links to its heading.
+- Aim for 150–500 words. A scoring ADR may reach about 1,000 when tables and formulas carry the rules. Past that, split the decision or move detail out.
+- Keep a worked example only when it exposes a trade-off, and link the test that encodes it.
 
-**If a description is provided**, extract the decision, context, and consequences from it. Proceed to Step 2.
+## Create a new ADR
 
-**If no description is provided**, ask these questions one at a time:
+1. **Gather context.** Use the request and conversation. If the decision, its reason or the alternatives are unclear, ask one question at a time, at most three. Check relevant code and existing ADRs before asking.
+2. **Number it.** Take the highest number in `doc/adr/` plus one, zero-padded to four digits. Use a kebab-case slug of up to five words.
+3. **Find related ADRs.** Link only those that the new decision extends, constrains or supersedes. If it replaces a rule, update the older ADR to point to the new one instead of keeping two versions.
+4. **Fill the template.**
+   - Title states the decision, for example “Compare HRV against a fixed prior average”.
+   - Author is Filip Koniuszewski unless the owner says otherwise. Date is today.
+   - Status is one of `Accepted`, `Provisional` (thresholds still evaluated on device), `Planned` (not implemented) or `Superseded by ADR NNNN`.
+   - The Decision quote is one sentence and matches the index row.
+   - Context: two to four sentences on the problem and constraints.
+   - Decision: rules as short paragraphs, bullets or tables. Use subsections only when they aid scanning.
+   - Consequences: two to six bullets in total under Easier and Harder. Do not repeat the Decision.
+5. **Update the index.** Add one row to the relevant table in `doc/adr/README.md` with the same key point as the Decision quote.
+6. **Update linked docs** when data paths change: [Mermaid flows](../../../doc/product/mvp-diagram.md) and the [handoff](../../../doc/plan/current-state.md).
 
-1. "What decision are you documenting?" — the core choice made
-2. "What's the context? What problem or constraint led to this?" — the why
-3. "What alternatives were considered?" — helps flesh out consequences
+## Align an existing ADR
 
-Keep it to 2-3 questions max. Don't over-interview.
+1. Read the ADR, the ADRs it links to and the code it names. Confirm what is still current.
+2. Remove repetition within the record and rules owned by another ADR. Replace them with a link.
+3. Move experiment logs, worked walkthroughs and version history to `doc/plan/` or tests if they are still useful. Keep the conclusion and a link.
+4. Preserve every behavioral rule, threshold and limitation unless the owner confirms it changed. Preserve headings that other documents link to, or update those links. Check with `grep -rn "<file>#" doc README.md .agents`.
+5. Keep the original date and author. Map an old status to the allowed values. Change its meaning only when the decision itself changed.
 
-## Step 2: Determine Next Number
+## Finish
 
-Read the `docs/adr/` directory and find the highest existing ADR number. The new ADR gets the next sequential number, zero-padded to 4 digits.
-
-## Step 3: Check for Related ADRs
-
-Scan existing ADR titles in `docs/adr/`. If any are thematically related to the new decision, note them for the user:
-
-```
-Related ADRs:
-- ADR-0001: Why Preact over React (related: technology choice)
-```
-
-Only mention truly related ADRs. If none are related, skip this.
-
-## Step 4: Determine Author
-
-Check if the author's full name is already known from the conversation context (e.g. the user introduced themselves). If not, ask:
-
-> "What is your first and last name for the Author(s) field?"
-
-## Step 5: Generate the ADR
-
-Create the file at `docs/adr/XXXX-slug-title.md` using the template at `docs/adr/template.md` as the single source of truth for structure. Read that file and fill in each section.
-
-Set Status to "Accepted" and Date to today's date. (Merging to main is the acceptance mechanism — no separate status change needed.) For the Consequences section, split into "Easier" and "Harder" sub-headings with bullet points.
-
-Guidelines:
-
-- Title should be a concise statement of the decision (e.g., "Use Redis for session caching")
-- Slug should be kebab-case, max ~5 words (e.g., `0003-redis-for-session-caching.md`)
-- Status is always "Accepted" for new ADRs (merging to main confirms acceptance)
-- Keep each section concise — aim for 3-8 bullet points in Consequences
-
-## Step 6: Update the Index
-
-Add the new ADR to the index table in `docs/adr/README.md`.
-
-## Step 7: Confirm
-
-Show the user:
-
-- The file path created
-- Related ADRs (if any)
+Run `git diff --check`. Report in Polish: the files changed, related ADRs and any rule you were unsure about.

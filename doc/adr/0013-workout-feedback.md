@@ -26,9 +26,7 @@ On the first explicit v2 answer, preserve any saved legacy response inside the r
 
 ### Report eligibility
 
-Only saved v2 responses count toward the intensity highlight. Require at least three rated sessions on at least two matched dates in the same intensity group. A strict majority reporting harder than expected takes precedence over the satisfaction count.
-
-Refresh feedback-dependent summaries after edits. Keep feedback and notes out of morning ranking.
+Only saved v2 responses count toward the [workout observation](0009-report-observations.md#shared-workout-observation). Refresh feedback-dependent summaries after edits. Keep feedback and notes out of morning ranking.
 
 ## Consequences
 
