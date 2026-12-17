@@ -38,7 +38,9 @@ Break ties with HRV coverage. Use all matches if no group qualifies. Keep both o
 
 ### Load refinement
 
-Show the count comparison while loading. Check load if enough paired workout dates could match or exceed its coverage, or if either condition below holds.
+Show the count comparison while loading.
+
+**Supporting dates** · Expand The next morning to see the union of eligible HRV and feeling-rested pairs in match order. Share a row only when both dates agree. Omit a missing metric and retain unchanged readings. Flag estimated loads on contributing rows. Reuse the preview snapshot without new reads. The number of rows can exceed either individual sample size. Check load if enough paired workout dates could match or exceed its coverage, or if either condition below holds.
 
 - Six paired workout dates could support two load bands.
 - Three could accompany at least three paired dates without recorded workouts.

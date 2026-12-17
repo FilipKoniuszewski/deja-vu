@@ -55,6 +55,14 @@ test("Daily and details reuse one snapshot, ratings invalidate ranking and refre
     headline: "3 similar mornings",
     workoutSummary: "2 workouts on 1 day",
     training: null,
+    recoveryDays: [0, 2, 4].map((i) =>
+      expect.objectContaining({
+        date: date(i),
+        followUp: date(i + 1),
+        hrv: expect.objectContaining({ before: 50 + i, after: 51 + i }),
+        rating: undefined,
+      }),
+    ),
     averageHrv: "+1 ms",
     recovery: "Your HRV was higher the next morning in 3 of 3 comparisons.",
   });

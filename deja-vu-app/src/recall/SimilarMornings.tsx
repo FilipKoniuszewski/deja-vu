@@ -8,6 +8,7 @@ import { useToday } from "../useToday";
 import { localDay } from "../checkin/morning";
 import { comparableSleepingHR } from "../health/metrics";
 import { Skeleton } from "../Skeleton";
+import { loadDate, pairedChange } from "./loadDisplay";
 import { morningReport } from "./morningReport";
 import { TrainingOutcomes } from "./TrainingOutcomes";
 import {
@@ -139,11 +140,75 @@ function MatchedWorkouts({
   );
 }
 
-function Observation({ title, body }: { title: string; body: string }) {
+type RecoveryDays = NonNullable<DailyPreview["recoveryDays"]>;
+
+function RecoveryDates({ days }: { days: RecoveryDays }) {
+  const year = new Date().getFullYear();
+  return (
+    <View style={{ marginTop: 12 }}>
+      {days.map(({ date, followUp, rating, hrv, estimated }) => (
+        <View
+          key={date}
+          accessible
+          style={s.recoveryDate}
+          accessibilityLabel={[
+            dateLabel.format(date) + " to " + dateLabel.format(followUp),
+            rating &&
+              "Feeling rested " +
+                rating.before +
+                " to " +
+                rating.after +
+                " out of five, change " +
+                pairedChange(rating.before, rating.after),
+            hrv &&
+              "HRV " +
+                hrv.before +
+                " to " +
+                hrv.after +
+                " milliseconds, change " +
+                pairedChange(hrv.before, hrv.after) +
+                " milliseconds",
+            estimated && "Estimated load",
+          ]
+            .filter(Boolean)
+            .join(". ")}
+        >
+          <Text style={s.datePair}>
+            {loadDate(date, year)} → {loadDate(followUp, year)}
+          </Text>
+          {rating && (
+            <Text style={s.note}>
+              Feeling rested {rating.before}/5 → {rating.after}/5 (
+              {pairedChange(rating.before, rating.after)})
+            </Text>
+          )}
+          {hrv && (
+            <Text style={s.note}>
+              HRV {hrv.before} → {hrv.after} ms (
+              {pairedChange(hrv.before, hrv.after)} ms)
+            </Text>
+          )}
+          {estimated && <Text style={s.note}>Estimated load</Text>}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Observation({
+  title,
+  body,
+  days,
+}: {
+  title: string;
+  body: string;
+  days?: RecoveryDays;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
   const animate = useReportMotion();
   const lines = 4;
+  const expandable = overflow || !!days?.length;
   const content = body
     .split(/(\d+ of (?:the )?\d+(?: comparisons)?)/g)
     .map((part, i) =>
@@ -156,53 +221,60 @@ function Observation({ title, body }: { title: string; body: string }) {
       ),
     );
   return (
-    <Pressable
-      disabled={!overflow}
-      accessibilityRole={overflow ? "button" : "text"}
-      accessibilityLabel={title + ". " + body}
-      accessibilityState={overflow ? { expanded } : undefined}
-      accessibilityHint={
-        overflow
-          ? expanded
-            ? "Collapse observation"
-            : "Read full observation"
-          : undefined
-      }
-      onPress={() => {
-        animate();
-        setExpanded(!expanded);
-      }}
-      style={({ pressed }) => ({ gap: 8, opacity: pressed ? 0.65 : 1 })}
-    >
-      <View style={s.line}>
-        <Text style={s.sectionTitle}>{title}</Text>
-        {overflow && <Chevron expanded={expanded} />}
-      </View>
-      <View>
-        <Text
-          accessible={false}
-          accessibilityElementsHidden
-          pointerEvents="none"
-          style={[
-            s.observation,
-            { position: "absolute", left: 0, right: 0, opacity: 0 },
-          ]}
-          onTextLayout={(e) => {
-            const longer = e.nativeEvent.lines.length > lines;
-            setOverflow(longer);
-            if (!longer) setExpanded(false);
-          }}
-        >
-          {content}
-        </Text>
-        <Text
-          style={s.observation}
-          numberOfLines={expanded ? undefined : lines}
-        >
-          {content}
-        </Text>
-      </View>
-    </Pressable>
+    <>
+      <Pressable
+        disabled={!expandable}
+        accessibilityRole={expandable ? "button" : "text"}
+        accessibilityLabel={title + ". " + body}
+        accessibilityState={expandable ? { expanded } : undefined}
+        accessibilityHint={
+          expandable
+            ? expanded
+              ? "Collapse observation"
+              : days?.length
+                ? "Show supporting dates"
+                : "Read full observation"
+            : undefined
+        }
+        onPress={() => {
+          animate();
+          setExpanded(!expanded);
+        }}
+        style={({ pressed }) => ({ gap: 8, opacity: pressed ? 0.65 : 1 })}
+      >
+        <View style={s.line}>
+          <Text style={s.sectionTitle}>{title}</Text>
+          {expandable && <Chevron expanded={expanded} />}
+        </View>
+        <View>
+          {!days?.length && (
+            <Text
+              accessible={false}
+              accessibilityElementsHidden
+              pointerEvents="none"
+              style={[
+                s.observation,
+                { position: "absolute", left: 0, right: 0, opacity: 0 },
+              ]}
+              onTextLayout={(e) => {
+                const longer = e.nativeEvent.lines.length > lines;
+                setOverflow(longer);
+                if (!longer) setExpanded(false);
+              }}
+            >
+              {content}
+            </Text>
+          )}
+          <Text
+            style={s.observation}
+            numberOfLines={expanded ? undefined : lines}
+          >
+            {content}
+          </Text>
+        </View>
+      </Pressable>
+      {expanded && days && <RecoveryDates days={days} />}
+    </>
   );
 }
 
@@ -254,7 +326,11 @@ function DailySummary({
           )}
           {preview?.recovery && (
             <View style={{ marginTop: 20 }}>
-              <Observation title="The next morning" body={preview.recovery} />
+              <Observation
+                title="The next morning"
+                body={preview.recovery}
+                days={preview.recoveryDays}
+              />
             </View>
           )}
           {preview?.averageHrv && (
@@ -858,6 +934,13 @@ const s = StyleSheet.create({
     fontWeight: "600",
     color: c.text,
   },
+  recoveryDate: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: c.tileEdge,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  datePair: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: c.text },
   reportHeadline: {
     color: c.text,
     fontSize: 21,

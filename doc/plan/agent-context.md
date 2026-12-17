@@ -113,6 +113,8 @@ Use only information available at the time of each morning for matching. Subsequ
 
 ## Next steps
 
+**Keep the report feedback plan in scope.** [Sol and prompt C](../adr/0015-report-writing.md) are the reference for fictional trials. When AI reports reach Daily, offer [Useful, Not useful and Dismiss](../adr/0016-report-feedback.md). Save positive examples privately for review. Dismiss stays unrated. Follow the [fine-tuning plan](report-feedback.md) before considering a replacement model. Daily is currently local and collects no report ratings.
+
 1. **Verify Daily on iPhone**. Measure cold launch and check-in latency, test switching tabs and confirm the selected date survives refresh. Check the memory carousel once eligible entries are available.
 2. **Optional semantic recall**. Design data boundaries first. Approved notes about feeling drained after work and struggling with motivation may describe a similar experience in different words. Explore OpenAI embeddings and Qdrant for retrieving such notes alongside numerical matches.
 3. **AI-assisted report**. Use verified observations and approved historical examples to write concise, grounded prose. The model must preserve counts, time windows and uncertainty. Every statement should be traceable. Keep the local report useful independently.

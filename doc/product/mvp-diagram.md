@@ -230,6 +230,7 @@ flowchart TD
   RestedDaily --> Eligibility
   FeedbackFact --> Eligibility
   FactDaily --> RecoveryText
+  RecoveryText -->|Expand The next morning| PairDates[Show supporting pairs by matched date and follow-up date]
   W -->|Today| Ratings[Read feedback for matched workouts]
   Ratings -->|Three ratings across at least two dates| Score[Score rated workouts by intensity]
   Score -->|Eligible intensity group| FeedbackFact[Keep both answers per rated workout and their overlap]
