@@ -1,0 +1,272 @@
+[
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "doubles",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 4256,
+    "tokens": {
+      "input": 1649,
+      "cached": 0,
+      "output": 102,
+      "reasoning": 0,
+      "estimatedUsd": 0.004318
+    },
+    "report": "You were motivated despite low energy after 6 hours and 5 minutes of sleep. Across eight similar mornings, you logged 14 hard workouts. Of 13 rated workouts across seven days, eight felt as expected and five felt harder; four of those five were satisfying.\n\nIn the six paired next-morning check-ins after days with two or more workouts, your HRV rose in four, but you felt less rested in four. Both happened together in three of the six—a small sample.",
+    "variant": "A"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "doubles",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 3055,
+    "tokens": {
+      "input": 1676,
+      "cached": 1461,
+      "output": 101,
+      "reasoning": 0,
+      "estimatedUsd": 0.0015861
+    },
+    "report": "Your motivation was high despite low energy after 6 hours and 5 minutes of sleep. Across eight similar mornings, you logged 14 hard workouts. Of 13 rated workouts across seven days, eight felt as expected and five felt harder; you were satisfied with four of those five.\n\nAfter days with two or more workouts, HRV rose on four of six paired mornings. On three of those six, HRV rose while you felt less rested—a mixed picture from a small sample.",
+    "variant": "B"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "doubles",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 3342,
+    "tokens": {
+      "input": 1800,
+      "cached": 1461,
+      "output": 73,
+      "reasoning": 0,
+      "estimatedUsd": 0.0015541
+    },
+    "report": "You’re keen to train this morning, but your energy is low. Across eight similar mornings, you rated 13 of 14 workouts over seven days: eight felt as expected and five felt harder.\n\nAfter days with two or more workouts, your HRV rose even as you felt less rested in three of the six mornings with both measures recorded.",
+    "variant": "C"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "highHrv",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2487,
+    "tokens": {
+      "input": 1712,
+      "cached": 0,
+      "output": 106,
+      "reasoning": 0,
+      "estimatedUsd": 0.004484
+    },
+    "report": "Your HRV was 37% above your 28-day average, yet you felt barely rested after 6 hours and 5 minutes of sleep. Across eight similar mornings, you logged eight hard workouts. Of seven rated, five felt harder than expected and two felt as expected. Four of the five harder workouts still left you satisfied.\n\nAfter days with one workout, your HRV rose and you felt less rested in three of the six cases with both next-morning measures—a small sample with two pairs missing.",
+    "variant": "B"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "highHrv",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2571,
+    "tokens": {
+      "input": 1836,
+      "cached": 1497,
+      "output": 82,
+      "reasoning": 0,
+      "estimatedUsd": 0.0016477
+    },
+    "report": "Your HRV was 37% above your 28-day average, but you felt barely rested after 6 hours and 5 minutes of sleep.\n\nAcross eight similar mornings, five of seven rated hard workouts felt tougher than expected; four of those five were satisfying. After one-workout days, HRV rose while you felt less rested in three of six paired next-morning check-ins.",
+    "variant": "C"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "highHrv",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2482,
+    "tokens": {
+      "input": 1685,
+      "cached": 1497,
+      "output": 95,
+      "reasoning": 0,
+      "estimatedUsd": 0.0014757
+    },
+    "report": "Your HRV was 37% above your 28-day average, but you felt barely rested after 6 hours and 5 minutes of sleep. Across eight similar mornings, you logged eight hard workouts. Of seven rated workouts, five felt harder than expected, and four of those still left you satisfied. Two felt as expected.\n\nOn mornings after one workout, your HRV rose while you felt less rested in three of the six cases with both measures.",
+    "variant": "A"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "shortSleep",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2027,
+    "tokens": {
+      "input": 1838,
+      "cached": 0,
+      "output": 81,
+      "reasoning": 0,
+      "estimatedUsd": 0.004486
+    },
+    "report": "After three straight days with hard workouts, you slept 4 hours 35 minutes and felt motivated despite low energy. Across eight similar mornings, five of seven rated hard workouts felt harder than expected; two felt as expected.\n\nAfter days with one workout, your HRV rose while you felt less rested in three of six next-morning pairs. Two of the eight mornings lacked paired data.",
+    "variant": "C"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "shortSleep",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2780,
+    "tokens": {
+      "input": 1687,
+      "cached": 1499,
+      "output": 104,
+      "reasoning": 0,
+      "estimatedUsd": 0.0015659
+    },
+    "report": "Your motivation was high despite low energy after 4 hours 35 minutes of sleep. Across eight similar mornings, you logged eight hard workouts. Of seven you rated, five felt harder than expected and two felt as expected. Four of those five were also satisfying.\n\nAfter days with one workout, your HRV rose while you felt less rested the next morning in three of the six cases with both readings. HRV rose in four of seven measured cases overall, so the two didn’t always move together.",
+    "variant": "A"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "shortSleep",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2487,
+    "tokens": {
+      "input": 1714,
+      "cached": 1499,
+      "output": 99,
+      "reasoning": 0,
+      "estimatedUsd": 0.0015699
+    },
+    "report": "Your motivation was high despite just 4 hours and 35 minutes of sleep. You’d logged hard workouts on three straight days.\n\nAcross eight similar mornings, you logged eight hard workouts. Of seven you rated, five felt harder than expected and two went as expected; four were both harder than expected and satisfying. After one-workout days, your HRV rose but you felt less rested in three of the six mornings with both measures. Two of the eight lacked paired data.",
+    "variant": "B"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "motivation",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2722,
+    "tokens": {
+      "input": 823,
+      "cached": 0,
+      "output": 104,
+      "reasoning": 0,
+      "estimatedUsd": 0.002686
+    },
+    "report": "Your energy was very low despite very high motivation, and you slept 6 hours 5 minutes. Across eight similar mornings, you logged eight hard workouts. Of seven you rated, five felt harder than expected and two felt as expected. Four were both harder than expected and satisfying.\n\nAfter days with one workout, your HRV was mostly steady in four comparisons: up once, unchanged twice, and down once. You felt less rested in four of six check-ins. Neither measure covered all eight mornings.",
+    "variant": "A"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "motivation",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2711,
+    "tokens": {
+      "input": 850,
+      "cached": 0,
+      "output": 106,
+      "reasoning": 0,
+      "estimatedUsd": 0.00276
+    },
+    "report": "You slept 6 hours 5 minutes and rated your energy at the bottom of your scale, but your motivation was at the top. Across eight similar mornings, you logged eight hard workouts. Of seven you rated, five felt harder than expected and two felt as expected. You were satisfied with four of the five harder ones.\n\nAfter one workout, you felt less rested in four of six next-morning check-ins. HRV was available for only four mornings: up once, unchanged twice, and down once.",
+    "variant": "B"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "motivation",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2409,
+    "tokens": {
+      "input": 974,
+      "cached": 0,
+      "output": 82,
+      "reasoning": 0,
+      "estimatedUsd": 0.002768
+    },
+    "report": "Your energy was very low despite high motivation. Across eight similar mornings, you recorded eight hard workouts. Seven were rated: five felt harder than expected and two felt as expected. You were satisfied with four of those five harder-than-expected workouts.\n\nOn mornings after one workout, you felt less rested on four of the six mornings with paired ratings. Two of the eight mornings lacked paired ratings.",
+    "variant": "C"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "missing",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2709,
+    "tokens": {
+      "input": 427,
+      "cached": 0,
+      "output": 105,
+      "reasoning": 0,
+      "estimatedUsd": 0.001904
+    },
+    "report": "You logged 6 hours and 5 minutes of sleep this morning, but no check-in scores, so there’s no record of how rested you felt.\n\nAcross eight similar mornings, you logged eight workouts in total; that doesn’t tell us how many distinct days you trained. None of those workouts had difficulty ratings. For the one-workout group, there were only three paired next-morning HRV readings and no paired check-ins, so there’s no comparison between HRV and how rested you felt.",
+    "variant": "B"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "missing",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2523,
+    "tokens": {
+      "input": 551,
+      "cached": 0,
+      "output": 77,
+      "reasoning": 0,
+      "estimatedUsd": 0.001872
+    },
+    "report": "You logged 6 hours and 5 minutes of sleep and one workout in the past week, though the week’s workout record was incomplete.\n\nAcross eight similar mornings, you logged eight workouts, none with a difficulty rating. For days with one workout, only three next-morning HRV comparisons were available, with no paired check-ins to show how rested you felt.",
+    "variant": "C"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "missing",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 3130,
+    "tokens": {
+      "input": 400,
+      "cached": 0,
+      "output": 127,
+      "reasoning": 29,
+      "estimatedUsd": 0.00207
+    },
+    "report": "You logged 6 hours and 5 minutes of sleep, but you didn’t have a check-in rating to show how you felt that morning. Across 8 similar mornings, you recorded 8 workouts. None had a difficulty rating.\n\nThe next-morning comparison for the one-workout group covered 8 days, but only 3 had paired heart-rate variability readings. No days had paired check-ins, so there’s no comparison with how rested you felt.",
+    "variant": "A"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "mixed",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2400,
+    "tokens": {
+      "input": 1824,
+      "cached": 0,
+      "output": 74,
+      "reasoning": 0,
+      "estimatedUsd": 0.004388
+    },
+    "report": "You’re keen to train this morning despite low energy. Across eight similar mornings, you logged eight hard workouts: four felt easier than expected and four felt harder.\n\nAfter days with one workout, you felt no more or less rested in all six cases with both readings, even though HRV rose in four. Two of the eight mornings lacked paired data.",
+    "variant": "C"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "mixed",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2598,
+    "tokens": {
+      "input": 1673,
+      "cached": 1485,
+      "output": 105,
+      "reasoning": 0,
+      "estimatedUsd": 0.0015745
+    },
+    "report": "You slept 6 hours and 5 minutes and felt low on energy, but your motivation was high. Across eight similar mornings, you logged eight hard workouts. Of the eight you rated, four felt easier than expected and four felt harder.\n\nAfter days with one workout, your HRV rose on four of seven measured mornings. In the six mornings with both HRV and rested ratings, you felt no more rested on any of the four when HRV rose. That’s a small sample with missing readings.",
+    "variant": "A"
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "profile": "mixed",
+    "resolvedModel": "gpt-6.2-sol",
+    "ms": 2501,
+    "tokens": {
+      "input": 1700,
+      "cached": 1485,
+      "output": 99,
+      "reasoning": 0,
+      "estimatedUsd": 0.0015685
+    },
+    "report": "You slept 6 hours and 5 minutes and felt low on energy, but your motivation was high. Across eight similar mornings, you logged eight hard workouts. Four felt easier than expected and four felt harder; all four harder workouts left you disappointed.\n\nIn the one-workout group, you felt just as rested on all six mornings with both readings, even though HRV rose on four of those six. That’s a small sample, with paired readings missing for two mornings.",
+    "variant": "B"
+  }
+]

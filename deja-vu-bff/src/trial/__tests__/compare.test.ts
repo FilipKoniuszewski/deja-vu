@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compare, metrics } from "../compare";
+import { compare, comparePrompts, metrics, selectedReports } from "../compare";
 
 const usage = {
   input_tokens: 1000,
@@ -116,4 +116,51 @@ test("the extended trial sends each fixed scenario to the same three models", as
   expect(names.size).toBe(6);
   expect(prompts.size).toBe(6);
   for (const models of prompts.values()) expect(models.size).toBe(3);
+});
+
+test("compare all three prompts on the same six inputs with balanced request order", async () => {
+  const requests: { input: string; instructions: string; model: string }[] = [];
+  const rows = [];
+  for await (const row of comparePrompts("test", async (_, options) => {
+    requests.push(JSON.parse(String(options.body)));
+    return Response.json(completed);
+  }))
+    rows.push(row);
+  expect(rows).toHaveLength(18);
+  expect(requests.every((r) => r.model === "gpt-6.2-sol")).toBe(true);
+  expect(new Set(requests.map((r) => r.instructions)).size).toBe(3);
+  expect(new Set(requests.map((r) => r.input)).size).toBe(6);
+  for (let i = 0; i < 18; i += 3) {
+    expect(new Set(requests.slice(i, i + 3).map((r) => r.input)).size).toBe(1);
+    expect(
+      rows
+        .slice(i, i + 3)
+        .map((r) => r.variant)
+        .sort(),
+    ).toEqual(["A", "B", "C"]);
+  }
+  for (const v of ["A", "B", "C"]) {
+    expect(rows.filter((r, i) => i % 3 === 0 && r.variant === v)).toHaveLength(
+      2,
+    );
+  }
+});
+
+test("selected trial uses Sol C and keeps the sparse case local", async () => {
+  let calls = 0;
+  const rows = [];
+  for await (const row of selectedReports("test", async (_, options) => {
+    calls++;
+    const body = JSON.parse(String(options.body));
+    expect(body.model).toBe("gpt-6.2-sol");
+    expect(body.instructions).toContain("professional endurance coach");
+    expect(body.instructions).toContain("Never infer overlap");
+    return Response.json(completed);
+  }))
+    rows.push(row);
+  expect(calls).toBe(5);
+  expect(rows.find((r) => r.profile === "missing")).toMatchObject({
+    variant: "local",
+    report: "8 similar mornings · 8 workouts",
+  });
 });

@@ -23,7 +23,7 @@ const instructions = [
   "Respect limits. State small samples and missing coverage naturally. Omit unsupported outcomes. No advice, predictions, causal claims or guesses about matching.",
 ].join(" ");
 
-export function scenarioRequest(name: Scenario) {
+export function scenarioData(name: Scenario) {
   const input = fictionalProfile("established");
   const { reference, history } = input;
   const scores = new Map(input.scores);
@@ -101,5 +101,9 @@ export function scenarioRequest(name: Scenario) {
   }
   const week = loadBefore(reference.date, sessions).week;
   const { context } = reportContext({ ...input, sessions, scores, week });
-  return { instructions, input: JSON.stringify({ context, ...comparisons }) };
+  return { context, ...comparisons };
+}
+
+export function scenarioRequest(name: Scenario) {
+  return { instructions, input: JSON.stringify(scenarioData(name)) };
 }

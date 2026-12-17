@@ -1,4 +1,8 @@
-import { scenarios } from "../../../deja-vu-app/scripts/reportScenarios";
+import { instructionsFor, variants, type Variant } from "./prompts";
+import {
+  scenarios,
+  scenarioData,
+} from "../../../deja-vu-app/scripts/reportScenarios";
 import { writeTrial } from "../../../deja-vu-app/scripts/reportTrial";
 
 // Standard short-context USD per million tokens, checked 2026-12-17.
@@ -50,6 +54,7 @@ async function runOne(
   profile: Profile,
   key: string,
   send: Transport,
+  variant: Variant = "A",
 ) {
   let tokens: ReturnType<typeof metrics> | undefined;
   let resolvedModel: string | undefined;
@@ -67,6 +72,7 @@ async function runOne(
         },
         body: JSON.stringify({
           ...request,
+          instructions: instructionsFor(variant, request.instructions),
           model,
           store: false,
           reasoning: { effort: "low" },
@@ -133,12 +139,72 @@ export async function* compare(
   }
 }
 
+export async function* comparePrompts(key: string, send: Transport = fetch) {
+  if (!key.trim()) throw new Error("Set OPENAI_API_KEY in the BFF environment");
+  // Rotate order to balance first, second and third positions.
+  for (const [index, profile] of scenarios.entries()) {
+    for (let i = 0; i < variants.length; i++) {
+      const variant = variants[(index + i) % variants.length];
+      const row = await runOne("gpt-6.2-sol", profile, key, send, variant);
+      yield { ...row, variant };
+      if (row.issue === "HTTP 401" || row.issue === "HTTP 429") return;
+    }
+  }
+}
+
+// ADR 0015. Keep the comparison arms unchanged for reproducibility.
+export async function* selectedReports(key: string, send: Transport = fetch) {
+  if (!key.trim()) throw new Error("Set OPENAI_API_KEY in the BFF environment");
+  for (const profile of scenarios) {
+    const { context } = scenarioData(profile);
+    const {
+      training,
+      nextMorning,
+      reference,
+      similarMornings,
+      recordedSessions,
+    } = context;
+    if (
+      reference.previousSevenDays?.complete === false ||
+      (!training && !nextMorning.hrv && !nextMorning.ratings.length)
+    ) {
+      const workouts =
+        recordedSessions === null
+          ? ""
+          : recordedSessions === 0
+            ? " · No workouts found"
+            : " · " +
+              recordedSessions +
+              (recordedSessions === 1 ? " workout" : " workouts");
+      yield {
+        profile,
+        variant: "local",
+        report:
+          similarMornings +
+          (similarMornings === 1 ? " similar morning" : " similar mornings") +
+          workouts,
+        issue: undefined,
+      };
+      continue;
+    }
+    const row = await runOne("gpt-6.2-sol", profile, key, send, "C");
+    yield { ...row, variant: "C" };
+    if (row.issue === "HTTP 401" || row.issue === "HTTP 429") return;
+  }
+}
+
 if (import.meta.main) {
-  for await (const row of compare(
-    process.env.OPENAI_API_KEY ?? "",
-    fetch,
-    process.argv.includes("--scenarios") ? "scenarios" : "original",
-  )) {
+  const key = process.env.OPENAI_API_KEY ?? "";
+  const run = process.argv.includes("--selected")
+    ? selectedReports(key)
+    : process.argv.includes("--prompts")
+      ? comparePrompts(key)
+      : compare(
+          key,
+          fetch,
+          process.argv.includes("--scenarios") ? "scenarios" : "original",
+        );
+  for await (const row of run) {
     console.log(JSON.stringify(row));
     if (row.issue) process.exitCode = 1;
   }

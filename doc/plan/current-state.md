@@ -1,5 +1,7 @@
 # Déjà Vu handoff
 
+[ADR 0015](../adr/0015-report-writing.md) selects Sol and prompt C for fictional trials after an 18-call comparison. The selected route keeps incomplete weekly load or unsupported outcomes local. Daily remains on-device. Start v5.4 with the local report hierarchy.
+
 The [six-scenario OpenAI trial](openai-scenarios.md) includes 18 attempts and two rejected Luna responses. Sol is the leading candidate. Keep missing-data wording local and review a more compact Daily layout before any display integration. No app changes or native rebuild.
 
 The [first live OpenAI trial](openai-trial.md) ran six paid calls from a BFF script with fictional data. Sol gave the clearest joint observation. Recheck time windows and session units before choosing a model. Daily is unchanged. No native rebuild is required.

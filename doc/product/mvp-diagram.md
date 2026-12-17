@@ -405,3 +405,13 @@ flowchart LR
 ```
 
 The [trial](../plan/openai-trial.md) runs separately from the mobile app and BFF HTTP routes.
+
+## Selected fictional writer · ADR 0015
+
+```mermaid
+flowchart LR
+  Trial[Selected BFF trial] --> Check{Incomplete week or no eligible observations?}
+  Check -->|Yes| Local[Local count summary]
+  Check -->|No| Writer[Sol with prompt C]
+  Writer --> Review[Length check and manual review]
+```
