@@ -377,3 +377,18 @@ flowchart TD
   Cards -->|View day| Day[Expand ratings and reuse matched workout details]
   Preview -->|Explore comparisons| Analysis[All matched days and optional workout charts]
 ```
+
+## v5.2 · Fictional report examples
+
+```mermaid
+flowchart LR
+  Profiles[Two fictional profiles] --> Matches[Fixed earlier matches and next mornings]
+  Matches --> Evidence[Session feedback and paired observations]
+  Evidence --> Rules[Assess each observation separately]
+  Rules --> Context[Report context v1 with source tokens]
+  Profiles --> Context
+  Matches --> Dates[Separate local date lookup]
+  Context --> Output[Print fictional JSON with Bun]
+```
+
+See [ADR 0014](../adr/0014-report-context.md). This script runs separately from Daily.

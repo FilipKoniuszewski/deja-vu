@@ -1,6 +1,8 @@
 # Déjà Vu handoff
 
-v5.1 ends with [report eligibility](../adr/0009-report-observations.md#report-eligibility). Daily can assess the current snapshot locally on demand. The visible preview is unchanged. Next, build the versioned v5.2 context and test the provisional coverage rules on two fictional profiles with sparse and extensive histories. Use only fictional data for the first v5.3 AI experiment.
+v5.2 includes [report context v1 and two fictional examples](../adr/0014-report-context.md). Run `TZ=Europe/Warsaw bun scripts/report-examples.ts` in the app package. Next, test generated copy against the acceptance examples in v5.3 using only this fictional output. Daily remains unchanged. No native rebuild is required.
+
+v5.1 ends with [report eligibility](../adr/0009-report-observations.md#report-eligibility). Daily can assess the current snapshot locally on demand. The visible preview is unchanged.
 
 v5.1 now includes [joint HRV and rating evidence](../adr/0009-report-observations.md#joint-hrv-and-morning-ratings). Keep the shared sample size separate from both marginal counts and the subset with prior averages. No new UI, reads or native build.
 
