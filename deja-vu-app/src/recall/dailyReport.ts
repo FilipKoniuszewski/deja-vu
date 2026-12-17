@@ -410,6 +410,7 @@ function hrvByLoad(
 
 export type DailyPreview = {
   headline: string;
+  workoutSummary?: string;
   training?: string | null;
   recovery?: string;
   joint?: NonNullable<ReturnType<typeof jointRecovery>>[];
@@ -434,23 +435,41 @@ export function dailyPreview(
   const { next, loads, training } = inputs;
   const mornings = result.matches.length;
   const workouts = entry.summaries;
-  let headline =
+  const headline =
     mornings === 1 ? "1 similar morning" : mornings + " similar mornings";
+  let workoutSummary: string | undefined;
   if (workouts) {
-    const total = result.matches.reduce(
-      (sum, { date }) => sum + (workouts.get(date)?.length ?? 0),
-      0,
+    const counts = result.matches.map(
+      ({ date }) => workouts.get(date)?.length ?? 0,
     );
-    headline +=
+    const total = counts.reduce((sum, n) => sum + n, 0);
+    const days = counts.filter((n) => n > 0).length;
+    workoutSummary =
       total === 0
-        ? " · No workouts found"
-        : total === 1
-          ? " · 1 workout"
-          : " · " + total + " workouts";
+        ? "No workouts found"
+        : (total === 1 ? "1 workout" : total + " workouts") +
+          (mornings === 1
+            ? " recorded"
+            : days === 1
+              ? " on 1 day"
+              : " across " + days + " days");
+  }
+  const observation = training?.observation;
+  let trainingText = observation?.text ?? null;
+  if (observation?.metric === "harder" && !training?.incomplete) {
+    const { harderAndSatisfied, count } = observation;
+    const subset =
+      harderAndSatisfied === count
+        ? count === 2
+          ? "both"
+          : "all " + count
+        : harderAndSatisfied + " of those " + count;
+    trainingText += " You were satisfied with " + subset + ".";
   }
   return {
     headline,
-    training: training?.observation?.text ?? null,
+    workoutSummary,
+    training: trainingText,
     ...recoveryPreview(inputs),
     ...(loads && { byLoad: hrvByLoad(next, workouts, loads) }),
   };

@@ -52,7 +52,8 @@ test("Daily and details reuse one snapshot, ratings invalidate ranking and refre
   const entry = await run();
   expect(await run()).toBe(entry);
   expect(dailyPreview(entry, day.date)).toEqual({
-    headline: "3 similar mornings · 2 workouts",
+    headline: "3 similar mornings",
+    workoutSummary: "2 workouts on 1 day",
     training: null,
     averageHrv: "+1 ms",
     recovery: "Your HRV was higher the next morning in 3 of 3 comparisons.",
@@ -79,8 +80,8 @@ test("missing workout metadata leaves HRV intact and can be retried", async () =
   const { run, day, find, workouts } = sample();
   workouts.mockRejectedValueOnce(new Error("offline"));
   expect(dailyPreview(await run(), day.date).recovery).toStartWith("Your HRV");
-  expect(dailyPreview(await run(), day.date).headline).toBe(
-    "3 similar mornings · 2 workouts",
+  expect(dailyPreview(await run(), day.date).workoutSummary).toBe(
+    "2 workouts on 1 day",
   );
   expect(find).toHaveBeenCalledTimes(1);
 });
@@ -183,7 +184,9 @@ test("Daily highlights only rated matched workouts, keeps HRV and reuses the res
     "2 of the 3 hard workouts you rated felt harder than expected.",
   );
   expect(text().recovery).toContain("Your HRV");
-  expect(text().headline).toBe("3 similar mornings · 4 workouts");
+  expect(text().headline).toBe("3 similar mornings");
+  expect(text().workoutSummary).toBe("4 workouts across 2 days");
+  expect(text().training).toEndWith("You were satisfied with both.");
   expect(JSON.stringify(entry.training)).not.toContain("private");
   expect(entry.training.observation).toMatchObject({
     total: 3,
@@ -192,7 +195,7 @@ test("Daily highlights only rated matched workouts, keeps HRV and reuses the res
     withoutRating: null,
     satisfaction: { Satisfied: 3 },
     harderAndSatisfied: 2,
-    text: text().training,
+    text: "2 of the 3 hard workouts you rated felt harder than expected.",
   });
   expect(quality().workout).toMatchObject({
     placement: "caveat",
@@ -208,6 +211,23 @@ test("Daily highlights only rated matched workouts, keeps HRV and reuses the res
   entry.final = { matches: entry.search.result.matches.slice(1) };
   expect(text().training).toBeNull();
 });
+test("Daily counts satisfaction only among the harder sessions, including zero", async () => {
+  for (const overlap of [0, 1]) {
+    const { read, load, text } = await trainingSample();
+    const original = read.getMockImplementation();
+    read.mockImplementation(async (id) => {
+      const feedback = await original(id);
+      if (id === "c" || (id === "b" && !overlap))
+        return { ...feedback, satisfaction: "Neutral" };
+      return feedback;
+    });
+    await load();
+    expect(text().training).toEndWith(
+      "You were satisfied with " + overlap + " of those 2.",
+    );
+  }
+});
+
 test("Daily avoids heart reads for insufficient ratings or a single rated day", async () => {
   const { entry, score, read, load, text } = await trainingSample();
   read.mockResolvedValueOnce(null);
@@ -241,8 +261,10 @@ test("one unreadable workout preserves the other ratings and retries on revisit"
   read.mockRejectedValueOnce(new Error("locked"));
   await load();
   expect(text().training).toContain("2 of the 3 hard workouts");
+  expect(text().training).not.toContain("satisfied");
   await load();
   expect(text().training).toContain("3 of the 4 hard workouts");
+  expect(text().training).toEndWith("You were satisfied with all 3.");
 });
 
 test("Daily groups next-day HRV by recorded count only when metadata is available", async () => {
@@ -303,13 +325,15 @@ test("headline counts workouts on selected dates only and distinguishes missing 
   const entry = await rank();
   entry.final = { matches: [{ date: date(0) }] };
   expect(dailyPreview(entry, day.date).headline).toBe("1 similar morning");
+  expect(dailyPreview(entry, day.date).workoutSummary).toBeUndefined();
   entry.summaries = new Map([[date(2), [{ id: "outside" }]]]);
-  expect(dailyPreview(entry, day.date).headline).toBe(
-    "1 similar morning · No workouts found",
+  expect(dailyPreview(entry, day.date).workoutSummary).toBe(
+    "No workouts found",
   );
   entry.summaries.set(date(0), [{ id: "inside" }]);
   expect(dailyPreview(entry, day.date)).toEqual({
-    headline: "1 similar morning · 1 workout",
+    headline: "1 similar morning",
+    workoutSummary: "1 workout recorded",
     training: null,
     recovery: "",
   });

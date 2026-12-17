@@ -239,7 +239,14 @@ function DailySummary({
           {failed && (
             <Text style={s.note}>Couldn’t refresh. Tap Explore to retry.</Text>
           )}
-          {preview && <Text style={s.note}>{preview.headline}</Text>}
+          {preview && (
+            <View style={{ gap: 4 }}>
+              <Text style={s.reportHeadline}>{preview.headline}</Text>
+              {preview.workoutSummary && (
+                <Text style={s.note}>{preview.workoutSummary}</Text>
+              )}
+            </View>
+          )}
           {preview?.training && (
             <View style={{ marginTop: 20 }}>
               <Observation title="Training" body={preview.training} />
@@ -247,7 +254,7 @@ function DailySummary({
           )}
           {preview?.recovery && (
             <View style={{ marginTop: 20 }}>
-              <Observation title="Recovery" body={preview.recovery} />
+              <Observation title="The next morning" body={preview.recovery} />
             </View>
           )}
           {preview?.averageHrv && (
@@ -850,6 +857,12 @@ const s = StyleSheet.create({
     lineHeight: 22,
     fontWeight: "600",
     color: c.text,
+  },
+  reportHeadline: {
+    color: c.text,
+    fontSize: 21,
+    lineHeight: 27,
+    fontWeight: "700",
   },
   observation: { fontSize: 15, lineHeight: 23, color: c.text },
   reportValue: {
