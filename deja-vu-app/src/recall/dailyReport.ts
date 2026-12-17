@@ -310,32 +310,6 @@ export function dailyReportQuality(entry: SavedSearch, reference: number) {
   };
 }
 
-// Keep each displayed metric's own sample. Two observations can cover different dates.
-function recoveryDays(
-  next: ReturnType<typeof outcomes>,
-  rested: ReturnType<typeof restedObservation>,
-  heart: ReturnType<typeof selectedHrvObservation>,
-) {
-  const ratings = new Map(rested?.pairs.map((pair) => [pair.date, pair]));
-  const readings = new Map(heart?.pairs.map((pair) => [pair.date, pair]));
-  return next.rows.flatMap(({ date, followUp }) => {
-    const score = ratings.get(date);
-    const reading = readings.get(date);
-    const rating = score?.followUp === followUp ? score : undefined;
-    const hrv = reading?.followUp === followUp ? reading : undefined;
-    if (!rating && !hrv) return [];
-    return [
-      {
-        date,
-        followUp,
-        rating,
-        hrv,
-        estimated: !!(rating?.estimatedLoad || hrv?.estimatedLoad),
-      },
-    ];
-  });
-}
-
 function recoveryPreview({
   next,
   selected,
@@ -361,15 +335,12 @@ function recoveryPreview({
       prefix + ", " + recovery.charAt(0).toLowerCase() + recovery.slice(1);
   }
   if (estimated) recovery += " Includes estimated loads.";
-  if (!rested && !observation) return { recovery };
-  const days = recoveryDays(next, rested, observation);
-  if (!observation) return { recovery, recoveryDays: days };
+  if (!observation) return { recovery };
   const average = Number(observation.mean.toFixed(1));
   const sign = average > 0 ? "+" : average < 0 ? "−" : "";
   const { baseline } = observation;
   return {
     recovery,
-    recoveryDays: days,
     ...(observation.joint.length && { joint: observation.joint }),
     averageHrv: sign + Math.abs(average) + " ms",
     ...(baseline && {
@@ -442,7 +413,6 @@ export type DailyPreview = {
   workoutSummary?: string;
   training?: string | null;
   recovery?: string;
-  recoveryDays?: ReturnType<typeof recoveryDays>;
   joint?: NonNullable<ReturnType<typeof jointRecovery>>[];
   averageHrv?: string;
   nextVsPrior?: string;

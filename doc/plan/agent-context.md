@@ -65,7 +65,7 @@ Aim for a restrained, athletic, premium feel. WHOOP, Athlytic, Apple Health, Str
 - Keep day swiping smooth. Preserve the selected date and scroll position across Daily and Trends. Keep existing content visible during refresh. Use the shared [Skeleton](../../deja-vu-app/src/Skeleton.tsx) when delayed content would move the layout. Respect reduced motion.
 - Show a weekday with every historical date. Training routines vary by weekday. Show signed differences relative to the selected morning, including zero. Omit missing comparisons.
 - Keep score breakdowns, match diagnostics, Data quality panels and technical HRV explanations out of everyday views. They were deliberately removed. Show actionable data issues when they materially affect interpretation. Data sources is available below Refresh data.
-- Keep lists of historical days collapsed until requested. A short observation should lead to its evidence without crowding the default view.
+- Keep Training and The next morning concise on Daily. Expand only clipped text. Put supporting dates and sessions in Explore similar mornings.
 
 ## Current foundations
 

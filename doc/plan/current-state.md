@@ -1,6 +1,6 @@
 # Déjà Vu handoff
 
-v5.4 · In Daily → Morning Report, tap **The next morning** to verify the exact pairs behind the displayed HRV and feeling-rested observations. Check dates with only one metric, unchanged scores, estimated loads, larger text and VoiceOver. Collapsing keeps the summary. No new reads, network calls or native rebuild. Next, consider equivalent supporting sessions for Training.
+v5.4 · Keep Training and The next morning concise on Daily. Only clipped text expands. Use Explore similar mornings to inspect dates, measurements and sessions. Next, focus on the layout of the short report with the local fallback.
 
 Browse the [decision index](../adr/README.md). [Report feedback](../adr/0016-report-feedback.md) and [future model evaluation](report-feedback.md) are planned. Daily still uses local copy. No report votes, training examples or personal uploads are collected.
 
