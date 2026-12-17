@@ -1,15 +1,26 @@
-# 8. Compare a training day with its preceding six weeks
+# Relative daily training load
 
-## Status
-Accepted for on-device evaluation.
+[All decisions](README.md) · **ADR 0008** · Accepted for on-device evaluation
+
+> **Decision** · Compare each training day with its preceding 42 local days. Require at least 12 fully scored days.
 
 ## Context
+
 Two sessions with different intensities can contribute to one day's workload. A fixed points threshold would classify the same total identically across training blocks even when the athlete's routine changes.
 
 ## Decision
-Add **By load** to the expanded outcomes report. Keep [session scoring](0004-workout-heart-rate.md), the morning ranking and the count and intensity views unchanged. Sum unrounded zone points across distinct workout UUIDs by local start date. A workout ending past the next midnight or lacking a valid score makes the day incomplete. A day without recorded sessions has its own category and does not establish rest.
 
-For each matched training date, collect complete training totals from the 42 preceding local dates. Include other matched dates inside this window. Require at least 12 totals. This gives roughly three observations per quartile at the minimum. The window and sample minimum are provisional. Sort the totals and interpolate between adjacent values at zero-based position (n − 1) × p for p = 0.25 and 0.75.
+Add **By load** to the expanded outcomes report. Keep [session scoring](0004-workout-heart-rate.md), the morning ranking and the count and intensity views unchanged.
+
+### Day totals
+
+Sum unrounded zone points across distinct workout UUIDs by local start date. A workout ending past the next midnight or lacking a valid score makes the day incomplete. A day without recorded sessions has its own category and does not establish rest.
+
+### Six-week comparison
+
+For each matched training date, collect complete training totals from the 42 preceding local dates. Include other matched dates inside this window. Require at least 12 totals. This gives roughly three observations per quartile at the minimum. The window and sample minimum are provisional.
+
+Sort the totals and interpolate between adjacent values at zero-based position (n − 1) × p for p = 0.25 and 0.75.
 
 | Day total | Label |
 | --- | --- |
@@ -17,11 +28,26 @@ For each matched training date, collect complete training totals from the 42 pre
 | Between quartiles, including ties | Typical load |
 | Above the upper quartile | High load |
 
-Keep accepted swim estimates and indicate their presence in the day or its baseline. Exclude incomplete days and insufficient histories from the comparison with separate counts. Keep each label fixed when switching HRV horizons. Each group needs at least three dates with paired readings for a summary. Two eligible groups enable a chart.
+Keep accepted swim estimates and indicate their presence in the day or its baseline. Exclude incomplete days and insufficient histories from the comparison with separate counts.
 
-When re-reading matched sessions, require the same UUIDs on the same local start dates. On failure retain the count summary and allow retry. In Daily date details reuse the preceding seven local dates from the same history for a recorded load total. Require at least one scored session and no incomplete training day in that week. Exclude the matched date. This detail does not change the six-week classification.
+Keep each label fixed when switching HRV horizons. Each group needs at least three dates with paired readings for a summary. Two eligible groups enable a chart.
+
+### Session checks
+
+When re-reading matched sessions, require the same UUIDs on the same local start dates. On failure retain the count summary and allow retry.
+
+### Seven-day detail
+
+In Daily date details reuse the preceding seven local dates from the same history for a recorded load total. Require at least one scored session and no incomplete training day in that week. Exclude the matched date. This detail does not change the six-week classification.
 
 ## Consequences
-The result describes relative recorded workload. It cannot establish training adaptation or readiness. For example, 180 points falls above an upper quartile of 160 and within a later range of 140–220. Changes to sport zone settings can reclassify historical days. Missing sessions or uneven sensor coverage can bias both the totals and comparison limits.
 
-In details, read additional history on opening the tab. Today's [Daily report](0011-daily-report.md) also checks load after its initial observations, when paired workout days could match or exceed the count group’s coverage or support two HRV groups in the [Daily comparison](0011-daily-report.md). Reuse matched records and cached session scores, cancel pending batches on exit and retain completed classifications across horizon changes. All calculations stay on the phone. See [dailyLoad.ts](../../deja-vu-app/src/recall/dailyLoad.ts).
+The result describes relative recorded workload. It cannot establish training adaptation or readiness. For example, 180 points falls above an upper quartile of 160 and within a later range of 140–220.
+
+Changes to sport zone settings can reclassify historical days. Missing sessions or uneven sensor coverage can bias both the totals and comparison limits.
+
+### Loading and reuse
+
+In details, read additional history on opening the tab. Today's [Daily report](0011-daily-report.md) also checks load after its initial observations, when paired workout days could match or exceed the count group’s coverage or support two HRV groups in the [Daily comparison](0011-daily-report.md).
+
+Reuse matched records and cached session scores, cancel pending batches on exit and retain completed classifications across horizon changes. All calculations stay on the phone. See [dailyLoad.ts](../../deja-vu-app/src/recall/dailyLoad.ts).

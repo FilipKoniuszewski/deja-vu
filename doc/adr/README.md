@@ -1,0 +1,34 @@
+# Architecture decisions
+
+Start with [Daily](0011-daily-report.md), [morning similarity](0005-personalized-morning-similarity.md) or the [report feedback plan](../plan/report-feedback.md).
+
+## Reports and feedback
+
+| Decision | Key point |
+| --- | --- |
+| [0011 · The Daily morning report](0011-daily-report.md) | Show a local summary for today. Start historical searches on request and reuse completed work. |
+| [0009 · Selecting report observations](0009-report-observations.md) | Choose up to three observations by evidence coverage. Keep the matched dates fixed. |
+| [0010 · Individual memories](0010-familiar-mornings.md) | Show up to five documented experiences separately from group statistics. |
+| [0012 · HRV against a fixed prior average](0012-hrv-recovery-context.md) | Compare both readings against the same earlier average. Keep the number of eligible pairs visible. |
+| [0014 · Versioned report context](0014-report-context.md) | Give the writer eligible observations and source tokens. Resolve dates locally. |
+| [0015 · Choosing the report writer](0015-report-writing.md) | Use GPT-6.2 Sol with prompt C for supported examples. Keep a local fallback for insufficient evidence. |
+| [0016 · Report feedback and training examples](0016-report-feedback.md) | **Planned** · Collect optional ratings per report. Review useful examples before considering training. |
+
+## Measurements and matching
+
+| Decision | Key point |
+| --- | --- |
+| [0005 · Personalized morning similarity](0005-personalized-morning-similarity.md) | Rank up to 20 mornings from the last 365 days. Only information available by the morning cutoff can influence similarity. |
+| [0007 · Overnight heart metrics](0007-sleep-aligned-heart-metrics.md) | Use recorded sleep intervals for HRV and sleeping heart rate. Keep resting heart rate separate. |
+| [0004 · Time in heart rate zones](0004-workout-heart-rate.md) | Estimate zone time from workout-linked samples. Show how much of the session the readings cover. |
+| [0008 · Relative daily training load](0008-relative-daily-load.md) | Compare each training day with its preceding 42 local days. Require at least 12 fully scored days. |
+| [0006 · Workout heart rate series in Swift](0006-swift-healthkit-series.md) | Expand HealthKit series in Swift. Keep scoring and zone calculations in TypeScript. |
+
+## Storage and infrastructure
+
+| Decision | Key point |
+| --- | --- |
+| [0003 · Morning check-in storage](0003-morning-check-in-storage.md) | Keep one check-in per local date in the iOS Keychain, independent of workout feedback. |
+| [0013 · Workout feedback versions](0013-workout-feedback.md) | Save feedback per workout. Only explicit version 2 responses qualify for intensity highlights. |
+| [0002 · The mobile BFF and the data boundary](0002-mobile-bff.md) | The demo backend serves fictional data. Personal HealthKit reads and reports stay on the phone. |
+| [0001 · Bun and the TypeScript toolchain](0001-bun-as-the-runtime-and-toolchain.md) | Use Bun 1.4.5 in both packages. Metro bundles the app and Hermes runs it on iOS. |

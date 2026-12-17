@@ -102,3 +102,17 @@ Each horizon displays its own sample count. Missing workout data cannot establis
 5. **Optional semantic search** — Evaluate whether notes improve retrieval. Keep numerical results in code and render cards from templates. No chat or model-written reports.
 
 [Near-term roadmap](../plan/roadmap.md) · [BFF decision](../adr/0002-mobile-bff.md)
+
+## Optional feedback on future AI reports
+
+```mermaid
+flowchart LR
+  Report[Generated daily report] --> Ask{Was this useful?}
+  Ask -->|Useful| Saved[Private useful reports]
+  Ask -->|Not useful| Negative[Separate negative vote]
+  Ask -->|Dismiss| Hidden[Hide for this version · unrated]
+  Saved -.-> Review[Review evidence and training permission]
+  Review -.->|Approved examples only| Trial[Compare a fine-tuned writer with Sol]
+```
+
+See the [feedback plan](../plan/report-feedback.md). This flow is planned. Today's local summary has no feedback prompt.

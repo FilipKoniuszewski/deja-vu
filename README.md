@@ -1,6 +1,6 @@
 # Déjà Vu
 
-[Current state and next steps](doc/plan/current-state.md) · [Working agreements](AGENTS.md)
+[Current state and next steps](doc/plan/current-state.md) · [Architecture decisions](doc/adr/README.md) · [Report feedback plan](doc/plan/report-feedback.md) · [Working agreements](AGENTS.md)
 
 Use **Read health data** or **Refresh data** once for the current week. After a successful read with data, future launches load the week automatically. Today's **Morning report** appears above workouts in **Daily** when sleep and overnight HRV are available. The first line shows similar mornings and the total workouts recorded on those dates once available. **Training** describes how training felt when one intensity group has at least three rated sessions across two or more matched days.
 

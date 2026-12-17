@@ -1,5 +1,7 @@
 # Déjà Vu handoff
 
+Browse the [decision index](../adr/README.md). [Report feedback](../adr/0016-report-feedback.md) and [future model evaluation](report-feedback.md) are planned. Daily still uses local copy. No report votes, training examples or personal uploads are collected.
+
 v5.4 starts in Daily → Morning Report. Verify the match headline, separate recorded workout and day counts, Training and The next morning on iPhone. Check a double day, missing metadata, large text and a rating edit. The satisfaction follow-up uses the harder subset only. No native rebuild, AI calls or new device reads.
 
 [ADR 0015](../adr/0015-report-writing.md) selects Sol and prompt C for fictional trials after an 18-call comparison. The selected route keeps incomplete weekly load or unsupported outcomes local. Daily remains on-device. The first v5.4 step updates the local report hierarchy.
