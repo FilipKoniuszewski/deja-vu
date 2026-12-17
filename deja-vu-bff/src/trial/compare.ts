@@ -1,3 +1,4 @@
+import { scenarios } from "../../../deja-vu-app/scripts/reportScenarios";
 import { writeTrial } from "../../../deja-vu-app/scripts/reportTrial";
 
 // Standard short-context USD per million tokens, checked 2026-12-17.
@@ -115,9 +116,15 @@ async function runOne(
   }
 }
 
-export async function* compare(key: string, send: Transport = fetch) {
+export async function* compare(
+  key: string,
+  send: Transport = fetch,
+  suite: "original" | "scenarios" = "original",
+) {
   if (!key.trim()) throw new Error("Set OPENAI_API_KEY in the BFF environment");
-  for (const profile of ["new", "established"] as const) {
+  const profiles =
+    suite === "scenarios" ? scenarios : (["new", "established"] as const);
+  for (const profile of profiles) {
     for (const model of Object.keys(rates) as Model[]) {
       const row = await runOne(model, profile, key, send);
       yield row;
@@ -127,7 +134,11 @@ export async function* compare(key: string, send: Transport = fetch) {
 }
 
 if (import.meta.main) {
-  for await (const row of compare(process.env.OPENAI_API_KEY ?? "")) {
+  for await (const row of compare(
+    process.env.OPENAI_API_KEY ?? "",
+    fetch,
+    process.argv.includes("--scenarios") ? "scenarios" : "original",
+  )) {
     console.log(JSON.stringify(row));
     if (row.issue) process.exitCode = 1;
   }

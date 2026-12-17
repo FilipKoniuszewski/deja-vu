@@ -97,3 +97,23 @@ test("keep usage for incomplete, refused and oversized reports without returning
     expect(value.report).toBeUndefined();
   }
 });
+
+test("the extended trial sends each fixed scenario to the same three models", async () => {
+  const prompts = new Map<string, Set<string>>();
+  const transport = async (_url: string, options: RequestInit) => {
+    const { model, input, instructions } = JSON.parse(String(options.body));
+    const key = JSON.stringify([instructions, input]);
+    const models = prompts.get(key) ?? new Set<string>();
+    models.add(model);
+    prompts.set(key, models);
+    return Response.json(completed);
+  };
+  const names = new Set<string>();
+  for await (const row of compare("test", transport, "scenarios")) {
+    expect(row.issue).toBeUndefined();
+    names.add(row.profile);
+  }
+  expect(names.size).toBe(6);
+  expect(prompts.size).toBe(6);
+  for (const models of prompts.values()) expect(models.size).toBe(3);
+});

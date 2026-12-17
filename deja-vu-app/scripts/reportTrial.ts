@@ -1,3 +1,4 @@
+import { scenarioRequest, type Scenario } from "./reportScenarios";
 import { shiftDay } from "../src/health/dayNavigation";
 import { loadBefore } from "../src/health/recentLoad";
 import { reportContext } from "../src/recall/reportContext";
@@ -44,8 +45,12 @@ export function trialRequest(profile: Profile) {
 type Writer = (request: ReturnType<typeof trialRequest>) => Promise<string>;
 
 // The caller supplies the writer. This experiment has no network client.
-export async function writeTrial(profile: Profile, write: Writer) {
-  const text = (await write(trialRequest(profile))).trim();
+export async function writeTrial(profile: Profile | Scenario, write: Writer) {
+  const request =
+    profile === "new" || profile === "established"
+      ? trialRequest(profile)
+      : scenarioRequest(profile);
+  const text = (await write(request)).trim();
   if (!text || text.split(/\s+/).length > 85)
     throw new Error("Expected a report of 1–85 words");
   return text;

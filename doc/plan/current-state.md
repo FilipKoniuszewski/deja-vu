@@ -1,5 +1,7 @@
 # Déjà Vu handoff
 
+The [six-scenario OpenAI trial](openai-scenarios.md) includes 18 attempts and two rejected Luna responses. Sol is the leading candidate. Keep missing-data wording local and review a more compact Daily layout before any display integration. No app changes or native rebuild.
+
 The [first live OpenAI trial](openai-trial.md) ran six paid calls from a BFF script with fictional data. Sol gave the clearest joint observation. Recheck time windows and session units before choosing a model. Daily is unchanged. No native rebuild is required.
 
 The [second fictional writing trial](report-writing.md#second-trial--today-in-context) adds sleep, check-in and optional weekly load comparison. Inspect prompts with `TZ=Europe/Warsaw bun scripts/report-prompts.ts` in the app package. Tests replay saved drafts. This offline script has no provider connection. For v5.4 avoid repeating numbers already visible on Daily.
