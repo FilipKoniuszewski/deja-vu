@@ -7,3 +7,6 @@ dist/
 *.tsbuildinfo
 /deja-vu-app/ios/
 storybook-static/
+chromatic.log
+chromatic-diagnostics.json
+build-storybook.log

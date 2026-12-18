@@ -9,7 +9,8 @@
     "run:ios": "expo run:ios --device",
     "test": "bun test",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build -o storybook-static"
+    "build-storybook": "storybook build -o storybook-static",
+    "chromatic": "storybook build -o storybook-static --stats-json && chromatic"
   },
   "dependencies": {
     "@kingstinct/react-native-healthkit": "16.2.0",
@@ -26,6 +27,7 @@
     "@storybook/addon-docs": "11.0.7",
     "@storybook/react-native-web-vite": "11.0.7",
     "@types/react": "~19.3.0",
+    "chromatic": "18.17.0",
     "mockdate": "3.0.5",
     "react-dom": "19.3.0",
     "react-native-web": "0.21.4",

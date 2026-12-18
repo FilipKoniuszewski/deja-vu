@@ -1,0 +1,50 @@
+# Publishes Storybook to Chromatic for visual review. Stories use fictional
+# data only. The project token lives in the CHROMATIC_PROJECT_TOKEN secret.
+name: Chromatic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deja-vu-app/**
+      - .github/workflows/chromatic.yml
+  workflow_dispatch:
+
+concurrency:
+  group: chromatic-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  chromatic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: deja-vu-app
+    env:
+      CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+    steps:
+      - name: Explain the missing token
+        if: env.CHROMATIC_PROJECT_TOKEN == ''
+        working-directory: .
+        run: echo "::notice::Add the CHROMATIC_PROJECT_TOKEN repository secret to publish Storybook."
+      - uses: actions/checkout@v4
+        if: env.CHROMATIC_PROJECT_TOKEN != ''
+        with:
+          # TurboSnap compares against earlier builds in Git history.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        if: env.CHROMATIC_PROJECT_TOKEN != ''
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        if: env.CHROMATIC_PROJECT_TOKEN != ''
+        with:
+          bun-version: 1.4.5
+      - if: env.CHROMATIC_PROJECT_TOKEN != ''
+        run: bun install --frozen-lockfile
+      - if: env.CHROMATIC_PROJECT_TOKEN != ''
+        run: bun run chromatic

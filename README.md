@@ -155,6 +155,10 @@ The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. 
 
 Run `bun run storybook` in `deja-vu-app` and open http://localhost:6006. Keep stories in a `__stories__` directory inside the feature, like tests. For example, `src/health/__stories__/ZoneDistribution.stories.tsx` covers `src/health/ZoneDistribution.tsx`. Modules directly under `src` use `src/__stories__`. Stories use fictional data only. Storybook renders through react-native-web, so check visual changes on an iPhone as well. See [ADR 0017](doc/adr/0017-storybook-component-docs.md).
 
+**Pages → App** runs the whole app on a fictional athlete. HealthKit and SecureStore are mocked, so check-ins stay in memory. Restart Storybook after changing `.storybook/main.ts`. If stories fail with “Failed to fetch dynamically imported module”, delete `node_modules/.cache/storybook` and start it again.
+
+To publish to Chromatic by hand, run `CHROMATIC_PROJECT_TOKEN=<token> bun run chromatic`. Keep the token out of Git. On GitHub, the Chromatic workflow reads it from the `CHROMATIC_PROJECT_TOKEN` repository secret.
+
 ## Private BFF pairing on the Mac
 
 The private listener is separate from the fictional HTTP demo. It supports pairing and token checks by default. The iPhone panel is opt-in. Personal reports remain disabled.
