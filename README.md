@@ -157,7 +157,7 @@ Run `bun run storybook` in `deja-vu-app` and open http://localhost:6006. Keep st
 
 ## Private BFF pairing on the Mac
 
-The private listener is separate from the fictional HTTP demo. It supports pairing and token checks only. The iPhone UI and personal report endpoint are pending.
+The private listener is separate from the fictional HTTP demo. It supports pairing and token checks only. The iPhone panel is opt-in. The personal report endpoint is pending.
 
 From `deja-vu-bff`, set `TLS_CERT_FILE` and `TLS_KEY_FILE` in the ignored local environment to paths to a PEM certificate chain and its private key outside Git. The client must trust the certificate and the hostname must match. The default listener is `https://127.0.0.1:3443`. Use `PRIVATE_HOST` and `PRIVATE_PORT` for a different interface and port. Keep certificate verification enabled.
 
@@ -166,6 +166,14 @@ From `deja-vu-bff`, set `TLS_CERT_FILE` and `TLS_KEY_FILE` in the ignored local 
 | `bun run private:bff serve` | Start the HTTPS listener. |
 | `bun run private:bff pair` | In a second interactive terminal, replace any pending code with a single-use code valid for five minutes. |
 | `bun run private:bff revoke` | Revoke all paired devices and cancel the pending code. |
+
+### Verify pairing on an iPhone
+
+1. Use a Mac interface reachable from the phone on a trusted network. Set `PRIVATE_HOST` to that interface address. The loopback default only works on the Mac. Start the listener with the command above.
+2. In `deja-vu-app/.env.local`, set `EXPO_PUBLIC_PRIVATE_BFF_URL=https://training-mac.local:3443` using your own hostname from the certificate. Use only an HTTPS origin. This value is public in the bundle. Keep codes, keys and tokens out of it. Without this setting the panel stays hidden.
+3. Restart Metro and reload the existing iOS development build with SecureStore. Open **Mac connection** at the bottom of the main screen. Confirm the displayed address before entering a fresh code from the Mac. Tap **Pair iPhone**, then **Check connection**. Expect “Your Mac accepted this iPhone.” Restart the app and check again to verify Keychain persistence.
+4. Stop the listener and check again. Expect a connection error with the saved pairing intact. Confirm an untrusted certificate or hostname mismatch also fails. Restore the trusted listener and check again.
+5. On a test server, run `bun run private:bff revoke` (affects all devices). **Check connection** should now remove the rejected token and offer pairing again. The old code must fail. **Forget on this iPhone** only removes the local token for the configured address.
 
 The pairing client submits a JSON object with a `code` field to `POST /v1/pair`. A successful exchange returns a bearer token once. Check it with `GET /v1/device` using the Authorization header. Avoid logging codes or tokens. Pairing grants no permission to send health data.
 

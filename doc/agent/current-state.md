@@ -10,7 +10,7 @@ v6.0.1 is complete offline. [ReportContextV2](../../deja-vu-app/src/recall/repor
 
 Follow the [agreed implementation sequence](../plan/roadmap.md#implementation-sequence). v6.0.2 is complete. [Six live fictional drafts](../experiments/ai/note-trial.md#evidence-review) cost an estimated USD 0.024772. Preserve the late-edit and withheld-HRV cases for v6.0.4 validation. The six-call authorization is exhausted. No personal data is authorized for transfer.
 
-The [private Mac listener](../../README.md#private-bff-pairing-on-the-mac) now supports HTTPS pairing and token checks. SQLite expiry, one-time codes, revocation and loopback TLS passed in 14 BFF tests plus typecheck. No real device was paired. Next, connect the iPhone client and verify certificate trust on device. Keep the demo HTTP endpoint separate.
+The [private Mac listener](../../README.md#private-bff-pairing-on-the-mac) now supports HTTPS pairing and token checks. SQLite expiry, one-time codes, revocation and loopback TLS passed in 14 BFF tests plus typecheck. The [iPhone panel](../../deja-vu-app/src/pairing/MacConnection.tsx) requires a separate public HTTPS origin. 269 app tests, 14 BFF tests, both typechecks, Storybook and the iOS export passed. The mobile protocol ran against the Mac listener using an in-memory vault. Next, [verify certificate trust, Keychain persistence and revocation on device](../../README.md#verify-pairing-on-an-iphone). No real device was paired.
 
 Verify clipping, accessibility, rating edits and the distinct HRV count on an iPhone using the [device checklist](../product/iphone-checks.md). Web shows full paragraphs. No native rebuild is needed.
 

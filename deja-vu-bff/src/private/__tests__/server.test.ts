@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { servePrivate } from "../server";
 import { openStore } from "../store";
+import { connect } from "../../../../deja-vu-app/src/pairing/client";
 import { handle } from "../../api";
 
 test("private routes require TLS, a trusted certificate and a valid pairing", async () => {
@@ -81,6 +82,31 @@ subjectAltName=IP:127.0.0.1
       expect((await device(token)).status).toBe(204);
       store.revokeAll();
       expect((await device(token)).status).toBe(401);
+
+      // Exercise the mobile protocol against the real listener with a temporary CA.
+      const credentials = new Map<string, string>();
+      const client = (action: "pair" | "check", code?: string) =>
+        connect(
+          new URL(url).origin,
+          {
+            read: async (key) => credentials.get(key) ?? null,
+            save: async (key, value) => {
+              credentials.set(key, value);
+            },
+            remove: async (key) => {
+              credentials.delete(key);
+            },
+          },
+          (endpoint, init) => fetch(endpoint, { ...init, tls }),
+          action,
+          new AbortController().signal,
+          code,
+        );
+      expect(await client("pair", store.issueCode())).toBe("saved");
+      expect(await client("check")).toBe("verified");
+      store.revokeAll();
+      expect(await client("check")).toBe("revoked");
+      expect(credentials.size).toBe(0);
     } finally {
       server.stop(true);
     }

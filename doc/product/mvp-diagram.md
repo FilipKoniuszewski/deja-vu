@@ -438,9 +438,12 @@ The [note trial](../experiments/ai/note-trial.md) runs separately from Daily. Li
 ```mermaid
 flowchart LR
   CLI[Mac pairing command] -->|Replace pending code hash| DB[(Private SQLite)]
-  Client[Test client] -->|HTTPS POST /v1/pair| Pair[Exchange code once]
+  Client[iPhone Mac connection] -->|HTTPS POST /v1/pair| Pair[Exchange code once]
   Pair -->|Consume valid code and store token hash| DB
   Pair -->|Return device token| Client
+  Client -->|Save token by HTTPS origin| Vault[(iPhone Keychain)]
+  Vault -->|Read on demand| Client
+  Verify -->|401 removes local token| Vault
   Client -->|HTTPS GET /v1/device| Verify[Check bearer token]
   Verify --> DB
   Revoke[Mac revoke command] -->|Delete pending code and device hashes| DB

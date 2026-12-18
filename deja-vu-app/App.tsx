@@ -1,3 +1,4 @@
+import { MacConnection } from "./src/pairing/MacConnection";
 import { Skeleton } from "./src/Skeleton";
 import { colors } from "./src/colors";
 import { HealthPanel } from "./src/health/HealthPanel";
@@ -5,6 +6,7 @@ import { visibleBottom } from "./src/health/dayNavigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Image,
+  Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -16,6 +18,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import type { demo } from "../deja-vu-bff/src/mornings";
 
+const privateAddress = process.env.EXPO_PUBLIC_PRIVATE_BFF_URL;
 const showDemo = process.env.EXPO_PUBLIC_SHOW_DEMO === "true";
 const url = process.env.EXPO_PUBLIC_BFF_BASE_URL ?? "http://127.0.0.1:3017";
 const duration = (m: number) => Math.floor(m / 60) + " h " + (m % 60) + " min";
@@ -67,6 +70,8 @@ export default function App() {
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
+      automaticallyAdjustKeyboardInsets={!!privateAddress}
+      keyboardShouldPersistTaps={privateAddress ? "handled" : "never"}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[s.content, { minHeight }]}
       scrollEventThrottle={16}
@@ -176,6 +181,9 @@ export default function App() {
           )}
         </>
       )}
+      {Platform.OS === "ios" && privateAddress ? (
+        <MacConnection address={privateAddress} />
+      ) : null}
     </ScrollView>
   );
 }
