@@ -32,7 +32,7 @@ Extend the [local context](0014-report-context.md) with approved notes from toda
 
 Pair the iPhone with the Mac BFF over HTTPS using a single-use code. Keep the revocable device token in Keychain and provider credentials on the Mac. Pairing grants no data permission. Forward permitted inputs to OpenAI only.
 
-Keep [pairing records and usage](0018-sqlite-and-semantic-recall.md) separate. Limit telemetry to token counts, estimated cost, latency, model and prompt version. Never persist report content, prompts, notes or health data on the BFF, including in error logs.
+Keep [pairing records and usage](0018-sqlite-and-semantic-recall.md) separate. Limit telemetry to token counts, estimated cost, latency, model and prompt version. For a rejected draft, also keep the [failed rule](../../deja-vu-bff/src/private/writer.ts), its section, sentence position, local source key and at most one short term: a word from the validator's fixed vocabularies, a character code, a schema path or a word count. Never record unknown keys, measurements or draft wording. Never persist report content, prompts, notes or health data on the BFF, including in error logs.
 
 The [writer](../../deja-vu-bff/src/private/writer.ts) sends selected facts and permitted note text under local source labels. The [provider request](../../deja-vu-bff/src/openai.ts) uses HTTPS, rejects redirects and sets `store: false`. Never forward the device token, request ID or reference date as metadata. Notes can themselves identify people.
 

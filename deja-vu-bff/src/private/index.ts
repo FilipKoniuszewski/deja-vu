@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { reportLimits } from "./limits";
 import { servePrivate } from "./server";
+import { formatStats } from "./stats";
 import { openStore } from "./store";
 
 process.umask(0o077);
@@ -43,7 +44,9 @@ if (command === "serve") {
         throw new Error("Use an interactive terminal for pairing");
       console.log("Single-use code (5 minutes)", store.issueCode());
     } else if (command === "revoke") store.revokeAll();
-    else throw new Error("Choose serve, pair or revoke");
+    else if (command === "stats")
+      console.log(formatStats(store.stats(Date.now() - 30 * 86_400_000), 30));
+    else throw new Error("Choose serve, pair, revoke or stats");
   } finally {
     store.close();
   }

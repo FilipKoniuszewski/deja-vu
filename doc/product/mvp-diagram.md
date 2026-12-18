@@ -451,10 +451,10 @@ flowchart TD
   Writer -->|Usage reported| Settle[Record tokens, cost, latency and prompt version]
   Settle --> Validate{Still paired and every sentence supported?}
   Validate -->|Yes| Report[200 · two paragraphs with source keys]
-  Validate -->|No| Rejected[502 · discard the draft]
+  Validate -->|No| Rejected[502 · record the failed rule and discard the draft]
 ```
 
-[The endpoint](../../README.md#private-report-endpoint) is off by default. `PRIVATE_REPORTS_ENABLED=true` with a server-side OpenAI key enables paid calls. A rejected draft still records its usage. SQLite never stores report content, prompts, notes or health data. Tests use temporary storage and a simulated provider.
+[The endpoint](../../README.md#private-report-endpoint) is off by default. `PRIVATE_REPORTS_ENABLED=true` with a server-side OpenAI key enables paid calls. A rejected draft still records its usage and a content-free rejection code. SQLite never stores report content, prompts, notes or health data. Tests use temporary storage and a simulated provider.
 
 ## v6.0.5 · Local report permissions
 

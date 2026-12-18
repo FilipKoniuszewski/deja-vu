@@ -17,6 +17,19 @@ type Usage = {
   latencyMs: number;
 };
 
+// Content-free outcome of a draft that failed validation.
+export type RejectionRow = {
+  promptVersion: string;
+  reason: string;
+  section?: "today" | "history";
+  sentence?: number;
+  source?: string;
+  term?: string;
+};
+// Drop anything that does not look like a local source key or a fixed term.
+const keep = (value: string | undefined, pattern: RegExp) =>
+  value !== undefined && pattern.test(value) ? value : null;
+
 export function openStore(path: string, clock = Date.now) {
   const db = new Database(path, { create: true, strict: true });
   db.run("PRAGMA busy_timeout = 3000");
@@ -24,14 +37,16 @@ export function openStore(path: string, clock = Date.now) {
     const now = clock();
     db.run("DELETE FROM usage WHERE recorded_at <= ?", [now - 90 * day]);
     db.run("DELETE FROM attempts WHERE started_at <= ?", [now - 90 * day]);
+    db.run("DELETE FROM rejections WHERE recorded_at <= ?", [now - 90 * day]);
     db.run("DELETE FROM pairing WHERE expires_at <= ?", [now]);
   };
   try {
     db.transaction(() => {
-      const row = db.query("PRAGMA user_version").get() as {
-        user_version: number;
-      };
-      if (row.user_version === 0) {
+      const { user_version: version } = db
+        .query("PRAGMA user_version")
+        .get() as { user_version: number };
+      if (version > 3) throw new Error("Unsupported private database version");
+      if (version < 1) {
         db.exec(`
           CREATE TABLE pairing (
             slot INTEGER PRIMARY KEY CHECK(slot = 1),
@@ -56,7 +71,7 @@ export function openStore(path: string, clock = Date.now) {
           PRAGMA user_version = 1;
         `);
       }
-      if (row.user_version === 0 || row.user_version === 1) {
+      if (version < 2) {
         db.exec(`
           CREATE TABLE attempts (
             request_hash TEXT PRIMARY KEY NOT NULL,
@@ -66,8 +81,21 @@ export function openStore(path: string, clock = Date.now) {
           );
           PRAGMA user_version = 2;
         `);
-      } else if (row.user_version !== 2) {
-        throw new Error("Unsupported private database version");
+      }
+      if (version < 3) {
+        db.exec(`
+          CREATE TABLE rejections (
+            recorded_at INTEGER NOT NULL,
+            prompt_version TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            section TEXT CHECK(section IN ('today','history')),
+            sentence INTEGER CHECK(sentence >= 0),
+            source TEXT,
+            term TEXT
+          );
+          CREATE INDEX rejections_time ON rejections(recorded_at);
+          PRAGMA user_version = 3;
+        `);
       }
       sweep();
     }).immediate();
@@ -135,6 +163,70 @@ export function openStore(path: string, clock = Date.now) {
       }).immediate();
     },
     recordUsage,
+    recordRejection(row: RejectionRow, recordedAt = clock()) {
+      if (!/^[a-z-]{1,32}$/.test(row.reason)) throw new Error("Invalid reason");
+      db.run("INSERT INTO rejections VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        recordedAt,
+        row.promptVersion,
+        row.reason,
+        row.section ?? null,
+        Number.isSafeInteger(row.sentence) ? row.sentence! : null,
+        keep(row.source, /^[A-Za-z0-9.]{1,32}$/),
+        keep(row.term, /^[a-z0-9 ._'’+-]{1,32}$/i),
+      ]);
+    },
+    // Totals and recent rejections since a timestamp, for the stats command.
+    stats(since: number) {
+      const usage = db
+        .query(
+          `SELECT COUNT(*) AS calls,
+            COALESCE(SUM(input_tokens), 0) AS inputTokens,
+            COALESCE(SUM(cached_tokens), 0) AS cachedTokens,
+            COALESCE(SUM(output_tokens), 0) AS outputTokens,
+            COALESCE(SUM(cost_nano_usd), 0) AS costNanoUsd,
+            COALESCE(ROUND(AVG(latency_ms)), 0) AS latencyMs
+          FROM usage WHERE recorded_at > ?`,
+        )
+        .get(since) as {
+        calls: number;
+        inputTokens: number;
+        cachedTokens: number;
+        outputTokens: number;
+        costNanoUsd: number;
+        latencyMs: number;
+      };
+      const open = db
+        .query(
+          `SELECT COUNT(*) AS attempts, COALESCE(SUM(reserved), 0) AS reservedNanoUsd
+          FROM attempts WHERE reserved > 0 AND started_at > ?`,
+        )
+        .get(since) as { attempts: number; reservedNanoUsd: number };
+      const rejections = db
+        .query(
+          `SELECT recorded_at AS recordedAt, prompt_version AS promptVersion,
+            reason, section, sentence, source, term
+          FROM rejections WHERE recorded_at > ?
+          ORDER BY recorded_at DESC LIMIT 20`,
+        )
+        .all(since) as (Required<
+        Pick<RejectionRow, "promptVersion" | "reason">
+      > & {
+        recordedAt: number;
+        section: string | null;
+        sentence: number | null;
+        source: string | null;
+        term: string | null;
+      })[];
+      const { rejected } = db
+        .query(
+          "SELECT COUNT(*) AS rejected FROM rejections WHERE recorded_at > ?",
+        )
+        .get(since) as { rejected: number };
+      const { devices } = db
+        .query("SELECT COUNT(*) AS devices FROM devices")
+        .get() as { devices: number };
+      return { usage, open, rejected, rejections, devices };
+    },
     reserve(attempt: Attempt, limits: Limits, estimate: number) {
       return db
         .transaction(() => reserve(db, clock(), attempt, limits, estimate))

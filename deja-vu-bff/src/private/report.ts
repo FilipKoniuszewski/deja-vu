@@ -1,7 +1,7 @@
 import { requestSchema } from "./context";
 import { generate, type Provider } from "./generate";
 import type { PrivateStore } from "./store";
-import { draft, evidence, validate } from "./writer";
+import { draft, evidence, review } from "./writer";
 
 const fallback = (status: number) =>
   Response.json(
@@ -31,12 +31,9 @@ export async function report(
     )
       return fallback(422);
     if (request.signal.aborted || !store.accepts(token)) return fallback(401);
-    const result = await generate(
-      store,
-      provider,
-      { id, mode, day },
-      draft(sources),
-    );
+    const prompt = draft(sources);
+    const { promptVersion } = prompt;
+    const result = await generate(store, provider, { id, mode, day }, prompt);
     if (result.error) {
       switch (result.error) {
         case "date":
@@ -46,18 +43,23 @@ export async function report(
           return fallback(429);
         case "duplicate":
           return fallback(409);
+        case "rejected":
+          store.recordRejection({ promptVersion, reason: "provider-output" });
+          return fallback(503);
         default:
           return fallback(503);
       }
     }
     if (!store.accepts(token)) return fallback(401);
-    const output = validate(result.text, sources);
-    return output
-      ? Response.json(
-          { id, ...output },
-          { headers: { "Cache-Control": "no-store" } },
-        )
-      : fallback(502);
+    const output = review(result.text, sources);
+    if ("rejected" in output) {
+      store.recordRejection({ promptVersion, ...output.rejected });
+      return fallback(502);
+    }
+    return Response.json(
+      { id, ...output },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch {
     return fallback(503);
   }

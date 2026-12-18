@@ -293,31 +293,43 @@ function normalize(text: string) {
     );
 }
 const numbers = (s: string) => s.match(/\d+(?:[:/]\d+)?/g)?.join(",");
-function supported(source: string, text: string, e: Evidence) {
+// A failed check names the rule and, at most, a term from a fixed vocabulary.
+// Never include draft text, note text or numbers: rejections are persisted.
+type Failure = { reason: string; term?: string };
+const fail = (reason: string, term?: string): Failure => ({ reason, term });
+const find = (pattern: RegExp, text: string) => text.match(pattern)?.[0];
+
+function supported(source: string, text: string, e: Evidence): Failure | null {
   const fact = e.fact.toLowerCase();
   const line = normalize(text);
-  if (
-    !/^[a-zA-Z0-9 (),:’'\-/]+\.$/.test(text) ||
-    forbidden.test(line) ||
-    numbers(line) !== numbers(fact)
-  )
-    return false;
-  if (/\b(no|without)\b/.test(line.replace("without recorded workouts", "")))
-    return false;
-  if (
-    e.section === "history" &&
-    /\b(today|this morning|yesterday|tonight)\b/.test(line)
-  )
-    return false;
-  if (
-    e.section === "today" &&
-    /\b(yesterday|last night.s workout|next morning|matched days|similar morning)\b/.test(
-      line,
-    )
-  )
-    return false;
-  if (source.startsWith("later") && /morning|woke|wake/.test(line))
-    return false;
+  if (!/^[a-zA-Z0-9 (),:’'\-/]+\.$/.test(text)) {
+    const char = find(/[^a-zA-Z0-9 (),:’'\-/]/, text.slice(0, -1));
+    return fail(
+      "characters",
+      char
+        ? "U+" +
+            char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")
+        : "ending",
+    );
+  }
+  const word = find(forbidden, line);
+  if (word) return fail("forbidden-word", word);
+  if (numbers(line) !== numbers(fact)) return fail("numbers");
+  const negation = find(
+    /\b(no|without)\b/,
+    line.replace("without recorded workouts", ""),
+  );
+  if (negation) return fail("negation", negation);
+  const time =
+    e.section === "history"
+      ? find(/\b(today|this morning|yesterday|tonight)\b/, line)
+      : find(
+          /\b(yesterday|last night.s workout|next morning|matched days|similar morning)\b/,
+          line,
+        );
+  if (time) return fail("time-reference", time);
+  const wake = source.startsWith("later") && find(/morning|woke|wake/, line);
+  if (wake) return fail("later-morning", wake);
   // A workout citation can describe its structured rating even when it also carries a note.
   if (/^m\d+\.w\d+$/.test(source) && e.detail) {
     const session = fact
@@ -335,7 +347,7 @@ function supported(source: string, text: string, e: Evidence) {
         line ===
           `you rated the ${session} as ${satisfaction} even though it felt ${difficulty} than expected.`
       )
-        return true;
+        return null;
     }
   }
   for (const term of [
@@ -360,103 +372,142 @@ function supported(source: string, text: string, e: Evidence) {
       !e.note &&
       new RegExp("\\b" + term + "\\b").test(line)
     )
-      return false;
+      return fail("unlisted-term", term);
   }
   if (e.note) {
-    if (
-      !line.includes(fact) ||
-      line.includes(e.note.trim().toLowerCase()) ||
-      line.length < fact.length + 10
-    )
-      return false;
-    if (/\b(hrv|bpm|ms|score|rating|rated|training load)\b/.test(line))
-      return false;
+    if (!line.includes(fact) || line.length < fact.length + 10)
+      return fail("note-attribution");
+    if (line.includes(e.note.trim().toLowerCase())) return fail("note-quote");
+    const metric = find(
+      /\b(hrv|bpm|ms|score|rating|rated|training load)\b/,
+      line,
+    );
+    if (metric) return fail("note-metric", metric);
     const feedback =
       line.match(
         /\b(harder|easier|satisfied|disappointed|neutral|as expected)\b/g,
       ) ?? [];
-    if (feedback.some((word) => !e.detail?.toLowerCase().includes(word)))
-      return false;
-    return !/\b(run|running|ride|cycling|swim|swimming)\b/.test(
+    const rating = feedback.find(
+      (word) => !e.detail?.toLowerCase().includes(word),
+    );
+    if (rating) return fail("note-feedback", rating);
+    const sport = find(
+      /\b(run|running|ride|cycling|swim|swimming)\b/,
       line.replace(fact, ""),
     );
+    return sport ? fail("note-sport", sport) : null;
   }
+  // Report a changed direction or sample before the words it introduced.
+  // These checks only reject, so their order never changes acceptance.
+  const paired = fact.includes("paired mornings");
+  const [change, sample] = fact.split(" on ");
+  if (paired && !line.includes(change)) return fail("outcome-change");
+  if (paired && !line.includes(sample)) return fail("outcome-sample");
+  const training = source === "difficulty" || source === "overlap";
+  const rated = fact.split(" felt ")[0].split(" were ")[0];
+  if (training && !line.includes(rated)) return fail("training-sample");
+  if (source === "difficulty" && !line.includes("harder than expected"))
+    return fail("training-missing", "harder than expected");
+  if (source === "overlap" && !/satisfying|satisfied/.test(line))
+    return fail("training-missing", "satisfying");
   const extra = line.replace(fact, "");
-  if (
-    /\b(disappointed|satisfied|neutral|workout|session|ride|run|swim|cycling|morning rating|tired|fatigued|motivated|easier|difficult|intense|improved|declined|below|above)\b/.test(
+  const detail =
+    source !== "overlap" &&
+    find(
+      /\b(disappointed|satisfied|neutral|workout|session|ride|run|swim|cycling|morning rating|tired|fatigued|motivated|easier|difficult|intense|improved|declined|below|above)\b/,
       extra,
-    ) &&
-    source !== "overlap"
-  )
-    return false;
+    );
+  if (detail) return fail("extra-detail", detail);
   if (
     source === "sleep" &&
     line.includes("slept for " + fact.replace(" of sleep", ""))
-  )
-    return !/\b(extra|more|less|longer|shorter)\b/.test(line);
-  if (fact.includes("paired mornings")) {
-    const [change, sample] = fact.split(" on ");
-    return (
-      line.includes(change) &&
-      line.includes(sample) &&
-      !/(?:worse|better|higher|lower|more|less|rose|fell|unchanged|rested|energetic|motivated|sore)\b/.test(
-        line.replace(change, "").replace(sample, ""),
-      )
-    );
+  ) {
+    const comparison = find(/\b(extra|more|less|longer|shorter)\b/, line);
+    return comparison ? fail("sleep-comparison", comparison) : null;
   }
-  if (source === "difficulty" || source === "overlap") {
-    const sample = fact.split(" felt ")[0].split(" were ")[0];
-    return (
-      line.includes(sample) &&
-      (source === "difficulty"
-        ? line.includes("harder than expected") &&
-          !/satisf|disappoint|easier/.test(line)
-        : /satisfying|satisfied/.test(line) && !line.includes("dissatisfied"))
+  if (paired) {
+    const wording = find(
+      /(?:worse|better|higher|lower|more|less|rose|fell|unchanged|rested|energetic|motivated|sore)\b/,
+      line.replace(change, "").replace(sample, ""),
     );
+    return wording ? fail("outcome-wording", wording) : null;
   }
-  return (
-    line.includes(fact) &&
-    !/\b(rose|fell|fewer|more|less|higher|lower|worse|better|up|down|unchanged)\b/.test(
-      extra,
-    )
+  if (training) {
+    const other =
+      source === "difficulty"
+        ? find(/satisf|disappoint|easier/, line)
+        : line.includes("dissatisfied") && "dissatisfied";
+    return other ? fail("training-extra", other) : null;
+  }
+  if (!line.includes(fact)) return fail("fact-wording");
+  const comparison = find(
+    /\b(rose|fell|fewer|more|less|higher|lower|worse|better|up|down|unchanged)\b/,
+    extra,
   );
+  return comparison ? fail("fact-comparison", comparison) : null;
 }
 
-export function validate(text: string, sources: Sources) {
+export type Rejection = Failure & {
+  section?: "today" | "history";
+  sentence?: number;
+  source?: string;
+};
+export type Review =
+  { report: string; sources: string[] } | { rejected: Rejection };
+
+export function review(text: string, sources: Sources): Review {
+  const reject = (rejected: Rejection) => ({ rejected });
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return null;
+    return reject({ reason: "json" });
   }
   const result = output.safeParse(raw);
-  if (!result.success) return null;
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    return reject({
+      reason: "shape",
+      term: [...issue.path, issue.code].join("."),
+    });
+  }
   const used = new Set<string>();
   const checkIns = new Set<string>();
   const paragraphs: string[] = [];
   let outcomes = 0;
   for (const section of ["today", "history"] as const) {
     const sentences: string[] = [];
-    for (const item of result.data[section]) {
+    for (const [sentence, item] of result.data[section].entries()) {
       const { source, text } = item;
+      const at = { section, sentence };
       const entry = sources.get(source);
-      if (
-        !entry ||
-        entry.section !== section ||
-        used.has(source) ||
-        !supported(source, text, entry)
-      )
-        return null;
+      // Unknown keys come from the draft, so they are never recorded.
+      if (!entry) return reject({ reason: "unknown-source", ...at });
+      if (entry.section !== section)
+        return reject({ reason: "wrong-section", ...at, source });
+      if (used.has(source))
+        return reject({ reason: "repeated-source", ...at, source });
+      const failure = supported(source, text, entry);
+      if (failure) return reject({ ...failure, ...at, source });
       const checkIn = source.match(/^m\d+\.(c\d+)$/)?.[1];
-      if (checkIn && checkIns.has(checkIn)) return null;
+      if (checkIn && checkIns.has(checkIn))
+        return reject({ reason: "repeated-check-in", ...at, source });
       if (checkIn) checkIns.add(checkIn);
       used.add(source);
-      if (entry.fact.includes("paired mornings") && ++outcomes > 1) return null;
+      if (entry.fact.includes("paired mornings") && ++outcomes > 1)
+        return reject({ reason: "multiple-outcomes", ...at, source });
       sentences.push(text);
     }
     paragraphs.push(sentences.join(" "));
   }
   const report = paragraphs.join("\n\n");
-  if (!used.has("matches") || report.split(/\s+/).length > 85) return null;
+  if (!used.has("matches")) return reject({ reason: "missing-matches" });
+  const words = report.split(/\s+/).length;
+  if (words > 85) return reject({ reason: "too-long", term: String(words) });
   return { report, sources: [...used] };
+}
+
+export function validate(text: string, sources: Sources) {
+  const result = review(text, sources);
+  return "rejected" in result ? null : result;
 }

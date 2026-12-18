@@ -8,7 +8,7 @@ import {
   type NoteScenario,
 } from "../../../../deja-vu-app/scripts/reportNotes";
 import { requestSchema } from "../context";
-import { draft, evidence, validate } from "../writer";
+import { draft, evidence, review, validate } from "../writer";
 import { localDay, reportLimits } from "../limits";
 import { openStore } from "../store";
 import { report } from "../report";
@@ -96,6 +96,23 @@ test("accepted and rejected reports leave no plaintext notes, drafts or credenti
           token,
         );
         expect(response.status).toBe(sparse ? 502 : 200);
+        const expected = review(text, sources(scenario, notes));
+        expect(store.stats(0).rejections).toEqual(
+          "rejected" in expected
+            ? [
+                expect.objectContaining({
+                  ...expected.rejected,
+                  term: expected.rejected.term ?? null,
+                }),
+              ]
+            : [],
+        );
+        if (sparse)
+          expect(store.stats(0).rejections[0]).toMatchObject({
+            section: "history",
+            sentence: 1,
+            source: "m1.c1",
+          });
         expect(response.headers.get("cache-control")).toBe("no-store");
         if (sparse) expect(await response.json()).toEqual({ fallback: true });
         const bytes = readFileSync(file);
@@ -382,4 +399,64 @@ test("replay cited Sol trials without weakening timing, units or workout attribu
         expect(validate(text.replace(from, to), facts)).toBeNull();
     }
   }
+});
+
+test("each rejected draft names the failed rule without echoing its text", () => {
+  const facts = sources();
+  const reason = (text: string) => {
+    const result = review(text, facts);
+    return "rejected" in result ? result.rejected : null;
+  };
+  expect(reason(body())).toBeNull();
+  for (const [from, to, expected] of [
+    [
+      "2 of 5",
+      "2 of 6",
+      { reason: "numbers", sentence: 2, source: "riseLessRested" },
+    ],
+    ["rose", "fell", { reason: "outcome-change", sentence: 2 }],
+    ["single-workout", "multiple-workout", { reason: "outcome-sample" }],
+    [
+      "You logged",
+      "You should aim for",
+      { reason: "forbidden-word", term: "should", section: "today" },
+    ],
+    [
+      "You had",
+      "Today you had",
+      { reason: "time-reference", term: "today", sentence: 0 },
+    ],
+    [
+      "6 h 5 min of sleep.",
+      "6 h 5 min of sleep — a short night.",
+      { reason: "characters", term: "U+2014" },
+    ],
+    [
+      "harder than expected",
+      "tougher than planned",
+      { reason: "training-missing", term: "harder than expected" },
+    ],
+    [
+      "riseLessRested",
+      "private-key",
+      { reason: "unknown-source", sentence: 2 },
+    ],
+    ['"sleep"', '"matches"', { reason: "wrong-section", source: "matches" }],
+  ] as const)
+    expect(reason(body().replace(from, to))).toMatchObject(expected);
+  expect(reason(body().replace("private-key", "x"))).toBeNull();
+  expect(
+    reason(body().replace("riseLessRested", "private-key")),
+  ).not.toHaveProperty("source");
+  expect(reason(body([sleep], [matches, joint, joint]))).toMatchObject({
+    reason: "repeated-source",
+  });
+  expect(reason(body([sleep], [matches]))).toMatchObject({
+    reason: "shape",
+    term: "history.too_small",
+  });
+  expect(reason(body([sleep], [difficulty, joint]))).toMatchObject({
+    reason: "missing-matches",
+  });
+  expect(reason("bad json")).toEqual({ reason: "json" });
 });
