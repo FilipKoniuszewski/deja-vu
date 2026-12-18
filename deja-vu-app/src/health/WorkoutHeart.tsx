@@ -26,6 +26,27 @@ const date = new Intl.DateTimeFormat("en-GB", {
 
 export function WorkoutHeart({ session }: { session: Session }) {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <HeartButton session={session} onPress={() => setOpen(true)} />
+      {open && <Details session={session} close={() => setOpen(false)} />}
+    </>
+  );
+}
+
+type Workout = Pick<
+  Session,
+  "activity" | "start" | "seconds" | "averageHR" | "maximumHR"
+>;
+
+/** Workout heart rate summary that opens the zone sheet. */
+export function HeartButton({
+  session,
+  onPress,
+}: {
+  session: Pick<Session, "averageHR" | "maximumHR">;
+  onPress: () => void;
+}) {
   const summary = [
     session.averageHR && session.averageHR + " avg",
     session.maximumHR && session.maximumHR + " max",
@@ -33,24 +54,17 @@ export function WorkoutHeart({ session }: { session: Session }) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setOpen(true)}
-        style={s.trigger}
-      >
-        <Image
-          accessible={false}
-          style={s.icon}
-          source={require("../../assets/icons/heart.png")}
-        />
-        <Text style={[s.text, { flex: 1 }]}>
-          {summary ? summary + " bpm" : "Workout HR"}
-        </Text>
-        <Text style={s.link}>Zones</Text>
-      </Pressable>
-      {open && <Details session={session} close={() => setOpen(false)} />}
-    </>
+    <Pressable accessibilityRole="button" onPress={onPress} style={s.trigger}>
+      <Image
+        accessible={false}
+        style={s.icon}
+        source={require("../../assets/icons/heart.png")}
+      />
+      <Text style={[s.text, { flex: 1 }]}>
+        {summary ? summary + " bpm" : "Workout HR"}
+      </Text>
+      <Text style={s.link}>Zones</Text>
+    </Pressable>
   );
 }
 
@@ -101,6 +115,64 @@ function Details({ session, close }: { session: Session; close: () => void }) {
       setBusy(false);
     }
   }
+  return (
+    <Modal visible presentationStyle="pageSheet" onRequestClose={close}>
+      <ScrollView
+        style={s.screen}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+      >
+        <HeartDetails
+          {...{ session, series, failed, zones, storeError, draft, busy }}
+          saveError={saveError}
+          onClose={close}
+          onRetry={() => retry(attempt + 1)}
+          onDraft={setDraft}
+          onSave={save}
+          onCancel={() => {
+            setSaveError(false);
+            setDraft(null);
+          }}
+        />
+      </ScrollView>
+    </Modal>
+  );
+}
+
+/** Workout heart rate sheet: average and maximum, zones and the zone editor. */
+export function HeartDetails({
+  session,
+  series,
+  failed,
+  zones,
+  storeError,
+  draft,
+  busy,
+  saveError,
+  onClose,
+  onRetry,
+  onDraft,
+  onSave,
+  onCancel,
+}: {
+  session: Workout;
+  /** `null` while linked samples load. */
+  series: Series | null;
+  failed: boolean;
+  /** `undefined` while loading, `null` when no zones are set for the sport. */
+  zones: Boundaries | null | undefined;
+  storeError: boolean;
+  /** Lower bounds of Z2–Z5 while editing, otherwise `null`. */
+  draft: string[] | null;
+  busy: boolean;
+  saveError: boolean;
+  onClose: () => void;
+  onRetry: () => void;
+  onDraft: (draft: string[]) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  const values = draft?.map(Number);
   const metrics = [
     ["AVERAGE", session.averageHR ?? series?.average],
     ["MAXIMUM", session.maximumHR ?? series?.maximum],
@@ -108,171 +180,161 @@ function Details({ session, close }: { session: Session; close: () => void }) {
   const coverage =
     series?.intervals.reduce((sum, i) => sum + i.milliseconds, 0) ?? 0;
   return (
-    <Modal visible presentationStyle="pageSheet" onRequestClose={close}>
-      <ScrollView
-        style={s.screen}
-        contentContainerStyle={s.body}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={s.row}>
-          <Text style={s.title}>{session.activity}</Text>
+    <View style={s.body}>
+      <View style={s.row}>
+        <Text style={s.title}>{session.activity}</Text>
+        <Pressable
+          disabled={busy}
+          accessibilityRole="button"
+          hitSlop={12}
+          onPress={onClose}
+        >
+          <Text style={s.link}>Done</Text>
+        </Pressable>
+      </View>
+      <Text style={s.note}>
+        {date.format(session.start)} · {clock.format(session.start)} ·{" "}
+        {workoutDuration(session.seconds)}
+      </Text>
+      <View style={s.row}>
+        {metrics.map(([label, value]) => (
+          <View key={label} style={s.metric}>
+            <Text style={s.tag}>{label}</Text>
+            <Text style={s.number}>
+              {value ?? "—"} <Text style={s.note}>bpm</Text>
+            </Text>
+          </View>
+        ))}
+      </View>
+      <View style={s.row}>
+        <Text style={s.heading}>Heart rate zones</Text>
+        {zones && !draft && (
           <Pressable
-            disabled={busy}
             accessibilityRole="button"
             hitSlop={12}
-            onPress={close}
+            onPress={() => onDraft(zones.map(String))}
           >
-            <Text style={s.link}>Done</Text>
+            <Text style={s.link}>Edit</Text>
           </Pressable>
-        </View>
-        <Text style={s.note}>
-          {date.format(session.start)} · {clock.format(session.start)} ·{" "}
-          {workoutDuration(session.seconds)}
-        </Text>
-        <View style={s.row}>
-          {metrics.map(([label, value]) => (
-            <View key={label} style={s.metric}>
-              <Text style={s.tag}>{label}</Text>
-              <Text style={s.number}>
-                {value ?? "—"} <Text style={s.note}>bpm</Text>
+        )}
+      </View>
+      {draft ? (
+        <>
+          <Text style={s.note}>
+            Enter the first bpm of each zone for{" "}
+            {session.activity.toLowerCase()}. Z1 includes everything below Z2.
+            Changes apply to past and future workouts of this type.
+          </Text>
+          {draft.map((v, i) => (
+            <View key={i} style={s.row}>
+              <Text style={[s.text, { color: zoneColors[i + 1] }]}>
+                Z{i + 2}
               </Text>
+              <TextInput
+                value={v}
+                editable={!busy}
+                accessibilityLabel={"Zone " + (i + 2) + " lower limit in bpm"}
+                style={s.input}
+                placeholder="bpm"
+                placeholderTextColor={c.steel}
+                inputMode="numeric"
+                maxLength={3}
+                onChangeText={(text) => {
+                  if (/^\d*$/.test(text))
+                    onDraft(draft.map((old, j) => (j === i ? text : old)));
+                }}
+              />
             </View>
           ))}
-        </View>
-        <View style={s.row}>
-          <Text style={s.heading}>Heart rate zones</Text>
-          {zones && !draft && (
+          {!isBoundaries(values) && (
+            <Text style={s.note}>
+              Use four increasing whole numbers above 1.
+            </Text>
+          )}
+          {saveError && (
+            <Text style={s.note}>
+              Couldn’t save. Unlock your iPhone and retry.
+            </Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            disabled={!isBoundaries(values) || busy}
+            style={[
+              s.button,
+              (!isBoundaries(values) || busy) && { opacity: 0.45 },
+            ]}
+            onPress={onSave}
+          >
+            <Text style={s.text}>{busy ? "Saving…" : "Save zones"}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={s.cancel}
+            disabled={busy}
+            onPress={onCancel}
+          >
+            <Text style={s.link}>Cancel</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          {(failed || storeError) && (
             <Pressable
               accessibilityRole="button"
-              hitSlop={12}
-              onPress={() => setDraft(zones.map(String))}
+              style={s.button}
+              onPress={onRetry}
             >
-              <Text style={s.link}>Edit</Text>
+              <Text style={s.text}>
+                Couldn’t load {storeError ? "zone settings" : "heart samples"}.
+                Tap to retry.
+              </Text>
             </Pressable>
           )}
-        </View>
-        {draft ? (
-          <>
-            <Text style={s.note}>
-              Enter the first bpm of each zone for{" "}
-              {session.activity.toLowerCase()}. Z1 includes everything below Z2.
-              Changes apply to past and future workouts of this type.
-            </Text>
-            {draft.map((v, i) => (
-              <View key={i} style={s.row}>
-                <Text style={[s.text, { color: zoneColors[i + 1] }]}>
-                  Z{i + 2}
-                </Text>
-                <TextInput
-                  value={v}
-                  editable={!busy}
-                  accessibilityLabel={"Zone " + (i + 2) + " lower limit in bpm"}
-                  style={s.input}
-                  placeholder="bpm"
-                  placeholderTextColor={c.steel}
-                  inputMode="numeric"
-                  maxLength={3}
-                  onChangeText={(text) => {
-                    if (/^\d*$/.test(text))
-                      setDraft(draft.map((old, j) => (j === i ? text : old)));
-                  }}
-                />
-              </View>
-            ))}
-            {!isBoundaries(values) && (
-              <Text style={s.note}>
-                Use four increasing whole numbers above 1.
-              </Text>
-            )}
-            {saveError && (
-              <Text style={s.note}>
-                Couldn’t save. Unlock your iPhone and retry.
-              </Text>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              disabled={!isBoundaries(values) || busy}
-              style={[
-                s.button,
-                (!isBoundaries(values) || busy) && { opacity: 0.45 },
-              ]}
-              onPress={save}
+          {!failed && (
+            <Skeleton
+              variant="zones"
+              label="Loading heart rate zones"
+              loading={!series || (zones === undefined && !storeError)}
             >
-              <Text style={s.text}>{busy ? "Saving…" : "Save zones"}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={s.cancel}
-              disabled={busy}
-              onPress={() => {
-                setSaveError(false);
-                setDraft(null);
-              }}
-            >
-              <Text style={s.link}>Cancel</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            {(failed || storeError) && (
-              <Pressable
-                accessibilityRole="button"
-                style={s.button}
-                onPress={() => retry(attempt + 1)}
-              >
-                <Text style={s.text}>
-                  Couldn’t load {storeError ? "zone settings" : "heart samples"}
-                  . Tap to retry.
+              {!series ? null : !coverage ? (
+                <Text style={s.note}>
+                  Not enough linked heart rate samples. Check Heart Rate access
+                  in Apple Health and the workout source.
                 </Text>
-              </Pressable>
-            )}
-            {!failed && (
-              <Skeleton
-                variant="zones"
-                label="Loading heart rate zones"
-                loading={!series || (zones === undefined && !storeError)}
-              >
-                {!series ? null : !coverage ? (
+              ) : (
+                <>
+                  {zones && (
+                    <ZoneDistribution
+                      seconds={session.seconds}
+                      policy={series.policy}
+                      intervals={series.intervals}
+                      zones={zones}
+                      coverage={coverage}
+                    />
+                  )}
                   <Text style={s.note}>
-                    Not enough linked heart rate samples. Check Heart Rate
-                    access in Apple Health and the workout source.
+                    {workoutDuration(Math.round(coverage / 1000))} covered ·
+                    Excludes recorded pauses and gaps over {series.policy.gap}{" "}
+                    s.
                   </Text>
-                ) : (
-                  <>
-                    {zones && (
-                      <ZoneDistribution
-                        seconds={session.seconds}
-                        policy={series.policy}
-                        intervals={series.intervals}
-                        zones={zones}
-                        coverage={coverage}
-                      />
-                    )}
-                    <Text style={s.note}>
-                      {workoutDuration(Math.round(coverage / 1000))} covered ·
-                      Excludes recorded pauses and gaps over {series.policy.gap}{" "}
-                      s.
-                    </Text>
-                  </>
-                )}
-              </Skeleton>
-            )}
-            {zones === null && (
-              <Pressable
-                accessibilityRole="button"
-                style={s.button}
-                onPress={() => setDraft(["", "", "", ""])}
-              >
-                <Text style={s.text}>
-                  Set {session.activity.toLowerCase()} zones
-                </Text>
-              </Pressable>
-            )}
-          </>
-        )}
-      </ScrollView>
-    </Modal>
+                </>
+              )}
+            </Skeleton>
+          )}
+          {zones === null && (
+            <Pressable
+              accessibilityRole="button"
+              style={s.button}
+              onPress={() => onDraft(["", "", "", ""])}
+            >
+              <Text style={s.text}>
+                Set {session.activity.toLowerCase()} zones
+              </Text>
+            </Pressable>
+          )}
+        </>
+      )}
+    </View>
   );
 }
 
