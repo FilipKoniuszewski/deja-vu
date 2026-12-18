@@ -186,6 +186,25 @@ test("check the joint denominator, workload group, units, timing and source of e
   expect(validate(body([sleep], [matches]), facts)).toBeNull();
   expect(validate("bad json", facts)).toBeNull();
 });
+test("multiple recorded workouts preserve the paired sample and HRV direction", () => {
+  const context = requestSchema.parse(fixture()).context;
+  context.nextMorning.group = "2+ workouts";
+  const facts = evidence(context);
+  const text =
+    "Your HRV rose on 3 of 6 paired mornings after days with multiple recorded workouts.";
+  const draft = body([sleep], [matches, { source: "rise", text }]);
+  expect(validate(draft, facts)?.report).toContain(text);
+  expect(validate(draft, sources())).toBeNull();
+  for (const [from, to] of [
+    ["multiple recorded workouts", "a single recorded workout"],
+    ["multiple recorded workouts", "multiple recorded workouts per week"],
+    ["3 of 6", "3 of 7"],
+    ["rose", "fell"],
+    ["paired mornings", "workouts"],
+  ])
+    expect(validate(draft.replace(from, to), facts)).toBeNull();
+});
+
 test("late edits cannot establish a skipped or absent morning entry", () => {
   const late = sources("lateEdit");
   const later = {

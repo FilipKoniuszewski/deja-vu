@@ -286,6 +286,10 @@ function normalize(text: string) {
     .replace(
       /\bafter days with (?:a single|one) recorded workout\b/g,
       "after single-workout days",
+    )
+    .replace(
+      /\bafter days with multiple recorded workouts(?=\.| \(estimated load\)\.)/g,
+      "after multiple-workout days",
     );
 }
 const numbers = (s: string) => s.match(/\d+(?:[:/]\d+)?/g)?.join(",");
