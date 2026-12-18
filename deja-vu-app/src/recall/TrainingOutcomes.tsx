@@ -3,7 +3,12 @@ import type { Match } from "./morningDifferences";
 import { OutcomePanel, type RatesState } from "./OutcomePanel";
 import { ReportPreview } from "./ReportPreview";
 import { reportObservations } from "./reportObservations";
-import { RecoveryPanel, RecoveryByLoad, useRecovery } from "./RecoveryPanel";
+import {
+  RecoveryPanel,
+  RecoveryByLoad,
+  useRecovery,
+  type Recovery,
+} from "./RecoveryPanel";
 import { dailyLoadSummary, type classifyDailyLoads } from "./dailyLoad";
 import { Skeleton } from "../Skeleton";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -50,9 +55,8 @@ export function TrainingOutcomes({
   rates: RatesState;
   onRetry: () => void;
 }) {
-  const { horizon } = report;
   const [analysis, setAnalysis] = useState(false);
-
+  const [mode, setMode] = useState<Mode>("By count");
   const revision = useSyncExternalStore(subscribeZones, zoneRevision);
   const [attempt, retry] = useState(0);
   const [sessions, setSessions] = useState<SessionOutcome[] | null>();
@@ -70,15 +74,7 @@ export function TrainingOutcomes({
       });
     return () => controller.abort();
   }, [matches, revision, attempt]);
-
-  const groups = analysis && sessions ? trainingSummary(report, sessions) : [];
-
-  const [details, setDetails] = useState(false);
-  const [mode, setMode] = useState<"By count" | "By intensity" | "By load">(
-    "By count",
-  );
   const byLoad = analysis && mode === "By load";
-  const byIntensity = mode === "By intensity";
   const [loadResult, setLoadResult] = useState<{
     sessions: SessionOutcome[];
     data: ReturnType<typeof classifyDailyLoads> | null;
@@ -101,6 +97,68 @@ export function TrainingOutcomes({
       });
     return () => controller.abort();
   }, [byLoad, sessions, matches, loads]);
+  const recovery = useRecovery({
+    matches,
+    reference,
+    report,
+    loads: byLoad ? (loads ?? undefined) : undefined,
+  });
+  return (
+    <TrainingOutcomesView
+      {...{ nextDay, renderDay, matches, report, rates, onRetry }}
+      {...{ sessions, loads, recovery, analysis, mode }}
+      onAnalysis={setAnalysis}
+      onMode={setMode}
+      onRetrySessions={() => retry((v) => v + 1)}
+      onRetryLoads={() => setLoadResult(undefined)}
+    />
+  );
+}
+
+type Mode = "By count" | "By intensity" | "By load";
+
+/** Report for the selected morning, with optional comparisons across matched days and their workouts. */
+export function TrainingOutcomesView({
+  nextDay,
+  renderDay,
+  matches,
+  report,
+  rates,
+  onRetry,
+  sessions,
+  loads,
+  recovery,
+  analysis,
+  mode,
+  onAnalysis,
+  onMode,
+  onRetrySessions,
+  onRetryLoads,
+}: {
+  matches: readonly Match[];
+  nextDay: Outcomes;
+  renderDay: (match: Match) => React.ReactNode;
+  report: Outcomes;
+  rates: RatesState;
+  onRetry: () => void;
+  /** Workouts on matched days: `undefined` while loading, `null` on failure. */
+  sessions: SessionOutcome[] | null | undefined;
+  /** Daily load bands, read only for the load tab. */
+  loads: ReturnType<typeof classifyDailyLoads> | null | undefined;
+  recovery: Recovery;
+  /** Whether comparisons are expanded. */
+  analysis: boolean;
+  mode: Mode;
+  onAnalysis: (open: boolean) => void;
+  onMode: (mode: Mode) => void;
+  onRetrySessions: () => void;
+  onRetryLoads: () => void;
+}) {
+  const { horizon } = report;
+  const [details, setDetails] = useState(false);
+  const byLoad = analysis && mode === "By load";
+  const byIntensity = mode === "By intensity";
+  const groups = analysis && sessions ? trainingSummary(report, sessions) : [];
   const loadSummary = byLoad && loads ? dailyLoadSummary(report, loads) : null;
   const counts = byLoad
     ? (loadSummary?.groups ?? [])
@@ -111,12 +169,6 @@ export function TrainingOutcomes({
     byIntensity ? groups : counts,
     horizon,
   );
-  const recovery = useRecovery({
-    matches,
-    reference,
-    report,
-    loads: byLoad ? (loads ?? undefined) : undefined,
-  });
   // Loading a six-week baseline in the optional analysis must not rewrite the report.
   const observations = useMemo(
     () =>
@@ -167,7 +219,7 @@ export function TrainingOutcomes({
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: analysis }}
-        onPress={() => setAnalysis(!analysis)}
+        onPress={() => onAnalysis(!analysis)}
         style={({ pressed }) => [s.action, pressed && { opacity: 0.65 }]}
       >
         <Text style={[s.title, { color: c.accentText }]}>
@@ -193,7 +245,7 @@ export function TrainingOutcomes({
                 accessibilityState={{ selected: mode === tab }}
                 onPress={() => {
                   if (tab !== mode) setDetails(false);
-                  setMode(tab);
+                  onMode(tab);
                 }}
                 style={[s.tab, mode === tab && s.selected]}
               >
@@ -227,19 +279,13 @@ export function TrainingOutcomes({
             variant="cards"
           >
             {sessions === null ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => retry((v) => v + 1)}
-              >
+              <Pressable accessibilityRole="button" onPress={onRetrySessions}>
                 <Text style={s.note}>
                   Couldn’t load workouts. Tap to retry.
                 </Text>
               </Pressable>
             ) : byLoad && loads === null ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setLoadResult(undefined)}
-              >
+              <Pressable accessibilityRole="button" onPress={onRetryLoads}>
                 <Text style={s.note}>
                   Couldn’t load training history. Tap to retry.
                 </Text>

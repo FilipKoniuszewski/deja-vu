@@ -58,7 +58,7 @@ export function useRecovery({ matches, reference, report, loads }: Props) {
     },
   };
 }
-type Recovery = ReturnType<typeof useRecovery>;
+export type Recovery = ReturnType<typeof useRecovery>;
 /** How rested the athlete felt after matched mornings. Leads with a sentence from three pairs and expands to all four ratings. */
 export function RecoveryPanel({
   recovery: { summary, loading, onRetry },
