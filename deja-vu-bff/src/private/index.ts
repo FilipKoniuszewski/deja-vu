@@ -1,0 +1,41 @@
+import { mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { servePrivate } from "./server";
+import { openStore } from "./store";
+
+process.umask(0o077);
+const directory = join(
+  homedir(),
+  "Library",
+  "Application Support",
+  "DejaVuBFF",
+);
+mkdirSync(directory, { recursive: true, mode: 0o700 });
+const store = openStore(join(directory, "private.sqlite"));
+const command = process.argv[2];
+if (command === "serve") {
+  const { TLS_CERT_FILE, TLS_KEY_FILE, PRIVATE_HOST, PRIVATE_PORT } =
+    process.env;
+  if (!TLS_CERT_FILE || !TLS_KEY_FILE)
+    throw new Error("Set TLS_CERT_FILE and TLS_KEY_FILE");
+  const server = servePrivate(store, {
+    hostname: PRIVATE_HOST ?? "127.0.0.1",
+    port: Number(PRIVATE_PORT ?? 3443),
+    cert: readFileSync(TLS_CERT_FILE, "utf8"),
+    key: readFileSync(TLS_KEY_FILE, "utf8"),
+  });
+  setInterval(store.sweep, 60 * 60_000);
+  console.log(server.url.href);
+} else {
+  try {
+    if (command === "pair") {
+      if (!process.stdout.isTTY)
+        throw new Error("Use an interactive terminal for pairing");
+      console.log("Single-use code (5 minutes)", store.issueCode());
+    } else if (command === "revoke") store.revokeAll();
+    else throw new Error("Choose serve, pair or revoke");
+  } finally {
+    store.close();
+  }
+}

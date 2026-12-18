@@ -5,6 +5,7 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "scripts": {
+    "private:bff": "bun src/private/index.ts",
     "trial:openai": "bun src/trial/compare.ts",
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",

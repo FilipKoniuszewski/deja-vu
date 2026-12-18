@@ -155,6 +155,22 @@ The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. 
 
 Run `bun run storybook` in `deja-vu-app` and open http://localhost:6006. Keep stories in a `__stories__` directory inside the feature, like tests. For example, `src/health/__stories__/ZoneDistribution.stories.tsx` covers `src/health/ZoneDistribution.tsx`. Modules directly under `src` use `src/__stories__`. Stories use fictional data only. Storybook renders through react-native-web, so check visual changes on an iPhone as well. See [ADR 0017](doc/adr/0017-storybook-component-docs.md).
 
+## Private BFF pairing on the Mac
+
+The private listener is separate from the fictional HTTP demo. It supports pairing and token checks only. The iPhone UI and personal report endpoint are pending.
+
+From `deja-vu-bff`, set `TLS_CERT_FILE` and `TLS_KEY_FILE` in the ignored local environment to paths to a PEM certificate chain and its private key outside Git. The client must trust the certificate and the hostname must match. The default listener is `https://127.0.0.1:3443`. Use `PRIVATE_HOST` and `PRIVATE_PORT` for a different interface and port. Keep certificate verification enabled.
+
+| Command | Effect |
+| --- | --- |
+| `bun run private:bff serve` | Start the HTTPS listener. |
+| `bun run private:bff pair` | In a second interactive terminal, replace any pending code with a single-use code valid for five minutes. |
+| `bun run private:bff revoke` | Revoke all paired devices and cancel the pending code. |
+
+The pairing client submits a JSON object with a `code` field to `POST /v1/pair`. A successful exchange returns a bearer token once. Check it with `GET /v1/device` using the Authorization header. Avoid logging codes or tokens. Pairing grants no permission to send health data.
+
+Bun creates `~/Library/Application Support/DejaVuBFF/private.sqlite` on first use. Pairing stores hashes. The technical usage table is ready for future report calls. Expiry runs on startup and hourly while serving. Tests use temporary databases, OpenSSL and an ephemeral loopback port.
+
 ## Verify changes
 
 Keep tests in a `__tests__` directory inside the feature they cover. For example, `src/health/__tests__/metrics.test.js` covers `src/health/metrics.ts`. Modules directly under `src` use `src/__tests__`. Keep the `.test.js` or `.test.ts` suffix so Bun discovers the files.
