@@ -1,4 +1,8 @@
-import { recoveryQuality, workoutQuality } from "./reportQuality";
+import {
+  assembleReportContext,
+  type ReportContextInput,
+} from "./reportContext";
+import { jointQuality, recoveryQuality, workoutQuality } from "./reportQuality";
 import { baselineContext, signedPercent } from "./baselineContext";
 import type { WorkoutSummaries } from "../health/workouts";
 import { feedbackRevision, readFeedback } from "../checkin/store";
@@ -29,7 +33,7 @@ import {
   selectedHrvObservation,
 } from "./reportObservations";
 import { dailyLoadSummary } from "./dailyLoad";
-import { nextMorningHrv } from "./morningReport";
+import { matchedWorkoutCounts, nextMorningHrv } from "./morningReport";
 import { outcomes, reportHistory } from "./outcomes";
 
 type Day = Morning & { refreshedAt: Date };
@@ -48,6 +52,7 @@ export type SavedSearch = {
   training?: {
     result: Result;
     revision: number;
+    ratedSessions: number | null;
     incomplete: boolean;
     observation: ReturnType<typeof workoutObservation>;
   };
@@ -153,10 +158,10 @@ export async function dailyTraining(
   const ratings = new Map<string, SessionOutcome["rating"]>();
   const dates = new Set<number>();
   let failed = false;
-  if (
+  const readRatings =
     items.length >= minimumRatedSessions &&
-    new Set(datesById.values()).size >= minimumRatedDays
-  ) {
+    new Set(datesById.values()).size >= minimumRatedDays;
+  if (readRatings) {
     for (let i = 0; i < items.length; i += 8) {
       if (signal.aborted) return;
       await Promise.all(
@@ -196,7 +201,13 @@ export async function dailyTraining(
     if (records.some((r) => r.issue === "heartRead" || r.issue === "settings"))
       failed = true;
   }
-  entry.training = { result, revision, observation, incomplete: failed };
+  entry.training = {
+    result,
+    revision,
+    observation,
+    incomplete: failed,
+    ratedSessions: readRatings && !failed ? ratings.size : null,
+  };
 }
 
 function nextDayReport(entry: SavedSearch, result: Result, reference: number) {
@@ -288,6 +299,45 @@ function dailyInputs(entry: SavedSearch, result: Result, reference: number) {
   return { next, selected, loads, personal, training };
 }
 
+// Local, on demand only. Never rebuild a ranking from partial workout records.
+export function dailyReportContext(
+  day: Day,
+  version: string,
+  week: ReportContextInput["week"],
+) {
+  const entry = saved.get(day);
+  if (!entry || entry.version !== version) return null;
+  const result = entry.final ?? entry.search.result;
+  if (!result?.matches.length) return null;
+  const { selected, loads, personal, training } = dailyInputs(
+    entry,
+    result,
+    day.date,
+  );
+  return assembleReportContext({
+    reference: {
+      date: day.date,
+      minutes: day.minutes,
+      partial: day.partial,
+      hrv: day.hrv,
+      count: day.count,
+      resting: null,
+    },
+    scoresToday: entry.search.scoresToday,
+    week,
+    matches: result.matches,
+    selected,
+    loads,
+    workout: training?.observation ?? null,
+    ratedSessions: training?.ratedSessions ?? null,
+    recordedSessions: entry.summaries
+      ? matchedWorkoutCounts(result.matches, entry.summaries).total
+      : null,
+    incompleteScores: personal?.incomplete,
+    incompleteFeedback: training?.incomplete,
+  });
+}
+
 export function dailyReportQuality(entry: SavedSearch, reference: number) {
   const result = entry.final ?? entry.search.result;
   if (!result?.matches.length) return null;
@@ -310,10 +360,37 @@ export function dailyReportQuality(entry: SavedSearch, reference: number) {
   };
 }
 
+// Prefer one unambiguous combination without choosing a direction in advance.
+function pairedRestedText(
+  shared: NonNullable<ReturnType<typeof jointRecovery>>,
+  possible: number,
+) {
+  const { byChange, total, estimatedLoad } = shared;
+  const quality = jointQuality(total, possible, estimatedLoad, false);
+  if (quality.placement === "details" || quality.placement === "omit") return;
+  const heart = { higher: "rose", unchanged: "was unchanged", lower: "fell" };
+  const rating = {
+    better: "more rested",
+    same: "just as rested",
+    worse: "less rested",
+  };
+  let text: string | undefined;
+  for (const change of ["higher", "unchanged", "lower"] as const) {
+    for (const score of ["better", "same", "worse"] as const) {
+      const count = byChange[change][score];
+      if (count * 2 < total) continue;
+      if (text) return; // Two equally frequent combinations.
+      text = `Your HRV ${heart[change]} and you felt ${rating[score]} in ${count} of ${total} comparisons with both measures.`;
+    }
+  }
+  return text;
+}
+
 function recoveryPreview({
   next,
   selected,
   loads,
+  personal,
 }: ReturnType<typeof dailyInputs>) {
   const rested = restedObservation(selected, next.horizon, loads);
   const observation = selectedHrvObservation(selected, next.horizon, loads);
@@ -329,7 +406,12 @@ function recoveryPreview({
   };
   const prefix = prefixes[selected.context];
   const estimated = observation?.estimatedLoad || rested?.estimatedLoad;
-  let recovery = [rested?.text, heart].filter(Boolean).join(" ");
+  const shared = observation?.joint.find((item) => item.metric === "rested");
+  const paired =
+    shared && !shared.ratingOnly && !personal?.incomplete
+      ? pairedRestedText(shared, selected.inRangeDays)
+      : undefined;
+  let recovery = paired ?? [rested?.text, heart].filter(Boolean).join(" ");
   if (prefix && recovery) {
     recovery =
       prefix + ", " + recovery.charAt(0).toLowerCase() + recovery.slice(1);
@@ -342,6 +424,7 @@ function recoveryPreview({
   return {
     recovery,
     ...(observation.joint.length && { joint: observation.joint }),
+    ...(paired && shared?.hrvOnly ? { hrvPairCount: observation.total } : {}),
     averageHrv: sign + Math.abs(average) + " ms",
     ...(baseline && {
       baseline,
@@ -414,6 +497,7 @@ export type DailyPreview = {
   training?: string | null;
   recovery?: string;
   joint?: NonNullable<ReturnType<typeof jointRecovery>>[];
+  hrvPairCount?: number;
   averageHrv?: string;
   nextVsPrior?: string;
   baseline?: NonNullable<ReturnType<typeof baselineContext>>;
@@ -425,34 +509,45 @@ export function dailyPreview(
   reference: number,
 ): DailyPreview {
   const result = entry.final ?? entry.search.result;
-  if (!result?.matches.length)
+  if (!result?.matches.length) {
+    const checked = result?.available;
+    if (!checked) return { headline: "No comparable mornings yet." };
     return {
-      headline: result?.available
-        ? "No close matches yet."
-        : "No comparable mornings yet.",
+      headline:
+        checked === 1
+          ? "The only comparable morning wasn’t a close match."
+          : `No close matches among ${checked} earlier mornings.`,
     };
+  }
   const inputs = dailyInputs(entry, result, reference);
   const { next, loads, training } = inputs;
   const mornings = result.matches.length;
   const workouts = entry.summaries;
   const headline =
     mornings === 1 ? "1 similar morning" : mornings + " similar mornings";
+  const followUp = recoveryPreview(inputs);
   let workoutSummary: string | undefined;
   if (workouts) {
-    const counts = result.matches.map(
-      ({ date }) => workouts.get(date)?.length ?? 0,
-    );
-    const total = counts.reduce((sum, n) => sum + n, 0);
-    const days = counts.filter((n) => n > 0).length;
-    workoutSummary =
-      total === 0
-        ? "No workouts found"
-        : (total === 1 ? "1 workout" : total + " workouts") +
-          (mornings === 1
-            ? " recorded"
-            : days === 1
-              ? " on 1 day"
-              : " across " + days + " days");
+    const { total, days } = matchedWorkoutCounts(result.matches, workouts);
+    const sessions = total === 1 ? "1 workout" : total + " workouts";
+    if (!training?.observation && !followUp.recovery) {
+      const when =
+        mornings === 1
+          ? "that day"
+          : days === mornings
+            ? "all " + days + " days"
+            : days + " of those days";
+      workoutSummary = total
+        ? `You logged ${sessions} on ${when}.`
+        : mornings === 1
+          ? "No workouts were found that day."
+          : "No workouts were found on those days.";
+    } else {
+      workoutSummary =
+        total === 0
+          ? "No workouts found"
+          : sessions + (days === 1 ? " on 1 day" : " across " + days + " days");
+    }
   }
   const observation = training?.observation;
   let trainingText = observation?.text ?? null;
@@ -470,7 +565,7 @@ export function dailyPreview(
     headline,
     workoutSummary,
     training: trainingText,
-    ...recoveryPreview(inputs),
+    ...followUp,
     ...(loads && { byLoad: hrvByLoad(next, workouts, loads) }),
   };
 }

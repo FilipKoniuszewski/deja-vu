@@ -97,5 +97,5 @@ export async function searchMornings(
       sleepingRates,
     });
   }
-  return { history, result, refine };
+  return { history, result, refine, scoresToday: scores.get(day.date) };
 }

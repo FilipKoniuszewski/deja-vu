@@ -120,3 +120,43 @@ test("without prior averages the shared raw changes remain available", () => {
     ).toBe(true);
   }
 });
+
+test("Daily highlights a unique half, keeps ties separate and ignores incomplete reads", () => {
+  const { entry, scores } = fixture();
+  const preview = () => dailyPreview(entry, date(9));
+  const history = entry.search.history;
+  expect(preview().recovery).not.toContain("both measures");
+  history[1].hrv = 125;
+  expect(preview().recovery).toBe(
+    "Your HRV rose and you felt less rested in 2 of 4 comparisons with both measures.",
+  );
+  expect(preview().hrvPairCount).toBeUndefined();
+  entry.personal.incomplete = true;
+  expect(preview().recovery).not.toContain("both measures");
+  entry.personal.incomplete = false;
+  history[3].hrv = 105;
+  scores.set(date(3), { ...base, rested: 4 });
+  expect(preview().recovery).not.toContain("both measures");
+  scores.delete(date(3));
+  expect(preview().recovery).toContain("2 of 3 comparisons with both measures");
+  expect(preview().hrvPairCount).toBe(4);
+  expect(preview().averageHrv).toBe("+11.3 ms");
+  scores.delete(date(5));
+  expect(preview().recovery).not.toContain("both measures");
+});
+
+test("unchanged pairs count and sparse shared evidence stays separate", () => {
+  const { entry, scores } = fixture();
+  const preview = () => dailyPreview(entry, date(17));
+  for (const i of [0, 2, 4]) {
+    entry.search.history[i + 1].hrv = entry.search.history[i].hrv;
+    scores.set(date(i + 1), base);
+  }
+  expect(preview().recovery).toContain(
+    "HRV was unchanged and you felt just as rested in 3 of 5",
+  );
+  scores.delete(date(7));
+  scores.delete(date(9));
+  entry.search.result.matches.push({ date: date(10) }, { date: date(12) });
+  expect(preview().recovery).not.toContain("both measures");
+});

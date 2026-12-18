@@ -37,17 +37,9 @@ function checkIn(scores?: Scores) {
   return { energy, rested, soreness, motivation };
 }
 
-// Only the fictional examples use this contract. Keep source resolution separate
-// from the narrative input, even when working with synthetic dates.
+// Fictional trials have full session records. Daily only scores rated sessions.
 export function reportContext(input: ReportContextInput) {
-  const { reference, week, matches, history, scores, loads, sessions } = input;
-  const sources = new Map<number, string>();
-  for (const { date } of matches) {
-    if (date >= reference.date || sources.has(date))
-      throw new Error("Expected distinct earlier mornings");
-    sources.set(date, "m" + (sources.size + 1));
-  }
-  const source = ({ date }: { date: number }) => sources.get(date)!;
+  const { reference, matches, history, scores, loads, sessions } = input;
   const report = outcomes(matches, history, reference.date, 1);
   const selected = selectContext(
     report,
@@ -55,10 +47,48 @@ export function reportContext(input: ReportContextInput) {
     sessions && workoutCountsByDate(sessions),
     loads,
   );
-  const quality = recoveryQuality(selected, 1, loads, input.incompleteScores);
-  const heart = selectedHrvObservation(selected, 1, loads);
   const groups = sessions && trainingSummary(report, sessions);
   const workout = groups ? workoutObservation(groups) : null;
+  return assembleReportContext({
+    reference,
+    matches,
+    week: input.week,
+    scoresToday: scores.get(reference.date),
+    selected,
+    loads,
+    workout,
+    incompleteScores: input.incompleteScores,
+    incompleteFeedback: input.incompleteFeedback,
+    ratedSessions: groups ? groups.reduce((sum, g) => sum + g.rated, 0) : null,
+    recordedSessions: groups
+      ? groups.reduce((sum, g) => sum + g.sessions, 0)
+      : null,
+  });
+}
+
+type Evidence = Omit<ReportContextInput, "history" | "scores" | "sessions"> & {
+  scoresToday?: Scores;
+  selected: ReturnType<typeof selectContext>;
+  workout: ReturnType<typeof workoutObservation>;
+  ratedSessions: number | null;
+  recordedSessions: number | null;
+};
+
+export function assembleReportContext(input: Evidence) {
+  const { reference, matches, week, loads, selected, workout } = input;
+  const sources = new Map<number, string>();
+  for (const { date } of matches) {
+    if (date >= reference.date || sources.has(date))
+      throw new Error("Expected distinct earlier mornings");
+    sources.set(date, "m" + (sources.size + 1));
+  }
+  const source = ({ date }: { date: number }) => {
+    const id = sources.get(date);
+    if (!id) throw new Error("Observation outside selected mornings");
+    return id;
+  };
+  const quality = recoveryQuality(selected, 1, loads, input.incompleteScores);
+  const heart = selectedHrvObservation(selected, 1, loads);
   const feedback = workoutQuality(workout, input.incompleteFeedback);
   const ratings = quality.ratings.flatMap(
     ({ metric, rating, joint, jointBaseline }) => {
@@ -101,7 +131,7 @@ export function reportContext(input: ReportContextInput) {
       sleepMinutes: reference.partial ? null : reference.minutes,
       hrvMs: reference.partial || reference.count === 0 ? null : reference.hrv,
       restingBpm: reference.resting,
-      scoresOutOfFive: checkIn(scores.get(reference.date)),
+      scoresOutOfFive: checkIn(input.scoresToday),
       previousSevenDays: week && {
         points: week.points,
         measured: week.measured,
@@ -114,15 +144,11 @@ export function reportContext(input: ReportContextInput) {
     coverage: {
       groupPairedCheckIns: selected.rested.length,
       groupPairedHrv: selected.hrv.length,
-      ratedSessions: groups
-        ? groups.reduce((sum, g) => sum + g.rated, 0)
-        : null,
+      ratedSessions: input.ratedSessions,
       incompleteCheckInRead: !!input.incompleteScores,
       incompleteFeedbackRead: !!input.incompleteFeedback,
     },
-    recordedSessions: groups
-      ? groups.reduce((sum, g) => sum + g.sessions, 0)
-      : null,
+    recordedSessions: input.recordedSessions,
     training:
       workout && eligible(feedback)
         ? {

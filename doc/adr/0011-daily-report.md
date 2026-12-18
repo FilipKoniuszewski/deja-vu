@@ -32,7 +32,11 @@ The athlete needs a useful first summary before workout metadata and longer comp
 
 Read feedback only for sessions on matched dates. Score linked heart rate and zones only once saved v2 ratings could qualify. Both sections reuse the [shared observations and context selection](0009-report-observations.md#selection). With complete feedback reads, a difficulty headline also reports satisfaction among the same sessions.
 
-Keep both next-morning observations in the chosen group with separate denominators. Missing metadata leaves the comparison ungrouped.
+Keep both next-morning observations in the chosen group. Missing metadata leaves the comparison ungrouped.
+
+Daily may combine HRV direction and feeling rested when [shared evidence qualifies](0009-report-observations.md#report-eligibility), the check-in read completed and every rested pair has HRV. Describe a unique combination occurring in at least half the shared pairs. Count ties in both measures. This provisional display rule treats all nine combinations equally and never affects ranking or group selection.
+
+Use separate summaries if two combinations tie for half, none reaches half or combining would discard rated mornings. Keep the HRV average over all eligible HRV pairs. Show its own pair count when it covers more dates than the sentence. See the [overlap tests](../../deja-vu-app/src/recall/__tests__/jointRecovery.test.js).
 
 ### Load refinement
 

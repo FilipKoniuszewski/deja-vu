@@ -1,6 +1,17 @@
 import { hrvObservation, type HrvObservation } from "./hrvObservation";
 import type { Outcomes } from "./outcomes";
 
+export function matchedWorkoutCounts(
+  matches: readonly { date: number }[],
+  workouts: ReadonlyMap<number, readonly unknown[]>,
+) {
+  const counts = matches.map(({ date }) => workouts.get(date)?.length ?? 0);
+  return {
+    total: counts.reduce((sum, n) => sum + n, 0),
+    days: counts.filter((n) => n > 0).length,
+  };
+}
+
 export function morningReport(
   nextDay: Outcomes,
   workouts: ReadonlyMap<number, readonly unknown[]> | null,
@@ -10,9 +21,7 @@ export function morningReport(
   if (!rows.length) return "";
   const sentences: string[] = [];
   if (workouts) {
-    const counts = rows.map(({ date }) => workouts.get(date)?.length ?? 0);
-    const days = counts.filter((n) => n > 0).length;
-    const total = counts.reduce((sum, n) => sum + n, 0);
+    const { total, days } = matchedWorkoutCounts(rows, workouts);
     const when =
       rows.length === 1 ? "that day" : `${days} of ${rows.length} matched days`;
     sentences.push(

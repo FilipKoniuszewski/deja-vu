@@ -1,9 +1,11 @@
+import { fictionalProfile } from "../../../scripts/fictionalProfiles";
 import { expect, test, mock } from "bun:test";
 import { values } from "../../__tests__/secureStoreMock";
 import {
   dailySearch,
   dailyPreview,
   dailyReportQuality,
+  dailyReportContext,
   dailyRecovery,
   dailyRecoveryLoads,
   dailyTraining,
@@ -60,7 +62,7 @@ test("Daily and details reuse one snapshot, ratings invalidate ranking and refre
   });
   entry.final = { matches: [], available: 6 };
   expect(dailyPreview(await run(), day.date).headline).toBe(
-    "No close matches yet.",
+    "No close matches among 6 earlier mornings.",
   );
   expect((await run("1")).final).toBeUndefined();
   expect(find).toHaveBeenCalledTimes(2);
@@ -112,7 +114,7 @@ test("morning recovery is tied to the exact ranking and never exposes notes", as
   try {
     await dailyRecovery(entry, day.date, controller.signal);
     expect(dailyPreview(entry, day.date).recovery).toContain(
-      "less rested the next morning in 3 of 3",
+      "Your HRV rose and you felt less rested in 3 of 3 comparisons with both measures.",
     );
     expect(dailyPreview(entry, day.date).recovery).not.toContain("private");
     entry.final = { matches: entry.search.result.matches.slice(1) };
@@ -168,6 +170,7 @@ async function trainingSample() {
     read,
     load,
     controller,
+    context: () => dailyReportContext(day, "0", null),
     quality: () => dailyReportQuality(entry, day.date),
     text: () => dailyPreview(entry, day.date),
   };
@@ -328,14 +331,51 @@ test("headline counts workouts on selected dates only and distinguishes missing 
   expect(dailyPreview(entry, day.date).workoutSummary).toBeUndefined();
   entry.summaries = new Map([[date(2), [{ id: "outside" }]]]);
   expect(dailyPreview(entry, day.date).workoutSummary).toBe(
-    "No workouts found",
+    "No workouts were found that day.",
   );
   entry.summaries.set(date(0), [{ id: "inside" }]);
   expect(dailyPreview(entry, day.date)).toEqual({
     headline: "1 similar morning",
-    workoutSummary: "1 workout recorded",
+    workoutSummary: "You logged 1 workout on that day.",
     training: null,
     recovery: "",
+  });
+});
+
+test("sparse Daily counts both sessions on one day and never infers rest", async () => {
+  const { run, day } = sample();
+  const entry = await run();
+  entry.search.history[1].hrv = null;
+  const preview = () => dailyPreview(entry, day.date);
+  expect(preview().workoutSummary).toBe(
+    "You logged 2 workouts on 1 of those days.",
+  );
+  entry.summaries.set(date(2), [{ id: "c" }]);
+  expect(preview().workoutSummary).toBe(
+    "You logged 3 workouts on 2 of those days.",
+  );
+  entry.summaries.set(date(4), [{ id: "d" }]);
+  expect(preview().workoutSummary).toBe("You logged 4 workouts on all 3 days.");
+  entry.summaries.clear();
+  expect(preview().workoutSummary).toBe(
+    "No workouts were found on those days.",
+  );
+  entry.summaries = null;
+  expect(preview().workoutSummary).toBeUndefined();
+  entry.search.history[1].hrv = 51;
+  expect(preview().recovery).toContain("3 of 3 comparisons");
+});
+
+test("no close match distinguishes one comparison from unavailable history", async () => {
+  const { run, day } = sample();
+  const entry = await run();
+  entry.final = { matches: [], available: 1 };
+  expect(dailyPreview(entry, day.date)).toEqual({
+    headline: "The only comparable morning wasn’t a close match.",
+  });
+  entry.final.available = 0;
+  expect(dailyPreview(entry, day.date)).toEqual({
+    headline: "No comparable mornings yet.",
   });
 });
 
@@ -630,4 +670,122 @@ test("a partially unreadable check-in is retried without forcing another search"
   } finally {
     values.delete(key);
   }
+});
+
+test("local context reuses Daily's rated subset and drops stale feedback and ranking", async () => {
+  const { entry, load, context, read, score } = await trainingSample();
+  await load();
+  const first = context();
+  expect(first.context).toMatchObject({
+    version: 1,
+    similarMornings: 3,
+    recordedSessions: 4,
+    coverage: { ratedSessions: 3 },
+    training: {
+      harderAndSatisfied: 2,
+      coverage: { possible: null, total: 3 },
+      sources: ["m1", "m1", "m2"],
+    },
+  });
+  expect(first.localDates.get("m2")).toBe(date(2));
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(score).toHaveBeenCalledTimes(1);
+  await writeFeedback("a", null);
+  expect(context().context.training).toBeNull();
+  expect(context().context.coverage.ratedSessions).toBeNull();
+  await load();
+  entry.final = { matches: entry.search.result.matches.slice(1) };
+  expect(context().context).toMatchObject({
+    similarMornings: 2,
+    recordedSessions: 2,
+    training: null,
+  });
+  entry.final = { matches: [] };
+  expect(context()).toBeNull();
+});
+
+test("local context keeps shared counts without identifiers, notes or dates", async () => {
+  const { day, rank } = sample();
+  Object.assign(day, { minutes: 420, hrv: 55, count: 10, partial: false });
+  const entry = await rank();
+  const scores = {
+    rested: 4,
+    energy: 2,
+    motivation: 5,
+    soreness: 3,
+    note: "private",
+  };
+  entry.search.scoresToday = scores;
+  entry.personal = {
+    result: entry.search.result,
+    scores: new Map(
+      entry.search.history.map(({ date }, i) => [
+        date,
+        { ...scores, rested: i % 2 ? 2 : 4 },
+      ]),
+    ),
+  };
+  const week = {
+    measured: 1,
+    sessions: 2,
+    points: 90,
+    complete: false,
+    estimated: false,
+    note: "private",
+  };
+  expect(dailyReportContext(day, "old", week)).toBeNull();
+  expect(dailyReportContext({ ...day }, "0", week)).toBeNull();
+  const { context, localDates } = dailyReportContext(day, "0", week);
+  expect(context.reference).toMatchObject({
+    sleepMinutes: 420,
+    hrvMs: 55,
+    scoresOutOfFive: { rested: 4, energy: 2 },
+    previousSevenDays: { complete: false, points: 90 },
+  });
+  expect(context.recordedSessions).toBeNull();
+  const rested = context.nextMorning.ratings.find((r) => r.metric === "rested");
+  expect(rested.withHrv.byChange.higher.worse).toBe(3);
+  expect(rested.withHrv.coverage.total).toBe(3);
+  expect(dailyPreview(entry, day.date).recovery).toContain("3 of 3");
+  const json = JSON.stringify(context);
+  expect(json).not.toMatch(/private|note|localDates/);
+  for (const date of [...localDates.values(), day.date])
+    expect(json).not.toContain(String(date));
+  entry.summaries = new Map();
+  expect(dailyReportContext(day, "0", week).context.recordedSessions).toBe(0);
+});
+
+test("the established trial and Daily agree on exact overlap and HRV coverage", async () => {
+  const { reference, history, scores, matches, week } =
+    fictionalProfile("established");
+  const day = { ...reference, count: 4, partial: false };
+  const result = { matches };
+  const entry = await dailySearch(
+    day,
+    "0",
+    new AbortController().signal,
+    async () => ({
+      history,
+      result,
+      scoresToday: scores.get(day.date),
+    }),
+  );
+  entry.personal = { result, scores, incomplete: false };
+  entry.summaries = new Map(
+    matches.map(({ date }, i) => [date, [{ id: "private-" + i }]]),
+  );
+  const preview = dailyPreview(entry, day.date);
+  expect(preview.recovery).toBe(
+    "After days with one recorded workout, your HRV rose and you felt less rested in 3 of 6 comparisons with both measures.",
+  );
+  expect(preview.hrvPairCount).toBe(7);
+  expect(preview.averageHrv).toBe("+1.6 ms");
+  const { context } = dailyReportContext(day, "0", week);
+  expect(context.nextMorning.group).toBe("1 workout");
+  const rested = context.nextMorning.ratings.find((r) => r.metric === "rested");
+  expect(rested.withHrv.byChange.higher.worse).toBe(3);
+  expect(rested.withHrv.coverage.total).toBe(6);
+  expect(rested.withHrv.relativeToPrior.coverage.total).toBe(5);
+  expect(context.nextMorning.hrv.coverage.total).toBe(7);
+  expect(JSON.stringify(context)).not.toContain("private-");
 });

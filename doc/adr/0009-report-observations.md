@@ -52,7 +52,7 @@ The detailed report keeps all four for all matches and each eligible load group.
 
 [Joint evidence](../../deja-vu-app/src/recall/jointRecovery.ts) pairs an eligible HRV observation with each rating on the same group, horizon, matched date and follow-up date. Count higher, unchanged and lower HRV against better, unchanged and worse ratings. Separately count follow-up HRV above, at or below the [prior average](0012-hrv-recovery-context.md). Keep shared pairs apart from counts available on one side only.
 
-These counts describe co-occurrence and stay internal. Higher HRV does not establish better recovery, and feeling less rested does not establish fatigue. Two eligible summaries can share fewer than three pairs.
+These counts describe co-occurrence. [Daily](0011-daily-report.md#training-and-the-next-morning) can describe one combination for feeling rested. Other joint counts stay internal. Higher HRV does not establish better recovery, and feeling less rested does not establish fatigue. Two eligible summaries can share fewer than three pairs.
 
 ### Report eligibility
 

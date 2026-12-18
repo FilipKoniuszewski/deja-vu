@@ -66,6 +66,21 @@ export function workoutQuality(
   );
 }
 
+export function jointQuality(
+  total: number,
+  possible: number,
+  estimated: boolean,
+  incomplete: boolean,
+) {
+  return assess(
+    total,
+    possible,
+    Math.max(minimumPairedDays, minimumRecoveryPairs),
+    estimated,
+    incomplete,
+  );
+}
+
 export function recoveryQuality(
   selected: ReturnType<typeof selectContext>,
   horizon: Horizon,
@@ -90,12 +105,20 @@ export function recoveryQuality(
   const ratings = fields.map(([metric]) => {
     const rating = selectedRating(metric, selected, horizon, loads);
     const match = matchingRating(rating);
-    const jointMinimum = Math.max(minimumPairedDays, minimumRecoveryPairs);
+    function shared(rows: typeof hrv) {
+      const pairs = rows.filter(match);
+      return jointQuality(
+        pairs.length,
+        inRangeDays,
+        pairs.some(({ date }) => estimatedOn(date, context, loads)),
+        incompleteScores,
+      );
+    }
     return {
       metric,
       rating: pairs(rating.pairs, minimumRecoveryPairs, true),
-      joint: pairs(hrv.filter(match), jointMinimum, true),
-      jointBaseline: pairs(baseline.filter(match), jointMinimum, true),
+      joint: shared(hrv),
+      jointBaseline: shared(baseline),
     };
   });
   return {

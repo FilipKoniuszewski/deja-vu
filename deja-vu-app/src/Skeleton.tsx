@@ -109,10 +109,12 @@ export function Skeleton({
             </View>
           ) : variant === "report" ? (
             <View style={{ gap: 10 }}>
-              <View style={[s.bar, { width: "65%", height: 21 }]} />
-              <View style={[s.bar, { width: "46%", height: 13 }]} />
+              <View style={{ flexDirection: "row", gap: 12, marginVertical: 4 }}>
+                <View style={[s.bar, { width: "34%", height: 12 }]} />
+                <View style={[s.bar, { width: "44%", height: 12 }]} />
+              </View>
               <View
-                style={[s.bar, { width: "32%", height: 16, marginTop: 10 }]}
+                style={[s.bar, { width: "32%", height: 12, marginTop: 6 }]}
               />
               <View style={s.bar} />
               <View style={[s.bar, { width: "90%" }]} />
