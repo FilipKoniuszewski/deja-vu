@@ -1,3 +1,5 @@
+import { report } from "./report";
+import type { Provider } from "./generate";
 import type { PrivateStore } from "./store";
 
 function reply(status: number, body?: { token: string }) {
@@ -7,10 +9,16 @@ function reply(status: number, body?: { token: string }) {
     : new Response(null, { status, headers });
 }
 
-// This listener has no plaintext mode and never handles report content.
+// Report generation requires an explicitly configured provider.
 export function servePrivate(
   store: PrivateStore,
-  options: { hostname: string; port: number; cert: string; key: string },
+  options: {
+    hostname: string;
+    port: number;
+    cert: string;
+    key: string;
+    provider?: Provider;
+  },
 ) {
   const { hostname, port, cert, key } = options;
   if (!cert.trim() || !key.trim())
@@ -20,7 +28,8 @@ export function servePrivate(
     port,
     tls: { cert, key },
     development: false,
-    maxRequestBodySize: 1024,
+    maxRequestBodySize: options.provider ? 64 * 1024 : 1024,
+    idleTimeout: 75,
     error: () => reply(500),
     async fetch(request) {
       const url = new URL(request.url);
@@ -32,18 +41,25 @@ export function servePrivate(
           "application/json"
         )
           return reply(415);
-        const body = await request.json().catch(() => null);
+        const bytes = await request.arrayBuffer();
+        if (bytes.byteLength > 1024) return reply(413);
+        const body = await new Response(bytes).json().catch(() => null);
         const code = body?.code;
         if (typeof code !== "string" || !/^[a-f0-9]{20}$/.test(code))
           return reply(400);
         const token = store.pair(code);
         return token ? reply(201, { token }) : reply(401);
       }
-      if (url.pathname !== "/v1/device") return reply(404);
-      if (request.method !== "GET") return reply(405);
+
       const token = /^Bearer ([a-f0-9]{64})$/.exec(
         request.headers.get("authorization") ?? "",
       )?.[1];
+      if (url.pathname === "/v1/reports" && options.provider) {
+        if (!token || !store.accepts(token)) return reply(401);
+        return report(request, store, options.provider, token);
+      }
+      if (url.pathname !== "/v1/device") return reply(404);
+      if (request.method !== "GET") return reply(405);
       return reply(token && store.accepts(token) ? 204 : 401);
     },
   });

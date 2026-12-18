@@ -450,3 +450,23 @@ flowchart LR
 ```
 
 [Private pairing](../../README.md#private-bff-pairing-on-the-mac) runs separately from the demo. This flow carries no health records or report inputs.
+
+## v6.0.4 · Private reports under test
+
+```mermaid
+flowchart TD
+  Test[Fictional client] -->|HTTPS POST /v1/reports| Auth{Enabled and paired?}
+  Auth -->|Yes| Scope{V2, consent and evidence valid?}
+  Scope -->|Yes| Limit{Current day, unused ID and budget?}
+  Limit -->|Yes| Reserve[Reserve slot and estimated cost in SQLite]
+  Reserve --> Writer[Send cited evidence to simulated Sol]
+  Writer --> Usage[Settle known usage or keep reservation]
+  Usage --> Validate{Still paired and all sentences supported by checks?}
+  Validate -->|Yes| Report[Return two paragraphs with source keys]
+  Auth -->|No| Local[Keep local summary]
+  Scope -->|No| Local
+  Limit -->|No| Local
+  Validate -->|No| Local
+```
+
+[The endpoint](../../README.md#private-report-endpoint) is off by default. The phone does not send reports. The diagram shows the offline integration test with temporary storage.

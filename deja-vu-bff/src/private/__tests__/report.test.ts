@@ -1,0 +1,269 @@
+import { expect, test } from "bun:test";
+import {
+  noteTrialContext,
+  noteScenarios,
+  type NoteScenario,
+} from "../../../../deja-vu-app/scripts/reportNotes";
+import { requestSchema } from "../context";
+import { draft, evidence, validate } from "../writer";
+import { localDay, reportLimits } from "../limits";
+import { openStore } from "../store";
+import { report } from "../report";
+
+function fixture(name: NoteScenario = "twoSessions", notes = true) {
+  return {
+    id: crypto.randomUUID(),
+    day: localDay(new Date()),
+    mode: "automatic",
+    consent: { reports: true, notes },
+    context: noteTrialContext(name, notes),
+  };
+}
+const sources = (name: NoteScenario = "twoSessions", notes = true) =>
+  evidence(requestSchema.parse(fixture(name, notes)).context);
+const sleep = { source: "sleep", text: "You logged 6 h 5 min of sleep." };
+const matches = { source: "matches", text: "You had 8 similar mornings." };
+const difficulty = {
+  source: "difficulty",
+  text: "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
+};
+const joint = {
+  source: "riseLessRested",
+  text: "HRV rose while you felt less rested on 2 of 5 paired mornings after single-workout days.",
+};
+const memory = { source: "matches", text: "You had 1 similar morning." };
+const note = {
+  source: "m1.c1",
+  text: "In your note from that morning, you described fresh legs but low motivation.",
+};
+const body = (today = [sleep], history = [matches, difficulty, joint]) =>
+  JSON.stringify({ today, history });
+
+test("all six V2 inputs pass, without relaying instructions, private lookup maps or unapproved notes", () => {
+  for (const scenario of noteScenarios)
+    for (const enabled of [true, false]) {
+      const f = fixture(scenario, enabled);
+      f.context.limits.push("LEAK");
+      const parsed = requestSchema.parse(f);
+      const request = draft(evidence(parsed.context));
+      expect(request.input).not.toContain("LEAK");
+      expect(request.input.includes('"note":')).toBe(enabled);
+      expect(request.input).not.toContain(f.id);
+      expect(request.input).not.toContain(f.day);
+    }
+});
+test("reject permission, provenance, sample and timing violations before spending", () => {
+  const f = fixture();
+  const c = f.context;
+  const invalid = (patch: object) =>
+    expect(
+      requestSchema.safeParse({ ...f, context: { ...c, ...patch } }).success,
+    ).toBe(false);
+  for (const consent of [
+    { reports: false, notes: true },
+    { reports: true, notes: false },
+    { reports: true },
+  ])
+    expect(requestSchema.safeParse({ ...f, consent }).success).toBe(false);
+  invalid({ localDates: {} });
+  invalid({ version: 1 });
+  invalid({ similarMornings: 0 });
+  invalid({ similarMornings: 1e15 });
+  invalid({ recordedSessions: 1 });
+  invalid({
+    reference: {
+      ...c.reference,
+      previousSevenDays: { ...c.reference.previousSevenDays, complete: false },
+    },
+  });
+  invalid({ training: { ...c.training, harderAndSatisfied: 6 } });
+  invalid({
+    laterCheckIn: {
+      updatedLocalTime: "10:30",
+      scoresOutOfFive: c.reference.scoresOutOfFive,
+    },
+  });
+  invalid({ experiences: [{ ...c.experiences[0], source: "m99" }] });
+  invalid({
+    experiences: [
+      {
+        ...c.experiences[0],
+        workouts: [{ ...c.experiences[0].workouts[0], uuid: "private" }],
+      },
+    ],
+  });
+  const n = structuredClone(c.nextMorning);
+  n.ratings[0].withHrv!.sources[0] = "m1";
+  invalid({ nextMorning: n });
+  const sparse = fixture("oneMemory", false);
+  sparse.context.experiences = [];
+  expect(requestSchema.safeParse(sparse).success).toBe(false);
+});
+test("check the joint denominator, workload group, units, timing and source of every sentence", () => {
+  const facts = sources();
+  expect(validate(body(), facts)?.report).toBe(
+    sleep.text +
+      "\n\n" +
+      [matches, difficulty, joint].map((x) => x.text).join(" "),
+  );
+  for (const [from, to] of [
+    ["2 of 5", "2 of 6"],
+    ["single-workout", "multiple-workout"],
+    ["rose", "fell"],
+    ["less", "more"],
+    ["7 days", "7 sessions"],
+    ["6 h", "6 ms"],
+    ["5 of 8", "4 of 8"],
+    ["riseLessRested", "rise"],
+    ["You had", "Today you had"],
+    ["You logged", "You should aim for"],
+    ["You logged", "You logged " + "very ".repeat(85)],
+  ])
+    expect(validate(body().replace(from, to), facts)).toBeNull();
+  expect(validate(body([sleep], [matches, joint, joint]), facts)).toBeNull();
+  expect(validate(body([sleep], [matches]), facts)).toBeNull();
+  expect(validate("bad json", facts)).toBeNull();
+});
+test("late edits cannot establish a skipped or absent morning entry", () => {
+  const late = sources("lateEdit");
+  const later = {
+    source: "later",
+    text: "In your later note at 16:20, you described fatigue after work.",
+  };
+  expect(validate(body([later]), late)).not.toBeNull();
+  for (const text of [
+    "You had no morning check-in.",
+    "In your later note at 16:20, you woke tired.",
+    "In your later note at 16:21, you felt tired.",
+  ])
+    expect(validate(body([{ source: "later", text }]), late)).toBeNull();
+});
+test("sparse notes require attribution, distinguish workouts and cannot establish missing HRV", () => {
+  const sparse = sources("oneMemory");
+  expect(validate(body([sleep], [memory, note]), sparse)).not.toBeNull();
+  expect(
+    validate(body([sleep], [memory, note]), sources("oneMemory", false)),
+  ).toBeNull();
+  for (const text of [
+    "You had fresh legs but low motivation.",
+    "In your note from that morning, you had no next-morning HRV available.",
+    "In your note from that morning, no HRV comparison was available.",
+    "In your note from that morning, every workout was easy.",
+  ])
+    expect(
+      validate(body([sleep], [memory, { source: note.source, text }]), sparse),
+    ).toBeNull();
+  expect(
+    validate(
+      body(
+        [sleep],
+        [
+          memory,
+          {
+            source: "m1.w2",
+            text: "In your note about that running session, you felt satisfied.",
+          },
+        ],
+      ),
+      sparse,
+    ),
+  ).toBeNull();
+  expect(
+    validate(
+      body(
+        [sleep],
+        [
+          memory,
+          {
+            source: "m1.w1",
+            text: "Your note about that cycling session recalled a demanding effort.",
+          },
+        ],
+      ),
+      sparse,
+    ),
+  ).not.toBeNull();
+});
+test("invalid inputs consume no quota, rejected drafts never escape and revocation suppresses in-flight results", async () => {
+  const store = openStore(":memory:");
+  const token = store.pair(store.issueCode())!;
+  let calls = 0;
+  const provider = {
+    key: "fictional",
+    limits: reportLimits({}),
+    send: async () => {
+      calls++;
+      if (calls === 2) store.revokeAll();
+      return Response.json({
+        status: "completed",
+        model: "gpt-6.2-sol",
+        output: [
+          {
+            type: "message",
+            content: [
+              { type: "output_text", text: calls === 1 ? "secret" : body() },
+            ],
+          },
+        ],
+        usage: { input_tokens: 100, output_tokens: 50 },
+      });
+    },
+  };
+  const run = (data: unknown) =>
+    report(
+      new Request("https://example.test/v1/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      }),
+      store,
+      provider,
+      token,
+    );
+  try {
+    const f = fixture();
+    expect(
+      (await run({ ...f, consent: { reports: false, notes: true } })).status,
+    ).toBe(422);
+    expect(calls).toBe(0);
+    const failed = await run(f);
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toEqual({ fallback: true });
+    expect((await run(f)).status).toBe(409);
+    expect((await run(fixture())).status).toBe(429);
+    expect((await run({ ...fixture(), mode: "manual" })).status).toBe(401);
+    expect(calls).toBe(2);
+  } finally {
+    store.close();
+  }
+});
+
+test("do not remove load estimates or change the eligible sample", () => {
+  const f = fixture();
+  f.context.nextMorning.group = "High load";
+  const parsed = requestSchema.parse(f);
+  parsed.context.nextMorning.hrv!.coverage.reasons.push("estimated");
+  const facts = evidence(parsed.context);
+  const rise = {
+    source: "rise",
+    text: "HRV rose on 3 of 6 paired mornings after high-load days (estimated load).",
+  };
+  expect(validate(body([sleep], [matches, rise]), facts)).not.toBeNull();
+  expect(
+    validate(
+      body([sleep], [matches, rise]).replace(" (estimated load)", ""),
+      facts,
+    ),
+  ).toBeNull();
+});
+
+test("equivalent English wording preserves the units and paired population", () => {
+  const paraphrase = body()
+    .replace("logged 6 h 5 min of sleep", "slept for 6 hours and 5 minutes")
+    .replace("HRV rose", "HRV went up")
+    .replace("2 of 5", "2 out of the 5");
+  expect(validate(paraphrase, sources())?.report).toContain("HRV went up");
+  expect(
+    validate(paraphrase.replace("hours", "minutes"), sources()),
+  ).toBeNull();
+});

@@ -157,7 +157,7 @@ Run `bun run storybook` in `deja-vu-app` and open http://localhost:6006. Keep st
 
 ## Private BFF pairing on the Mac
 
-The private listener is separate from the fictional HTTP demo. It supports pairing and token checks only. The iPhone panel is opt-in. The personal report endpoint is pending.
+The private listener is separate from the fictional HTTP demo. It supports pairing and token checks by default. The iPhone panel is opt-in. Personal reports remain disabled.
 
 From `deja-vu-bff`, set `TLS_CERT_FILE` and `TLS_KEY_FILE` in the ignored local environment to paths to a PEM certificate chain and its private key outside Git. The client must trust the certificate and the hostname must match. The default listener is `https://127.0.0.1:3443`. Use `PRIVATE_HOST` and `PRIVATE_PORT` for a different interface and port. Keep certificate verification enabled.
 
@@ -178,6 +178,16 @@ From `deja-vu-bff`, set `TLS_CERT_FILE` and `TLS_KEY_FILE` in the ignored local 
 The pairing client submits a JSON object with a `code` field to `POST /v1/pair`. A successful exchange returns a bearer token once. Check it with `GET /v1/device` using the Authorization header. Avoid logging codes or tokens. Pairing grants no permission to send health data.
 
 Bun creates `~/Library/Application Support/DejaVuBFF/private.sqlite` on first use. Pairing stores hashes. The technical usage table is ready for future report calls. Expiry runs on startup and hourly while serving. Tests use temporary databases, OpenSSL and an ephemeral loopback port.
+
+### Private report endpoint
+
+The optional HTTPS route `POST /v1/reports` is unavailable by default. Keep `PRIVATE_REPORTS_ENABLED` unset. Setting it to `true` with a server-side OpenAI key enables potentially paid calls. [Transfer requirements](doc/adr/0019-private-ai-reports.md#transport-and-storage) and explicit authorization still apply. The iPhone does not call this route yet.
+
+The [request contract](deja-vu-bff/src/private/context.ts) takes a paired bearer token and up to 64 KiB of JSON. Provide a random UUID `id` reused on retry, `mode` (`automatic` or `manual`), local `day` (YYYY-MM-DD), `consent` (reports and notes) and only the V2 `context`. Keep lookup maps on device. The client must omit notes without permission. The BFF rejects inconsistent input before calling the provider.
+
+On success the response contains the same ID, two paragraphs in `report` and ordered evidence keys in `sources`. Keep the local summary for every non-success, stale response, permission change or network failure. A duplicate request returns 409. Limits return 429. A rejected draft stays on the server only for validation and is discarded.
+
+Configure `REPORT_DAILY_AUTO`, `REPORT_DAILY_MANUAL` and `REPORT_MONTHLY_USD` on the Mac. See [defaults](doc/plan/roadmap.md#v60--private-reports) and [accounting](doc/adr/0019-private-ai-reports.md#spending-and-retries). The [loopback test](deja-vu-bff/src/private/__tests__/server.test.ts) injects a simulated provider and uses temporary credentials.
 
 ## Verify changes
 

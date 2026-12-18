@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { reportLimits } from "./limits";
 import { servePrivate } from "./server";
 import { openStore } from "./store";
 
@@ -19,7 +20,15 @@ if (command === "serve") {
     process.env;
   if (!TLS_CERT_FILE || !TLS_KEY_FILE)
     throw new Error("Set TLS_CERT_FILE and TLS_KEY_FILE");
+  // Pairing alone never enables paid requests or authorizes data transfers.
+  const enabled = process.env.PRIVATE_REPORTS_ENABLED === "true";
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (enabled && !key) throw Error("Missing OpenAI configuration");
   const server = servePrivate(store, {
+    provider:
+      enabled && key
+        ? { key, limits: reportLimits(process.env), send: fetch }
+        : undefined,
     hostname: PRIVATE_HOST ?? "127.0.0.1",
     port: Number(PRIVATE_PORT ?? 3443),
     cert: readFileSync(TLS_CERT_FILE, "utf8"),

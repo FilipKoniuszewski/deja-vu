@@ -1,8 +1,8 @@
 # Déjà Vu handoff
 
-## Active work · v6.0.4 · Private report endpoint
+## Active work · v6.0.5 · iPhone privacy settings
 
-The [spending guard](../adr/0019-private-ai-reports.md#spending-and-retries) and Sol adapter are tested with simulated requests. The live listener remains pairing-only. Next, connect the authenticated report handler and validate claims against the fictional fixtures.
+v6.0.4 passed offline with a simulated provider. [Cited prose](../adr/0015-report-writing.md#cited-prose) needs a separately approved fictional trial to measure false rejections and missed errors. Keep [live reports](../../README.md#private-report-endpoint) disabled. Next, implement reversible, default-off permissions for summaries and notes. Do not send requests from the phone yet.
 
 Filip approved the compact layout. [Daily](../../deja-vu-app/src/recall/DailySummary.tsx) keeps a short count summary with sparse data. [Joint observations](../adr/0011-daily-report.md#training-and-the-next-morning) can now describe HRV direction and feeling rested together. Review Report → DailySummary → Shared Comparisons in Storybook. The fictional example has six shared pairs and seven HRV pairs.
 

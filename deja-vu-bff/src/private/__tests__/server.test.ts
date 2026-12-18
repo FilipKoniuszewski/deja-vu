@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { servePrivate } from "../server";
 import { openStore } from "../store";
 import { connect } from "../../../../deja-vu-app/src/pairing/client";
+import { noteTrialContext } from "../../../../deja-vu-app/scripts/reportNotes";
+import { localDay, reportLimits } from "../limits";
 import { handle } from "../../api";
 
 test("private routes require TLS, a trusted certificate and a valid pairing", async () => {
@@ -72,6 +74,9 @@ subjectAltName=IP:127.0.0.1
           tls,
           headers: { Authorization: "Bearer " + token },
         });
+      expect(
+        (await fetch(url + "reports", { tls, method: "POST" })).status,
+      ).toBe(404);
       expect((await device("bad")).status).toBe(401);
       const code = store.issueCode();
       const response = await pair(code);
@@ -109,6 +114,97 @@ subjectAltName=IP:127.0.0.1
       expect(credentials.size).toBe(0);
     } finally {
       server.stop(true);
+    }
+    let calls = 0;
+    let outbound: RequestInit | undefined;
+    const reports = servePrivate(store, {
+      ...bind,
+      cert,
+      key: readFileSync(join(dir, "key.pem"), "utf8"),
+      provider: {
+        key: "fixture",
+        limits: reportLimits({}),
+        send: async (_url, init) => {
+          calls++;
+          outbound = init;
+          return Response.json({
+            status: "completed",
+            model: "gpt-6.2-sol",
+            usage: { input_tokens: 100, output_tokens: 55 },
+            output: [
+              {
+                type: "message",
+                content: [
+                  {
+                    type: "output_text",
+                    text: JSON.stringify({
+                      today: [
+                        {
+                          source: "sleep",
+                          text: "You logged 6 h 5 min of sleep.",
+                        },
+                      ],
+                      history: [
+                        {
+                          source: "matches",
+                          text: "You had 8 similar mornings.",
+                        },
+                        {
+                          source: "difficulty",
+                          text: "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            ],
+          });
+        },
+      },
+    });
+    try {
+      const id = crypto.randomUUID();
+      const payload = {
+        id,
+        mode: "automatic",
+        day: localDay(new Date()),
+        consent: { reports: true, notes: false },
+        context: noteTrialContext("twoSessions", false),
+      };
+      const post = (token: string) =>
+        fetch("https://127.0.0.1:" + reports.port + "/v1/reports", {
+          tls: { ca: cert },
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+      expect((await post("bad")).status).toBe(401);
+      expect(calls).toBe(0);
+      const token = store.pair(store.issueCode())!;
+      const response = await post(token);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toMatchObject({
+        id,
+        sources: ["sleep", "matches", "difficulty"],
+      });
+      expect((await post(token)).status).toBe(409);
+      store.revokeAll();
+      expect((await post(token)).status).toBe(401);
+      expect(calls).toBe(1);
+      expect(JSON.parse(String(outbound?.body))).toMatchObject({
+        model: "gpt-6.2-sol",
+        store: false,
+        reasoning: { effort: "low" },
+      });
+      expect(String(outbound?.body)).not.toContain(token);
+      expect(String(outbound?.body)).not.toContain(id);
+    } finally {
+      reports.stop(true);
     }
   } finally {
     store.close();

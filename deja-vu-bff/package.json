@@ -16,5 +16,7 @@
     "bun-types": "latest",
     "typescript": "~5.9.2"
   },
-  "dependencies": {}
+  "dependencies": {
+    "zod": "3.25.76"
+  }
 }

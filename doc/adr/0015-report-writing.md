@@ -23,11 +23,19 @@ Production data transfer and automated publication remain outside this decision.
 | Prompt | C · Endurance coach with personal context |
 | Length | Two paragraphs, 45–60 words, maximum 85 |
 
-The exact prompt is composed by [instructionsFor](../../deja-vu-bff/src/trial/prompts.ts) from the coaching perspective, [shared brief](../../deja-vu-app/scripts/reportScenarios.ts) and personalization instructions. Reject empty or oversized responses.
+The original trial prompt is composed by [instructionsFor](../../deja-vu-bff/src/trial/prompts.ts) from the coaching perspective, [shared brief](../../deja-vu-app/scripts/reportScenarios.ts) and personalization instructions. Reject empty or oversized responses.
 
 ### Writing rules
 
 Describe one useful contrast today, what training felt like and one next-morning observation. Use explicit joint counts for overlap. Preserve session and day units. Current score levels and historical changes answer different questions. Never infer causes, prescribe training or predict recovery.
+
+### Cited prose
+
+The [private writer](../../deja-vu-bff/src/private/writer.ts) extends C with a sentence-level source contract. The [note trial](../experiments/ai/note-trial.md#evidence-review) found that fluent drafts could confuse a late edit with an absent entry or a withheld comparison with missing measurements. Sol writes original prose, including attributed English paraphrases of approved notes. Each sentence cites one server-provided observation in the reference or historical section.
+
+The BFF checks counts, units, timing, group labels and explicit joint observations. A note must retain attribution even when its wording conflicts with a rating. Reject the entire draft when a check fails. The writer sees only projected evidence and no date lookups or client instructions.
+
+The checks are conservative and use English wording patterns. They can reject correct paraphrases and miss subtle unsupported inferences. Review fictional outputs from the new prompt before drawing conclusions about its usefulness.
 
 ### Fallback
 
