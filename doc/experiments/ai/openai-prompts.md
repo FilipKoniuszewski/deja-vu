@@ -21,11 +21,6 @@ All passed the length check. No prescription or prediction was observed. Costs u
 
 **Review correction** · The initial review overlooked the zero counts and incorrectly marked B’s inference as unsupported. C remains the shorter option. This case provides no evidence of a factual advantage over B.
 
-## Reproduction
+## Archived runner
 
-Run from `deja-vu-bff`. Both commands send paid fictional requests independently of HTTP routes, Daily and HealthKit.
-
-| Command | Scope |
-| --- | --- |
-| `bun run trial:openai --prompts` | All 18 comparisons |
-| `bun run trial:openai --selected` | Chosen writer on eligible examples |
+The comparison CLI was retired after model selection. Inspect the last implementation with `git show efa5db2:deja-vu-bff/src/trial/compare.ts`. Check the original revision before reconstructing historical inputs. New paid runs require separate approval.

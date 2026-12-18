@@ -23,7 +23,7 @@ Production data transfer and automated publication remain outside this decision.
 | Prompt | C · Endurance coach with personal context |
 | Length | Two paragraphs, 45–60 words, maximum 85 |
 
-The original trial prompt is composed by [instructionsFor](../../deja-vu-bff/src/trial/prompts.ts) from the coaching perspective, [shared brief](../../deja-vu-app/scripts/reportScenarios.ts) and personalization instructions. Reject empty or oversized responses.
+The [original comparison](../experiments/ai/openai-prompts.md) composed prompt C from the coaching perspective, [shared brief](../../deja-vu-app/scripts/reportScenarios.ts) and personalization instructions. Reject empty or oversized responses.
 
 ### Writing rules
 
@@ -39,7 +39,7 @@ The checks are conservative and use English wording patterns. They can reject co
 
 ### Fallback
 
-The [selected trial](../../deja-vu-bff/src/trial/compare.ts) returns a local count summary when weekly load is incomplete or there are no eligible workout or next-morning observations. This conservative guard applies only to the trial.
+The [selected trial](../experiments/ai/openai-prompts.md) returned a local count summary when weekly load is incomplete or there are no eligible workout or next-morning observations. This conservative guard applies only to the trial.
 
 A missing load measurement does not establish a missing workout. For personal reports, omit incomplete weekly load and comparisons derived from it before sending the request. Preserve verified workout counts and generate a report when the remaining evidence qualifies.
 

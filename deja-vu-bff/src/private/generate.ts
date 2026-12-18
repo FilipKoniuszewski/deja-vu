@@ -1,5 +1,6 @@
 import {
   metrics,
+  model,
   maxOutputTokens,
   requestReport,
   responseText,
@@ -9,7 +10,6 @@ import {
 import type { Limits, Attempt } from "./limits";
 import type { PrivateStore } from "./store";
 
-const model = "gpt-6.2-sol";
 export type Provider = { send: Transport; key: string; limits: Limits };
 type Draft = { instructions: string; input: string; promptVersion: string };
 
@@ -22,7 +22,7 @@ export async function generate(
   const { input, instructions, promptVersion } = draft;
   if (!provider.key.trim()) return { error: "unavailable" } as const;
   // Reserve a conservative byte-based estimate including framing and the full output cap.
-  const estimate = metrics(model, {
+  const estimate = metrics({
     input_tokens:
       Buffer.byteLength(input) + Buffer.byteLength(instructions) + 512,
     output_tokens: maxOutputTokens,
@@ -35,14 +35,14 @@ export async function generate(
   if (typeof hold === "string") return { error: hold } as const;
   const start = performance.now();
   try {
-    const response = await requestReport(provider.send, provider.key, model, {
+    const response = await requestReport(provider.send, provider.key, {
       input,
       instructions,
     });
     if (!response.ok) return { error: "unavailable" } as const;
     const result: Result = await response.json();
     if (!result.usage) return { error: "unavailable" } as const;
-    const usage = metrics(model, result.usage);
+    const usage = metrics(result.usage);
     store.settle(hold.hash, {
       model,
       promptVersion,

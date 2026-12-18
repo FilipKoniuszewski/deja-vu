@@ -11,7 +11,7 @@ Use the [evidence rules](../../../doc/adr/0009-report-observations.md), [report 
 
 Before reading the drafts, identify the most useful observation for each scenario, the evidence needed to support it, and at least one tempting inference the data cannot justify. Allow different valid wording and observations.
 
-Start offline with the saved trials in `doc/experiments/ai/openai-*.json` and their reviews, such as the [prompt comparison](../../../doc/experiments/ai/openai-prompts.md). Match each result to its profile, prompt variant and revision. Reconstruct the writer's input from [original profiles](../../../deja-vu-app/scripts/reportTrial.ts) or [extended scenarios](../../../deja-vu-app/scripts/reportScenarios.ts) and the [prompt builder](../../../deja-vu-bff/src/trial/prompts.ts). If the historical payload cannot be verified, label the reconstruction and limit the conclusion accordingly.
+Start offline with the saved trials in `doc/experiments/ai/openai-*.json` and their reviews, such as the [prompt comparison](../../../doc/experiments/ai/openai-prompts.md). Match each result to its profile, prompt variant and revision. Reconstruct the writer's input from [original profiles](../../../deja-vu-app/scripts/reportTrial.ts) or [extended scenarios](../../../deja-vu-app/scripts/reportScenarios.ts) and the historical prompt builder via `git show efa5db2:deja-vu-bff/src/trial/prompts.ts`. If the historical payload cannot be verified, label the reconstruction and limit the conclusion accordingly.
 
 ## Check the evidence
 
@@ -44,6 +44,6 @@ Distinguish a logically forced result from an explicit joint count. If the promp
 
 ## Paid runs and training examples
 
-For an authorized live trial, inspect the [BFF runner](../../../deja-vu-bff/src/trial/compare.ts) for the current options, request count, cost estimate and stopping conditions. Use only its fictional inputs and server-side credentials. Preserve failures and avoid automatic paid retries.
+For an authorized live trial, review the [writer](../../../deja-vu-bff/src/private/writer.ts), request count, cost estimate and stopping conditions. The comparison CLI was retired. Use only fictional inputs and server-side credentials. Preserve failures and avoid automatic paid retries.
 
 For [dataset preparation](../../../doc/plan/report-feedback.md), retain the input, provenance, expected and forbidden claims, reviewed answer and rationale. Keep related scenario variants in the same split to prevent test leakage. A useful vote still requires factual review. Dismissals are unrated. Keep personal records out of fixtures. Training and deployment require separate authorization.

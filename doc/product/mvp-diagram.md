@@ -395,28 +395,9 @@ flowchart LR
 
 See [ADR 0014](../adr/0014-report-context.md). This script runs separately from Daily.
 
-## v5.3 · Offline fixtures and live writing trial
+## v5.3 · Archived writer comparisons
 
-```mermaid
-flowchart LR
-  CLI[BFF trial command] --> Profiles[Two fixed fictional profiles]
-  Profiles --> Prompt[Local calculations and writing instructions]
-  Prompt --> API[OpenAI Responses API]
-  API --> Check[Check completion and word count]
-  Check --> Review[Print drafts and usage for manual review]
-```
-
-The [trial](../experiments/ai/openai-trial.md) runs separately from the mobile app and BFF HTTP routes.
-
-## Selected fictional writer · ADR 0015
-
-```mermaid
-flowchart LR
-  Trial[Selected BFF trial] --> Check{Incomplete week or no eligible observations?}
-  Check -->|Yes| Local[Local count summary]
-  Check -->|No| Writer[Sol with prompt C]
-  Writer --> Review[Length check and manual review]
-```
+The [model trial](../experiments/ai/openai-trial.md) and [prompt comparison](../experiments/ai/openai-prompts.md) informed [ADR 0015](../adr/0015-report-writing.md). The offline fixtures remain available.
 
 ## v6.0 · Fictional note inputs
 
@@ -427,11 +408,11 @@ flowchart LR
   Consent -->|Yes| V2[Build numerical context with optional notes]
   V2 --> Local[Keep date and workout lookups separate]
   V2 -->|No usable experience| Stop
-  V2 -->|Context only| Trial[Prepare paired requests for Sol]
-  Trial --> Mock[Verify six requests offline]
+  V2 -->|Context only| Trial[Build cited evidence]
+  Trial --> Mock[Verify six inputs offline]
 ```
 
-The [note trial](../experiments/ai/note-trial.md) runs separately from Daily. Live requests require explicit approval.
+The [note trial](../experiments/ai/note-trial.md) ran separately from Daily. Live requests require explicit approval.
 
 ## v6.0.3 · Mac pairing
 

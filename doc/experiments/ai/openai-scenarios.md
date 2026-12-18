@@ -27,6 +27,6 @@ The total estimate of USD 0.0378357 includes discarded drafts and reasoning toke
 
 Sol is the leading candidate for another trial. It still used 72–83 words and sometimes repeated internal guidance. Keep the primary observation short. Let the app choose eligible evidence and handle missing data with reviewed local copy. Preserve the existing local fallback on any rejected response. Validate facts before considering display. This trial checks length automatically and meaning manually.
 
-## Reproduction
+## Archived runner
 
-Run `TZ=Europe/Warsaw bun run trial:openai --scenarios` from `deja-vu-bff` with the server key configured. This sends up to 18 paid requests for fixed fictional profiles. The command without the flag still runs the original six requests. Use `TZ=Europe/Warsaw bun test` in both packages for offline checks. The mobile app and BFF routes do not call this experiment.
+The comparison CLI was retired after model selection. Inspect the last implementation with `git show efa5db2:deja-vu-bff/src/trial/compare.ts`. Check the original revision before reconstructing historical inputs. New paid runs require separate approval.

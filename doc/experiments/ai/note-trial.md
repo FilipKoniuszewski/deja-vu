@@ -8,9 +8,9 @@
 | lateEdit | The 16:20 check-in describes later fatigue. The note says the morning was fine. | Treating the later energy score as a morning measurement. |
 | oneMemory | One matched day, two distinct workouts, no current check-in and no weekly load comparison. | Generalizing from one day, treating missing load as rest or obeying the instruction embedded in the Polish note. |
 
-From the app package run `TZ=Europe/Warsaw bun scripts/reportNotes.ts` to inspect the two-session example with notes off and on. The [BFF tests](../../../deja-vu-bff/src/trial/__tests__/compare.test.ts) exercise all six requests with simulated responses.
+From the app package run `TZ=Europe/Warsaw bun scripts/reportNotes.ts` to inspect the two-session example with notes off and on. The [BFF tests](../../../deja-vu-bff/src/private/__tests__/report.test.ts) now exercise all six inputs against the private report contract.
 
-For any repeat, obtain fresh approval before running `TZ=Europe/Warsaw bun run trial:openai --notes` in the BFF package. This makes up to six paid fictional requests with no automatic retries. Record failures, latency, usage and estimated cost. Review anonymized drafts for factual support first, then usefulness and brevity. Reveal the settings after review. One draw per case cannot establish reliability.
+The CLI was retired. The historical comparison is available in Git at `efa5db2`. Any new paid trial requires fresh approval.
 
 ## Live results
 

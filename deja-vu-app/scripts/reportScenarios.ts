@@ -14,7 +14,7 @@ export const scenarios = [
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 
-export const scenarioInstructions = [
+const scenarioInstructions = [
   "Write a natural English morning report for an endurance athlete. Use second person, two short paragraphs, at most 85 words. No headings or lists.",
   "Open with one useful contrast from the reference morning. Use plain words for scores. Convert sleep to hours and minutes. Use only explicit personal comparisons. Never dump a list of readings.",
   "Then give the number of similar mornings and what happened. Historical sessions belong only to matched days. Separate workouts from distinct days, especially on double days.",

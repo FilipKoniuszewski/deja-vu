@@ -40,7 +40,7 @@ Each source token identifies a matched morning within one example. Training repe
 
 The context still contains sensitive information if populated from real data. The adapter uses the cached day and requested revision, the same selected group and the current feedback revision. It accepts a weekly summary from the caller and uses the eligible reference check-in from search. Daily omits resting HR. It cannot infer all classified sessions from rated workouts alone. Unread totals stay unknown.
 
-Only fictional examples may enter the trial command. Revisit consent, authentication, transport, data scope and retention before any personal data leaves the phone.
+Use only fictional examples in writing trials. Revisit consent, authentication, transport, data scope and retention before any personal data leaves the phone.
 
 ### Version 2 · Optional notes
 

@@ -18,6 +18,6 @@ Total estimated token cost was USD 0.0108288 using [standard rates](https://deve
 
 Use Sol as the writing reference for the next trial. Recheck Luna with separate time windows and explicit units before selecting a production model. Include double sessions and cases where dates with HRV and check-ins differ. The length check alone cannot establish factual accuracy.
 
-## Repeating the trial
+## Archived runner
 
-In `deja-vu-bff`, set `OPENAI_API_KEY` in the ignored local environment and run `TZ=Europe/Warsaw bun run trial:openai`. Each run makes up to six paid requests and prints one JSON record per attempt. Review current rates before repeating. The command accepts no external profile data. It requests `store: false` and uses no app endpoint. Offline tests inject a simulated transport. No personal data or production use is authorized by this experiment.
+The comparison CLI was retired after model selection. Inspect the last implementation with `git show efa5db2:deja-vu-bff/src/trial/compare.ts`. Check the original revision before reconstructing historical inputs. New paid runs require separate approval.

@@ -37,7 +37,7 @@ Check a production path end to end in each area under review. Follow a value fro
 
 Verify these paths against the current tree. They illustrate discovery mechanisms that static import scans can miss.
 
-- The BFF trial imports fictional scenario builders from the app’s scripts directory.
+- The BFF report tests import fictional note fixtures from the app’s scripts directory.
 - The workout reader resolves Swift code through an Expo module name.
 - A recovery analysis script can be invoked directly from the documented audit procedure.
 
