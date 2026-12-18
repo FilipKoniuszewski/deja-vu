@@ -7,11 +7,12 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-const draft = {
-  instructions: "fictional instructions",
-  input: "fictional note",
-  promptVersion: "C",
-};
+const draft = new Map([
+  [
+    "currentNote",
+    { section: "today" as const, fact: "your note", note: "fictional note" },
+  ],
+]);
 const attempt = {
   id: crypto.randomUUID(),
   day: localDay(new Date()),
@@ -22,6 +23,8 @@ test("a concurrent retry cannot spend twice, refused output is billed without re
   const dir = mkdtempSync(join(tmpdir(), "usage-"));
   const file = join(dir, "test.sqlite");
   const store = openStore(file);
+  const token = store.pair(store.issueCode())!;
+  const signal = new AbortController().signal;
   let calls = 0;
   const provider = {
     limits,
@@ -41,7 +44,7 @@ test("a concurrent retry cannot spend twice, refused output is billed without re
     },
   };
   try {
-    const run = () => generate(store, provider, attempt, draft);
+    const run = () => generate(store, provider, attempt, draft, token, signal);
     expect(await Promise.all([run(), run()])).toEqual([
       { error: "rejected" },
       { error: "duplicate" },
@@ -51,7 +54,7 @@ test("a concurrent retry cannot spend twice, refused output is billed without re
     try {
       expect(db.query("SELECT * FROM usage").get()).toMatchObject({
         model: "gpt-6.2-sol",
-        prompt_version: "C",
+        prompt_version: "C-prose-2",
         input_tokens: 80,
         cached_tokens: 10,
         output_tokens: 5,
@@ -64,12 +67,7 @@ test("a concurrent retry cannot spend twice, refused output is billed without re
     } finally {
       db.close();
     }
-    for (const value of [
-      draft.input,
-      draft.instructions,
-      attempt.id,
-      provider.key,
-    ])
+    for (const value of ["fictional note", attempt.id, provider.key])
       expect(readFileSync(file).includes(value)).toBe(false);
   } finally {
     store.close();
@@ -79,9 +77,11 @@ test("a concurrent retry cannot spend twice, refused output is billed without re
 
 test("transport failure hides provider details and holds budget without retry", async () => {
   const store = openStore(":memory:");
+  const token = store.pair(store.issueCode())!;
+  const signal = new AbortController().signal;
   let calls = 0;
   const provider = {
-    limits: { ...limits, monthlyNanoUsd: 15000000 },
+    limits: { ...limits, monthlyNanoUsd: 20000000 },
     key: "fixture",
     send: async () => {
       calls++;
@@ -89,7 +89,9 @@ test("transport failure hides provider details and holds budget without retry", 
     },
   };
   try {
-    expect(await generate(store, provider, attempt, draft)).toEqual({
+    expect(
+      await generate(store, provider, attempt, draft, token, signal),
+    ).toEqual({
       error: "unavailable",
     });
     expect(
@@ -98,6 +100,8 @@ test("transport failure hides provider details and holds budget without retry", 
         provider,
         { ...attempt, id: crypto.randomUUID() },
         draft,
+        token,
+        signal,
       ),
     ).toEqual({ error: "budget" });
     expect(calls).toBe(1);

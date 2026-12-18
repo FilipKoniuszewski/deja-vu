@@ -1,7 +1,7 @@
 import { requestSchema } from "./context";
 import { generate, type Provider } from "./generate";
 import type { PrivateStore } from "./store";
-import { draft, evidence, review } from "./writer";
+import { evidence } from "./writer";
 
 const fallback = (status: number) =>
   Response.json(
@@ -30,10 +30,14 @@ export async function report(
       sources.size > 100
     )
       return fallback(422);
-    if (request.signal.aborted || !store.accepts(token)) return fallback(401);
-    const prompt = draft(sources);
-    const { promptVersion } = prompt;
-    const result = await generate(store, provider, { id, mode, day }, prompt);
+    const result = await generate(
+      store,
+      provider,
+      { id, mode, day },
+      sources,
+      token,
+      request.signal,
+    );
     if (result.error) {
       switch (result.error) {
         case "date":
@@ -43,25 +47,16 @@ export async function report(
           return fallback(429);
         case "duplicate":
           return fallback(409);
+        case "access":
+          return fallback(401);
         case "rejected":
-          store.recordFinding({ promptVersion, reason: "provider-output" });
-          return fallback(503);
+          return fallback(502);
         default:
           return fallback(503);
       }
     }
-    if (!store.accepts(token)) return fallback(401);
-    const output = review(result.text, sources);
-    if ("rejected" in output) {
-      store.recordFinding({ promptVersion, ...output.rejected });
-      return fallback(502);
-    }
-    const { report: text, sources: keys, warnings } = output;
-    // Warnings stay on the Mac for review. The iPhone only receives the report.
-    for (const warning of warnings.slice(0, 10))
-      store.recordFinding({ promptVersion, severity: "warning", ...warning });
     return Response.json(
-      { id, report: text, sources: keys },
+      { id, similarMornings: context.similarMornings, ...result.kept },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

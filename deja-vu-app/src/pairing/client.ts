@@ -22,6 +22,7 @@ export { privateOrigin } from "./origin";
 
 async function clearPermissions(vault: Vault, key: string) {
   await vault.remove(preferenceKey(key, true));
+  await vault.remove("reportConsent.live.v1." + key);
   await vault.remove(preferenceKey(key, false));
 }
 

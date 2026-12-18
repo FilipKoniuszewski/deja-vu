@@ -14,7 +14,7 @@ export function facts(name: NoteScenario, notes: boolean, recovery = false) {
       id: crypto.randomUUID(),
       day: "2026-12-18",
       mode: "automatic",
-      consent: { reports: true, notes },
+      consent: { reports: true, notes, verification: true },
       context,
     }).context,
   );

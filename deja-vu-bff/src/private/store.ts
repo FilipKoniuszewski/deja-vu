@@ -1,7 +1,13 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomBytes } from "node:crypto";
 
-import { reserve, type Attempt, type Limits } from "./limits";
+import {
+  canSpend,
+  localDay,
+  reserve,
+  type Attempt,
+  type Limits,
+} from "./limits";
 
 const day = 86_400_000;
 const digest = (value: string) =>
@@ -251,16 +257,33 @@ export function openStore(path: string, clock = Date.now) {
         .transaction(() => reserve(db, clock(), attempt, limits, estimate))
         .immediate();
     },
-    settle(hash: string, row: Usage) {
-      db.transaction(() => {
-        const entry = db
-          .query(
-            "UPDATE attempts SET reserved=0 WHERE request_hash=? AND reserved>0 RETURNING started_at",
-          )
-          .get(hash) as { started_at: number } | null;
-        if (!entry) throw Error("Unknown or settled attempt");
-        recordUsage(row, entry.started_at);
-      }).immediate();
+    settle(
+      hash: string,
+      row: Usage,
+      next?: { day: string; limits: Limits; estimate: number },
+    ) {
+      return db
+        .transaction(() => {
+          const entry = db
+            .query(
+              "UPDATE attempts SET reserved=0 WHERE request_hash=? AND reserved>0 RETURNING started_at",
+            )
+            .get(hash) as { started_at: number } | null;
+          if (!entry) throw Error("Unknown or settled attempt");
+          recordUsage(row, entry.started_at);
+          // Swap the writer reservation for the verifier reservation atomically.
+          if (next) {
+            const now = clock();
+            if (localDay(new Date(now)) !== next.day) return "date" as const;
+            if (!canSpend(db, now, next.limits, next.estimate))
+              return "budget" as const;
+            db.run("UPDATE attempts SET reserved=? WHERE request_hash=?", [
+              next.estimate,
+              hash,
+            ]);
+          }
+        })
+        .immediate();
     },
   };
 }

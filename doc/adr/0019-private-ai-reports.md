@@ -24,7 +24,7 @@ The [mobile session](../../deja-vu-app/src/recall/reportSession.ts) reuses the l
 
 ### Consent and scope
 
-Keep preview and live permissions separate. Start with two reversible settings off. Enable numerical summaries first. Require separate permission for notes. Turning off summaries clears note permission. Turning off notes alone preserves summaries. Store the [choice](../../deja-vu-app/src/pairing/privacy.ts) in device-only Keychain for the paired HTTPS origin. A new pairing starts with both permissions off. Clear the choice on local removal or confirmed revocation. A failed or unrecognized read grants nothing. Disabling AI stops new requests and preserves history. [Deleting saved versions and feedback](../plan/roadmap.md#v61--local-history-and-feedback) is a separate action.
+Keep preview and live permissions separate. Require a fresh live choice for [two-stage verification](0020-structured-report-verification.md). Reject requests without explicit verification consent. Start with two reversible settings off. Enable numerical summaries first. Require separate permission for notes. Turning off summaries clears note permission. Turning off notes alone preserves summaries. Store the [choice](../../deja-vu-app/src/pairing/privacy.ts) in device-only Keychain for the paired HTTPS origin. A new pairing starts with both permissions off. Clear the choice on local removal or confirmed revocation. A failed or unrecognized read grants nothing. Disabling AI stops new requests and preserves history. [Deleting saved versions and feedback](../plan/roadmap.md#v61--local-history-and-feedback) is a separate action.
 
 Extend the [local context](0014-report-context.md) with approved notes from today’s check-in, matched mornings, their workouts and exact next mornings before the reference date. Exclude unrelated weekly notes, raw HealthKit records, workout identifiers and date lookups. Keep each note tied to its source.
 
@@ -32,9 +32,9 @@ Extend the [local context](0014-report-context.md) with approved notes from toda
 
 Pair the iPhone with the Mac BFF over HTTPS using a single-use code. Keep the revocable device token in Keychain and provider credentials on the Mac. Pairing grants no data permission. Forward permitted inputs to OpenAI only.
 
-Keep [pairing records and usage](0018-sqlite-and-semantic-recall.md) separate. Limit telemetry to token counts, estimated cost, latency, model and prompt version. For each [validation finding](0015-report-writing.md#cited-prose), a rejected draft or a warning on a shown report, also keep the rule, its severity, section, sentence position, local source key and at most one short term: a word from the validator's fixed vocabularies, a character code, a schema path or a word count. Never record unknown keys, measurements or draft wording. Never persist report content, prompts, notes or health data on the BFF, including in error logs.
+Keep [pairing records and usage](0018-sqlite-and-semantic-recall.md) separate. Limit telemetry to token counts, estimated cost, latency, model and prompt version. For each [validation finding](0020-structured-report-verification.md), record a fixed reason code and severity, plus section and sentence position for removed sentences. Never record unknown keys, measurements or draft wording. Never persist report content, prompts, notes or health data on the BFF, including in error logs.
 
-The [writer](../../deja-vu-bff/src/private/writer.ts) sends selected facts and permitted note text under local source labels. The [provider request](../../deja-vu-bff/src/openai.ts) uses HTTPS, rejects redirects and sets `store: false`. Never forward the device token, request ID or reference date as metadata. Notes can themselves identify people.
+Sol receives [selected facts](../../deja-vu-bff/src/private/writer.ts) and permitted notes under local source labels. GPT-5.4 mini receives the same evidence and the draft. Check cancellation and device access before verification and before returning the result. The [provider request](../../deja-vu-bff/src/openai.ts) uses HTTPS, rejects redirects and sets `store: false`. Never forward the device token, request ID or reference date as metadata. Notes can themselves identify people.
 
 ### Retention and deletion
 
@@ -48,7 +48,7 @@ Before enabling transfers, verify certificate trust and revocation, test permiss
 
 Use the Mac's local calendar for [limits](../plan/roadmap.md#v60--private-reports). Reject other dates. Before dispatch, atomically reserve one attempt and an estimated cost across all paired devices. Keep only the random request ID hash, start time, mode and outstanding amount for [90 days](0018-sqlite-and-semantic-recall.md). Reusing an ID returns a local fallback without calling the provider again.
 
-Reserve the input byte count plus framing overhead and the full output allowance at trial rates. This is an estimate, not a billing guarantee. Replace it with the usage-based estimate even for rejected drafts. Unknown usage leaves the reservation in place for that month. A dispatched attempt consumes a daily slot even if the response is lost.
+Count both calls as one attempt. Atomically settle Sol usage and check the remaining budget before reserving verification. Account for each call separately. Reserve the input byte count plus framing overhead and the full output allowance at trial rates. This is an estimate, not a billing guarantee. Replace it with the usage-based estimate even for rejected drafts. Unknown usage leaves the reservation in place for that month. A dispatched attempt consumes a daily slot even if the response is lost.
 
 ## Consequences
 

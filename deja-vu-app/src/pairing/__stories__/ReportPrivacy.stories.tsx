@@ -58,3 +58,5 @@ export const Paired: Story = {
     />
   ),
 };
+
+export const VerifiedReports: Story = { args: { live: true } };

@@ -34,52 +34,34 @@ type Run = {
 // The authenticated BFF verifies claims. Reject a mismatched or malformed
 // envelope before associating the narrative with the local snapshot.
 function narrative(raw: unknown, id: string, context: ReportContextV2) {
-  const data = raw as { id?: unknown; report?: unknown; sources?: unknown };
+  const data = raw as {
+    id?: unknown;
+    similarMornings?: unknown;
+    today?: unknown;
+    history?: unknown;
+  };
+  if (data?.id !== id || data.similarMornings !== context.similarMornings)
+    return;
+  const { today, history } = data;
   if (
-    data?.id !== id ||
-    typeof data.report !== "string" ||
-    !Array.isArray(data.sources)
+    !Array.isArray(today) ||
+    !Array.isArray(history) ||
+    !today.length ||
+    !history.length ||
+    today.length + history.length > 8
   )
     return;
-  const text = data.report.trim();
-  const paragraphs = text.split("\n\n");
   if (
-    paragraphs.length !== 2 ||
-    paragraphs.some((p) => !p.trim() || p.includes("\n")) ||
-    text.split(/\s+/).length > 85
+    [...today, ...history].some(
+      (s) =>
+        typeof s !== "string" ||
+        !s.trim() ||
+        s.length > 500 ||
+        /[\r\n]/.test(s),
+    )
   )
     return;
-  if (
-    !data.sources.includes("matches") ||
-    data.sources.length < 3 ||
-    data.sources.length > 8 ||
-    new Set(data.sources).size !== data.sources.length ||
-    data.sources.some((k) => typeof k !== "string")
-  )
-    return;
-  // The BFF returns one period-terminated sentence per ordered source.
-  // Daily already displays the match count above both narratives.
-  if (!paragraphs.every((p) => p.endsWith("."))) return;
-  const [reference, history] = paragraphs.map((p) =>
-    p.slice(0, -1).split(". "),
-  );
-  const index = data.sources.indexOf("matches") - reference.length;
-  if (
-    reference.length + history.length !== data.sources.length ||
-    history.length < 2 ||
-    index < 0 ||
-    index >= history.length
-  )
-    return;
-  const count = context.similarMornings;
-  const matches = count + " similar " + (count === 1 ? "morning" : "mornings");
-  if (
-    !history[index].toLowerCase().includes(matches) ||
-    history[index].match(/\d+/g)?.join(",") !== String(count)
-  )
-    return;
-  history.splice(index, 1);
-  return paragraphs[0] + "\n\n" + history.join(". ") + ".";
+  return today.join(" ") + "\n\n" + history.join(" ");
 }
 
 export function createReportSession(
@@ -159,7 +141,13 @@ export function createReportSession(
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,
         },
-        body: JSON.stringify({ id, day, mode, consent, context: data.context }),
+        body: JSON.stringify({
+          id,
+          day,
+          mode,
+          consent: { ...consent, verification: true },
+          context: data.context,
+        }),
       });
       if (stale()) return;
       if (controller.signal.aborted) return { status: "offline" };

@@ -345,7 +345,11 @@ export const requestSchema = z
     mode: z.enum(["automatic", "manual"]),
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     consent: z
-      .object({ reports: z.literal(true), notes: z.boolean() })
+      .object({
+        reports: z.literal(true),
+        notes: z.boolean(),
+        verification: z.literal(true),
+      })
       .strict(),
     context,
   })

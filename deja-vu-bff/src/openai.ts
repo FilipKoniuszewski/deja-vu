@@ -1,4 +1,4 @@
-// Standard short-context USD per million tokens, checked 2026-12-17.
+// Standard short-context USD per million tokens, checked 2026-12-18.
 // https://developers.openai.com/api/docs/pricing/
 export const model = "gpt-6.2-sol";
 const prices = {
@@ -56,9 +56,7 @@ export const maxOutputTokens = 1024;
 export function requestReport(
   send: Transport,
   key: string,
-  request: Pick<Prompt, "input" | "instructions"> & {
-    format?: Prompt["format"];
-  },
+  request: Prompt,
   selected: Model = model,
   signal = AbortSignal.timeout(60000),
 ) {
@@ -73,7 +71,7 @@ export function requestReport(
     body: JSON.stringify({
       instructions: request.instructions,
       input: request.input,
-      text: request.format ? { format: request.format } : undefined,
+      text: { format: request.format },
       model: selected,
       store: false,
       reasoning: { effort: "low" },

@@ -91,10 +91,15 @@ test("preview and live permissions never cross pairing boundaries", async () => 
   const preview = preferenceKey(key, false);
   const live = preferenceKey(key, true);
   expect(live).not.toBe(preview);
+  const old = "reportConsent.live.v1." + key;
+  expect(live).not.toBe(old);
   for (const action of ["pair", "forget"]) {
+    values.set(old, "notes");
     values.set(preview, "notes");
     values.set(live, "summaries");
     await run(action);
-    expect(values.has(live) || values.has(preview)).toBe(false);
+    expect(values.has(live) || values.has(preview) || values.has(old)).toBe(
+      false,
+    );
   }
 });

@@ -132,7 +132,7 @@ subjectAltName=IP:127.0.0.1
           outbound = init;
           return Response.json({
             status: "completed",
-            model: "gpt-6.2-sol",
+            model: JSON.parse(String(init.body)).model,
             usage: { input_tokens: 100, output_tokens: 55 },
             output: [
               {
@@ -140,24 +140,26 @@ subjectAltName=IP:127.0.0.1
                 content: [
                   {
                     type: "output_text",
-                    text: JSON.stringify({
-                      today: [
-                        {
-                          source: "sleep",
-                          text: "You logged 6 h 5 min of sleep.",
-                        },
-                      ],
-                      history: [
-                        {
-                          source: "matches",
-                          text: "You had 8 similar mornings.",
-                        },
-                        {
-                          source: "difficulty",
-                          text: "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
-                        },
-                      ],
-                    }),
+                    text: JSON.stringify(
+                      calls === 1
+                        ? {
+                            today: ["You logged 6 h 5 min of sleep."],
+                            history: [
+                              "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
+                              "You rode 900 km.",
+                            ],
+                          }
+                        : {
+                            sentences: {
+                              s1: { verdict: "supported", reason: "none" },
+                              s2: { verdict: "supported", reason: "none" },
+                              s3: {
+                                verdict: "contradicted",
+                                reason: "incorrect_number",
+                              },
+                            },
+                          },
+                    ),
                   },
                 ],
               },
@@ -172,7 +174,7 @@ subjectAltName=IP:127.0.0.1
         id,
         mode: "automatic",
         day: localDay(new Date()),
-        consent: { reports: true, notes: false },
+        consent: { reports: true, notes: false, verification: true },
         context: noteTrialContext("twoSessions", false),
       };
       const post = (token: string) =>
@@ -231,9 +233,10 @@ subjectAltName=IP:127.0.0.1
       expect((await post(token)).status).toBe(409);
       store.revokeAll();
       expect((await post(token)).status).toBe(401);
-      expect(calls).toBe(1);
+      expect(calls).toBe(2);
+      expect(first?.text).not.toContain("900");
       expect(JSON.parse(String(outbound?.body))).toMatchObject({
-        model: "gpt-6.2-sol",
+        model: "gpt-5.4-mini-2026-03-17",
         store: false,
         reasoning: { effort: "low" },
       });

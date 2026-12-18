@@ -21,7 +21,7 @@ Production data transfer and automated publication remain outside this decision.
 | Model | `gpt-6.2-sol` |
 | Reasoning | Low |
 | Prompt | C · Endurance coach with personal context |
-| Length | Two paragraphs, 45–60 words, maximum 85 |
+| Length | Two paragraphs, target 45–60 words |
 
 The [original comparison](../experiments/ai/openai-prompts.md) composed prompt C from the coaching perspective, [shared brief](../../deja-vu-app/scripts/reportScenarios.ts) and personalization instructions. Reject empty or oversized responses.
 
@@ -31,16 +31,9 @@ Describe one useful contrast today, what training felt like and one next-morning
 
 ### Cited prose
 
-The [private writer](../../deja-vu-bff/src/private/writer.ts) extends C with a sentence-level source contract. The [note trial](../experiments/ai/note-trial.md#evidence-review) found that fluent drafts could confuse a late edit with an absent entry or a withheld comparison with missing measurements. Sol writes original prose, including attributed English paraphrases of approved notes. Each sentence cites one server-provided observation in the reference or historical section.
+The [note trial](../experiments/ai/note-trial.md#evidence-review) found that fluent drafts could confuse late edits with absent entries or withheld comparisons with missing measurements. The original validator required one cited observation per sentence and rejected complete drafts for some valid paraphrases.
 
-The writer sees only projected evidence and no date lookups or client instructions. The [BFF checks](../../deja-vu-bff/src/private/writer.ts) each sentence in two tiers:
-
-| Tier | Checks | Result |
-| --- | --- | --- |
-| Hard | Numbers, units and denominators, direction of change, paired and rated populations, timing (today, history, later entries), absence claims, advice, prediction, causation and generalization, sport and workout ratings, note attribution to its morning or session, and the iPhone display contract (sentence boundaries, the literal similar-morning count, 85 words) | Reject the entire draft |
-| Soft | Paraphrased facts, punctuation, terms outside the cited fact, added descriptive words, exact note wording or quotation, more than one next-morning outcome | Show the report and keep a warning on the Mac |
-
-Warnings capture wording that hard checks cannot rule out. After about two weeks of daily reports, review warnings and promote a rule to hard only where it caught a factual error. The checks use English patterns. They can still reject a correct paraphrase or miss a subtle unsupported inference. **View local summary** keeps the original observations available.
+[ADR 0020](0020-structured-report-verification.md) supersedes those checks and the 85-word limit. Sol may combine observations and paraphrase permitted notes in English. A separate verifier assesses each sentence against the [projected evidence](../../deja-vu-bff/src/private/writer.ts). The Mac filters individual sentences. **View local summary** keeps the original observations available.
 
 ### Fallback
 

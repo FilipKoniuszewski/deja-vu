@@ -7,14 +7,12 @@ import { noteTrialContext } from "../../../scripts/reportNotes";
 const address = "https://fictional.local:3443";
 const date = new Date().setHours(0, 0, 0, 0);
 const consent = { reports: true, notes: false };
-const report =
-  "You logged 6 h 5 min of sleep.\n\nYou had 8 similar mornings. You found 5 of 8 rated hard workouts across 7 days harder than expected.";
-const shown = report.replace("You had 8 similar mornings. ", "");
-const answer = (id) => ({
-  id,
-  report,
-  sources: ["sleep", "matches", "difficulty"],
-});
+const today = ["You logged 6 h 5 min of sleep."];
+const history = [
+  "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
+];
+const shown = today[0] + "\n\n" + history[0];
+const answer = (id) => ({ id, similarMornings: 8, today, history });
 async function setup() {
   const values = new Map([[tokenKey(address), "a".repeat(64)]]);
   const vault = {
@@ -74,6 +72,7 @@ test("a current report is reused, an edit requires manual regeneration and resta
   expect((await run()).text).toBe(shown);
   expect(calls).toHaveLength(1);
   const { init, url, payload } = calls[0];
+  expect(payload.consent.verification).toBe(true);
   expect(url).toBe(address + "/v1/reports");
   expect(init).toMatchObject({
     method: "POST",
@@ -122,7 +121,7 @@ test("ignore stale, aborted, mismatched and malformed responses", async () => {
     };
     if (mode === "wrong id") config.reply = () => answer("wrong");
     if (mode === "bad format")
-      config.reply = (id) => ({ ...answer(id), report: "only one paragraph" });
+      config.reply = (id) => ({ ...answer(id), history: [] });
     const value = await run({ signal: controller.signal });
     expect(value?.text).toBeUndefined();
   }
@@ -153,10 +152,12 @@ test("server limits and failed validation keep local copy, revocation clears cre
   }
 });
 
-test("a stale count or a source missing from the response keeps the local summary", async () => {
+test("a stale count or malformed response keeps the local summary", async () => {
   for (const bad of [
-    { report: report.replace("8 similar", "9 similar") },
-    { sources: ["sleep", "matches", "difficulty", "overlap"] },
+    { similarMornings: 9 },
+    { today: [null] },
+    { history: ["a\nb"] },
+    { today: Array(8).fill("a") },
   ]) {
     const { run, config } = await setup();
     config.reply = (id) => ({ ...answer(id), ...bad });

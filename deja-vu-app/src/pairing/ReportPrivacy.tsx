@@ -10,11 +10,19 @@ export type PrivacyState = {
 
 type Props = PrivacyState & {
   busy: boolean;
+  live?: boolean;
   change: (field: keyof Consent, enabled: boolean) => void;
   retry: () => void;
 };
 
-export function ReportPrivacy({ value, error, busy, change, retry }: Props) {
+export function ReportPrivacy({
+  value,
+  error,
+  busy,
+  change,
+  retry,
+  live = reportsEnabled,
+}: Props) {
   function setting(field: keyof Consent, label: string, description: string) {
     const disabled = busy || !!error || (field === "notes" && !value.reports);
     return (
@@ -47,8 +55,8 @@ export function ReportPrivacy({ value, error, busy, change, retry }: Props) {
         AI report privacy
       </Text>
       <Text style={s.notice}>
-        {reportsEnabled
-          ? "Reports use OpenAI through your paired Mac. You can turn sharing off at any time."
+        {live
+          ? "Your Mac sends approved data to OpenAI to write the report, then sends the same data and draft to a second OpenAI model for verification. Both steps can incur charges."
           : "Preview only. No data leaves this iPhone for AI reports."}
       </Text>
       {setting(

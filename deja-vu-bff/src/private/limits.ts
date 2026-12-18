@@ -54,26 +54,14 @@ export function reserve(
   if (db.query("SELECT 1 FROM attempts WHERE request_hash=?").get(hash))
     return "duplicate";
   const midnight = new Date(date).setHours(0, 0, 0, 0);
-  const monthStart = new Date(midnight).setDate(1);
+
   const count = db
     .query(
       "SELECT count(*) AS n FROM attempts WHERE started_at >= ? AND mode=?",
     )
     .get(midnight, attempt.mode) as { n: number };
   if (count.n >= limits[attempt.mode]) return "daily";
-  const budget = db
-    .query(
-      `SELECT
- (SELECT coalesce(sum(cost_nano_usd),0) FROM usage WHERE recorded_at>=?) +
- (SELECT coalesce(sum(reserved),0) FROM attempts WHERE started_at>=?) AS spent`,
-    )
-    .get(monthStart, monthStart) as { spent: number };
-  if (
-    !Number.isSafeInteger(estimate) ||
-    estimate <= 0 ||
-    budget.spent + estimate > limits.monthlyNanoUsd
-  )
-    return "budget";
+  if (!canSpend(db, now, limits, estimate)) return "budget";
   db.run("INSERT INTO attempts VALUES (?,?,?,?)", [
     hash,
     now,
@@ -81,4 +69,29 @@ export function reserve(
     estimate,
   ]);
   return { hash };
+}
+
+export function canSpend(
+  db: Database,
+  now: number,
+  limits: Limits,
+  estimate: number,
+) {
+  const monthStart = new Date(now);
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const budget = db
+    .query(
+      `SELECT
+ (SELECT coalesce(sum(cost_nano_usd),0) FROM usage WHERE recorded_at>=?) +
+ (SELECT coalesce(sum(reserved),0) FROM attempts WHERE started_at>=?) AS spent`,
+    )
+    .get(+monthStart, +monthStart) as { spent: number };
+  if (
+    !Number.isSafeInteger(estimate) ||
+    estimate <= 0 ||
+    budget.spent + estimate > limits.monthlyNanoUsd
+  )
+    return false;
+  return true;
 }

@@ -14,6 +14,12 @@ test("Sol discounts cached input and counts reasoning only once", () => {
 });
 
 test("send one Sol request without redirects or credentials in the payload", async () => {
+  const format = {
+    type: "json_schema",
+    name: "fixture",
+    schema: { type: "object" },
+    strict: true,
+  } as const;
   let calls = 0;
   const response = await requestReport(
     async (url, init) => {
@@ -25,13 +31,14 @@ test("send one Sol request without redirects or credentials in the payload", asy
         store: false,
         max_output_tokens: 1024,
         reasoning: { effort: "low" },
+        text: { format },
         instructions: "brief",
         input: "fixture",
       });
       return new Response(null, { status: 429 });
     },
     "test-key",
-    { instructions: "brief", input: "fixture" },
+    { instructions: "brief", input: "fixture", promptVersion: "test", format },
   );
   expect(response.status).toBe(429);
   expect(calls).toBe(1);

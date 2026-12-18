@@ -43,7 +43,9 @@ flowchart TD
   subgraph Mac["Bun BFF · Mac first, cloud later"]
     Gate -->|Yes · HTTPS with device token| Writer["Check evidence, reserve budget and call Sol"]
     Writer -->|Usage without content| Usage[("Mac SQLite · pairing and usage")]
-    Writer --> Supported{"Every sentence supported?"}
+    Writer --> Verify["Check access and budget, then verify sentences with GPT-5.4 mini"]
+    Verify -->|Usage without content| Usage
+    Verify --> Supported{"Supported sentences left in both sections?"}
   end
   Gate -->|No| Local
   Supported -->|No| Local
@@ -105,7 +107,7 @@ Follow the [release plan](../plan/roadmap.md#release-plan) and [storage decision
 flowchart LR
   Phone[iPhone] -->|Approved inputs over HTTPS| BFF[Mac BFF]
   BFF -->|Pairing and technical usage only| ServerDB[(Mac SQLite)]
-  BFF --> Writer[OpenAI]
+  BFF --> Writer[OpenAI · Sol then GPT-5.4 mini]
   Writer --> BFF
   Phone --> Local[Show local summary immediately]
   BFF --> Validate{Valid, current and permitted?}

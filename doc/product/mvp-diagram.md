@@ -446,16 +446,21 @@ flowchart TD
   Limit -->|Daily slot or monthly budget used| Quota[429]
   Limit -->|Request ID reused| Duplicate[409]
   Limit -->|Yes| Reserve[Reserve slot and estimated cost in SQLite]
-  Reserve --> Writer[Send cited evidence to Sol with response storage off]
-  Writer -->|Provider error or missing usage| Unavailable[503 · keep reservation]
-  Writer -->|Usage reported| Settle[Record tokens, cost, latency and prompt version]
-  Settle --> Validate{Still paired and every hard check passed?}
-  Validate -->|Yes| Report[200 · two paragraphs with source keys]
-  Report -.->|Soft check failed| Warning[Record a warning on the Mac only]
-  Validate -->|No| Rejected[502 · record the failed rule and discard the draft]
+  Reserve --> Writer[Send approved evidence to Sol]
+  Writer -->|Failure or unknown usage| Unavailable[503 · keep outstanding reservation]
+  Writer -->|Usage reported| Settle[Record usage and check draft structure]
+  Settle -->|Invalid| Rejected[502 · local summary]
+  Settle -->|Access revoked| Unauthorized
+  Settle -->|Insufficient budget| Quota
+  Settle -->|Allowed| Verify[Reserve verification and send evidence and draft to GPT-5.4 mini]
+  Verify -->|Failure or unknown usage| Unavailable
+  Verify -->|Usage reported| Filter[Record usage and check all verdicts and explicit quantities]
+  Filter -->|Access revoked| Unauthorized
+  Filter -->|Incomplete verdicts or empty section| Rejected
+  Filter -->|Supported sentences in both sections| Report[200 · ID, match count and sentence arrays]
 ```
 
-[The endpoint](../../README.md#private-report-endpoint) is off by default. `PRIVATE_REPORTS_ENABLED=true` with a server-side OpenAI key enables paid calls. A rejected draft still records its usage and a content-free finding. Wording issues only add warnings. SQLite never stores report content, prompts, notes or health data. Tests use temporary storage and a simulated provider.
+[The endpoint](../../README.md#private-report-endpoint) is off by default. Both calls disable response storage. One attempt can incur two charges. The Mac records content-free reasons for removed sentences and rejected drafts. SQLite never stores report content, prompts, notes or health data.
 
 ## v6.0.5 · Local report permissions
 
@@ -501,4 +506,4 @@ flowchart TD
   Changed -->|Regenerate| Marker
 ```
 
-The [session](../../deja-vu-app/src/recall/reportSession.ts) sends only the request envelope and V2 context. Live requests need `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED`, a private BFF address and an iOS build. Any BFF response ends automatic attempts for that day. Outcomes stay in memory for the same day, evidence and permissions. The loopback test uses fictional data and a simulated provider.
+The [session](../../deja-vu-app/src/recall/reportSession.ts) requires fresh live consent and sends `consent.verification` with the request envelope and V2 context. Live requests need `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED`, a private BFF address and an iOS build. Any BFF response ends automatic attempts for that day. Outcomes stay in memory for the same day, evidence and permissions. The loopback test uses fictional data and a simulated provider.
