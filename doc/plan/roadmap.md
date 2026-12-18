@@ -2,11 +2,11 @@
 
 See the [current app](../../README.md), [implemented data flow](../product/mvp-diagram.md) and [longer-term vision](../product/target-diagram.md).
 
-## Now · v5.4 · Morning Report
+## Morning report direction
 
 Make the most useful historical observation easy to read on Daily. Keep workout and day counts distinct. Keep dates and individual sessions in Explore. Preserve a useful local summary when ratings or measurements are missing.
 
-Compare a compact two-paragraph preview with the existing local report. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
+Use the [fictional target report](../product/morning-report.md) to review what the two-paragraph narrative adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
 
 ## Release plan
 
@@ -50,9 +50,9 @@ Follow this order within v6.0. Keep each step independently verifiable. Confirm 
 | **v6.0.7c** | Verifier Structured Outputs | Dynamic sentence IDs, strict verdicts and reason codes verified offline and in 20 fictional calls. |
 | **v6.0.7d** | Compare small verifier models | [Fictional comparison](../experiments/ai/verification.md) complete. Select GPT-5.4 mini provisionally. |
 | **v6.0.7e** | Connect both stages in the BFF | Complete offline · [HTTPS integration](../../deja-vu-bff/src/private/__tests__/server.test.ts) and [two-stage accounting](../../deja-vu-bff/src/private/__tests__/generate.test.ts) passed with simulated responses. |
-| **v6.0.7f** | Filter failed sentences and verify personal display | Partial selection and [mobile response checks](../../deja-vu-app/src/recall/__tests__/reportSession.test.js) passed offline. On 18 December both models returned HTTP 200 with no recorded removals. The iPhone showed AI report and View local summary. Confirm the notes setting, the opposite setting and regeneration after editing. |
+| **v6.0.7f** | Filter failed sentences and verify personal display | Partial selection and [mobile response checks](../../deja-vu-app/src/recall/__tests__/reportSession.test.js) passed offline. On 18 December both models returned HTTP 200 with no recorded removals. The iPhone showed AI report and View local summary. Filip confirmed Include notes was on. Still verify the local disclosure, generation without notes and regeneration after editing. |
 
-Plan stable identifiers, versioning, edits and deletion for later synchronization. Qdrant is outside this release.
+The [identity and revision plan](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) covers retries, edits and deletion for later synchronization. Qdrant is outside this release.
 
 **Done when** an opted-in athlete can read a validated personal report on iPhone, with and without notes, reveal the original local summary, regenerate after a check-in edit and still see the local summary when generation fails.
 

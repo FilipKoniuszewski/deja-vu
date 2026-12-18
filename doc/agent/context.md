@@ -8,6 +8,8 @@ Filip swims, cycles and runs. Imagine waking up tired after short sleep and two 
 
 HealthKit makes the first visit useful. Optional ratings and notes add personal experience over time. Give a clear count when there is too little evidence for a pattern. A missing workout cannot establish rest.
 
+See the [original fictional report](../product/morning-report.md) for the intended balance of training feedback, recovery and a specific memory. Use it when reviewing changes to Daily.
+
 ## Where information belongs
 
 - **Daily** gives a short answer. Highlight one useful contrast the athlete might miss. Avoid repeating nearby measurements. Keep the existing dark panels, neutral check-in chevrons, blue morning notes and orange workout feedback.

@@ -20,6 +20,14 @@ The athlete needs to reopen an exact report by date. The backend needs to total 
 
 Follow the [release sequence](../plan/roadmap.md#release-plan). HealthKit remains the source for measurements. Migrating [morning check-ins](0003-morning-check-in-storage.md) or [workout feedback](0013-workout-feedback.md) and caching historical measurements require separate decisions.
 
+### Identity and revisions
+
+Use the random request UUID of a successful report as its immutable local version ID. Replaying a response cannot create a second version. Regeneration gets a new ID even when the words match. Group versions by the original local reference day. Link each vote and evidence snapshot to exactly one version. Delete linked records with their version.
+
+For future synchronization, assign each approved source its own opaque UUID on the phone. Keep the mapping to the check-in day or workout ID local. Persist a monotonically increasing revision for each change. The [in-memory counters](../../deja-vu-app/src/checkin/store.ts) reset on launch and cannot serve this purpose.
+
+Retry an upsert with the same source ID and revision. Serialize writes per source and acknowledge only the revision sent. A newer edit stays pending. On deletion, stop returning the source locally and retain only the ID and deletion revision until removal is acknowledged. A recreated source receives a fresh ID. Reconcile with the original records after interrupted writes before syncing.
+
 ## Consequences
 
 ### Easier
