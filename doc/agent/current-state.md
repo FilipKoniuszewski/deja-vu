@@ -4,7 +4,7 @@
 
 Filip moved to [v6.1](../plan/roadmap.md#release-plan) after confirming report regeneration on iPhone. The three v6.0 personal reports used all six approved calls. Live mode is off. Preserve pairing. Confirm the notes-off case and local disclosure when convenient. Review report direction against the [original example](../product/morning-report.md).
 
-[Settings → Report history](../../deja-vu-app/src/history/ReportHistory.tsx) lists saved versions and Useful reports offline. See [feedback](../adr/0016-report-feedback.md) and [storage](../adr/0018-sqlite-and-semantic-recall.md#report-history). The new native SQLCipher build and updated BFF are required. No backfill. Verify [device behavior](../product/iphone-checks.md#report-history) before closing v6.1. The signed iPhone build passed but Xcode could not connect for deployment.
+[Settings → Report history](../../deja-vu-app/src/history/ReportHistory.tsx) lists saved versions and Useful reports offline. See [feedback](../adr/0016-report-feedback.md) and [storage](../adr/0018-sqlite-and-semantic-recall.md#report-history). The new native SQLCipher build and updated BFF are required. No backfill. Verify [device behavior](../product/iphone-checks.md#report-history) before closing v6.1. The signed build was installed over the existing iPhone app and launched with Metro. Confirm Report history on the device.
 
 On 18 December, 285 app tests, 24 BFF tests, both typechecks, iOS export and Xcode builds passed. A signed simulator reopened two fictional versions with distinct vote states and cleared history. Storybook built and history interactions passed. Component doc generation hit a file watcher limit.
 
