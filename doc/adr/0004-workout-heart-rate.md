@@ -35,7 +35,7 @@ Prefer the standard series whenever it qualifies. Explicitly measured spans are 
 
 If the extended time exceeds the recorded duration beyond rounding tolerance, use the shorter gaps only if they reach 50%. Keep rejecting inconsistent durations.
 
-Label successful second passes Estimated. A reading can represent up to 90 seconds during this pass, so longer gaps may hide changes in effort. The thresholds are provisional. High indicates standard coverage only. Display the sum of retained intervals and use it as the denominator for percentages.
+Label successful second passes Estimated. A reading can represent up to 90 seconds during this pass, so longer gaps may hide changes in effort. The thresholds are provisional. High indicates standard coverage only. Display the sum of retained intervals and use it as the denominator for percentages. Below the pass minimum, show the coverage instead of zones, intensity and load, because shares of a small covered part misstate the workout.
 
 ### Zone settings
 

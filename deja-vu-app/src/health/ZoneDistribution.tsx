@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { colors as c } from "../colors";
 import { workoutDuration, zoneDuration } from "./formatWorkout";
-import { estimateIntensity, type Policy } from "./intensity";
+import { estimateIntensity, intensityIssue, type Policy } from "./intensity";
 import { timeInZones, type Boundaries, type Interval } from "./zones";
 
 export const zoneColors = [
@@ -21,7 +21,7 @@ export const zoneColors = [
   "#FF424F",
 ] as const;
 
-/** Time in each heart rate zone for one workout, with intensity and load when coverage meets the policy. Percentages use covered time as the denominator. */
+/** Time in each heart rate zone for one workout, with intensity and load. Below the policy's minimum coverage it shows the coverage instead of zones. Percentages use covered time as the denominator. */
 export function ZoneDistribution({
   seconds,
   policy,
@@ -63,6 +63,18 @@ export function ZoneDistribution({
 
   const totals = timeInZones(intervals, zones);
   const intensity = estimateIntensity(totals, seconds, policy);
+  const covered = Math.min(100, Math.floor(coverage / (seconds * 10)));
+  // Shares of a small covered part would misstate the whole workout.
+  if (intensityIssue(totals, seconds, policy) === "coverage")
+    return (
+      <View style={s.list}>
+        <Text style={s.detail}>
+          Zones, HR intensity and training load need at least{" "}
+          {Math.round(policy.minimum * 100)}% heart rate coverage. This workout
+          has {covered}%.
+        </Text>
+      </View>
+    );
   return (
     <View style={s.list}>
       {intensity ? (
@@ -80,8 +92,7 @@ export function ZoneDistribution({
             </Text>
           </View>
           <Text style={s.detail}>
-            Confidence · {intensity.confidence} ·{" "}
-            {Math.min(100, Math.floor(coverage / (seconds * 10)))}% HR coverage
+            Confidence · {intensity.confidence} · {covered}% HR coverage
           </Text>
           <View style={[s.summaryLine, s.load]}>
             <Text style={s.caption}>TRAINING LOAD</Text>

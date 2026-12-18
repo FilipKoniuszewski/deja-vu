@@ -50,3 +50,5 @@ const sparse = [minutes(140, 20)];
 export const InsufficientCoverage: Story = {
   args: { intervals: sparse, coverage: covered(sparse) },
 };
+/** Covered time exceeds the recorded duration, so zones stay without estimates. */
+export const InconsistentDuration: Story = { args: { seconds: 3000 } };

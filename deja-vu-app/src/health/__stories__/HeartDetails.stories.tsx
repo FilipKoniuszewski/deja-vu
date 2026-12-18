@@ -82,6 +82,12 @@ export const EstimatedSwim: Story = {
 export const NoLinkedSamples: Story = {
   args: { series: { ...series, intervals: [], average: null, maximum: null } },
 };
+/** Twenty covered minutes of an hour hide the zone breakdown. */
+export const LowCoverage: Story = {
+  args: {
+    series: { ...series, intervals: [minutes(138, 12), minutes(152, 8)] },
+  },
+};
 export const NoZonesSet: Story = { args: { zones: null } };
 export const SamplesFailed: Story = { args: { failed: true, series: null } };
 export const ZoneSettingsFailed: Story = {
