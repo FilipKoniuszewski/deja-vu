@@ -86,7 +86,7 @@ test("rejection codes migrate from version 2, keep only fixed terms and expire w
     const token = store.pair(store.issueCode())!;
     store.close();
     const legacy = new Database(file);
-    legacy.exec("DROP TABLE rejections; PRAGMA user_version=2");
+    legacy.exec("DROP TABLE findings; PRAGMA user_version=2");
     legacy.close();
     store = openStore(file, () => now);
     expect(store.accepts(token)).toBe(true);
@@ -99,7 +99,7 @@ test("rejection codes migrate from version 2, keep only fixed terms and expire w
       costNanoUsd: 2634000,
       latencyMs: 3070,
     });
-    store.recordRejection({
+    store.recordFinding({
       promptVersion: "C-sources-1",
       reason: "outcome-sample",
       section: "history",
@@ -107,7 +107,7 @@ test("rejection codes migrate from version 2, keep only fixed terms and expire w
       source: "rise",
     });
     now++;
-    store.recordRejection({
+    store.recordFinding({
       promptVersion: "C-sources-1",
       reason: "forbidden-word",
       section: "today",
@@ -116,12 +116,12 @@ test("rejection codes migrate from version 2, keep only fixed terms and expire w
       term: "felt heavy; legs were sore",
     });
     expect(() =>
-      store.recordRejection({ promptVersion: "C", reason: "Free text" }),
+      store.recordFinding({ promptVersion: "C", reason: "Free text" }),
     ).toThrow();
     const stats = store.stats(now - 86400000);
     expect(stats.usage).toMatchObject({ calls: 1, costNanoUsd: 2634000 });
     expect(stats.rejected).toBe(2);
-    expect(stats.rejections[0]).toMatchObject({
+    expect(stats.findings[0]).toMatchObject({
       reason: "forbidden-word",
       source: null,
       term: null,

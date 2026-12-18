@@ -44,7 +44,7 @@ export async function report(
         case "duplicate":
           return fallback(409);
         case "rejected":
-          store.recordRejection({ promptVersion, reason: "provider-output" });
+          store.recordFinding({ promptVersion, reason: "provider-output" });
           return fallback(503);
         default:
           return fallback(503);
@@ -53,11 +53,15 @@ export async function report(
     if (!store.accepts(token)) return fallback(401);
     const output = review(result.text, sources);
     if ("rejected" in output) {
-      store.recordRejection({ promptVersion, ...output.rejected });
+      store.recordFinding({ promptVersion, ...output.rejected });
       return fallback(502);
     }
+    const { report: text, sources: keys, warnings } = output;
+    // Warnings stay on the Mac for review. The iPhone only receives the report.
+    for (const warning of warnings.slice(0, 10))
+      store.recordFinding({ promptVersion, severity: "warning", ...warning });
     return Response.json(
-      { id, ...output },
+      { id, report: text, sources: keys },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

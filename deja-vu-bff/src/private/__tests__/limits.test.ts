@@ -65,7 +65,7 @@ test("outstanding holds survive a restart and are swept after 90 days", () => {
     store.close();
     const legacy = new Database(path);
     legacy.exec(
-      "DROP TABLE attempts; DROP TABLE rejections; PRAGMA user_version=1",
+      "DROP TABLE attempts; DROP TABLE findings; PRAGMA user_version=1",
     );
     legacy.close();
     store = openStore(path, () => now);

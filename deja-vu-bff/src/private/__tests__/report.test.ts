@@ -67,9 +67,13 @@ test("accepted and rejected reports leave no plaintext notes, drafts or credenti
         const payload = fixture(scenario, notes);
         const sparse = scenario === "oneMemory";
         const unsupported = "You had no next-morning HRV available.";
+        const dash = {
+          source: "sleep",
+          text: "You logged 6 h 5 min of sleep — a short night.",
+        };
         const text = sparse
           ? body([sleep], [memory, { source: "m1.c1", text: unsupported }])
-          : body();
+          : body([dash]);
         let input = "";
         const response = await report(
           new Request("https://example.test/v1/reports", {
@@ -97,22 +101,29 @@ test("accepted and rejected reports leave no plaintext notes, drafts or credenti
         );
         expect(response.status).toBe(sparse ? 502 : 200);
         const expected = review(text, sources(scenario, notes));
-        expect(store.stats(0).rejections).toEqual(
+        const rows = (
           "rejected" in expected
-            ? [
-                expect.objectContaining({
-                  ...expected.rejected,
-                  term: expected.rejected.term ?? null,
-                }),
-              ]
-            : [],
+            ? [{ ...expected.rejected, severity: "rejected" }]
+            : expected.warnings.map((w) => ({ ...w, severity: "warning" }))
+        ).map((row) =>
+          expect.objectContaining({ ...row, term: row.term ?? null }),
         );
+        expect(store.stats(0).findings).toEqual(rows);
         if (sparse)
-          expect(store.stats(0).rejections[0]).toMatchObject({
+          expect(store.stats(0).findings[0]).toMatchObject({
+            severity: "rejected",
             section: "history",
             sentence: 1,
             source: "m1.c1",
           });
+        if (!sparse)
+          expect(store.stats(0)).toMatchObject({ rejected: 0, warnings: 1 });
+        if (!sparse)
+          expect(Object.keys(await response.clone().json()).sort()).toEqual([
+            "id",
+            "report",
+            "sources",
+          ]);
         expect(response.headers.get("cache-control")).toBe("no-store");
         if (sparse) expect(await response.json()).toEqual({ fallback: true });
         const bytes = readFileSync(file);
@@ -122,7 +133,7 @@ test("accepted and rejected reports leave no plaintext notes, drafts or credenti
           expect(input.includes(source.note)).toBe(notes);
           expect(bytes.includes(source.note)).toBe(false);
         }
-        for (const value of [token, key, payload.id, sleep.text, unsupported])
+        for (const value of [token, key, payload.id, dash.text, unsupported])
           expect(bytes.includes(value)).toBe(false);
       } finally {
         store.close();
@@ -426,15 +437,26 @@ test("each rejected draft names the failed rule without echoing its text", () =>
       "Today you had",
       { reason: "time-reference", term: "today", sentence: 0 },
     ],
+    ["6 h", "6 ms", { reason: "units", term: "h", section: "today" }],
     [
-      "6 h 5 min of sleep.",
-      "6 h 5 min of sleep — a short night.",
-      { reason: "characters", term: "U+2014" },
+      "hard workouts",
+      "hard running workouts",
+      { reason: "sport", term: "running", source: "difficulty" },
     ],
     [
-      "harder than expected",
-      "tougher than planned",
-      { reason: "training-missing", term: "harder than expected" },
+      "single-workout days.",
+      "single-workout days you rated disappointing.",
+      { reason: "rating", term: "disappoint", source: "riseLessRested" },
+    ],
+    [
+      "similar mornings.",
+      "similar mornings before.",
+      { reason: "time-reference", term: "before", source: "matches" },
+    ],
+    [
+      "8 similar mornings",
+      "8 mornings like this one",
+      { reason: "forbidden-word", term: "one" },
     ],
     [
       "riseLessRested",
@@ -459,6 +481,55 @@ test("each rejected draft names the failed rule without echoing its text", () =>
     reason: "missing-matches",
   });
   expect(reason("bad json")).toEqual({ reason: "json" });
+  expect(
+    reason(body().replace("8 similar mornings", "8 similar past mornings")),
+  ).toMatchObject({
+    reason: "fact-wording",
+    source: "matches",
+  });
+});
+
+test("wording, punctuation and paraphrase only warn when the facts hold", () => {
+  const facts = sources();
+  const warnings = (text: string) => {
+    const result = review(text, facts);
+    if ("rejected" in result) throw Error(result.rejected.reason);
+    return result.warnings;
+  };
+  expect(warnings(body())).toEqual([]);
+  expect(
+    warnings(
+      body().replace(
+        "6 h 5 min of sleep.",
+        "6 h 5 min of sleep — a short night.",
+      ),
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      reason: "characters",
+      term: "U+2014",
+      source: "sleep",
+    }),
+  ]);
+  expect(
+    warnings(body().replace("harder than expected", "tougher than planned")),
+  ).toEqual([
+    expect.objectContaining({
+      reason: "training-missing",
+      term: "harder than expected",
+      source: "difficulty",
+    }),
+  ]);
+  expect(
+    warnings(
+      body().replace(
+        "You logged 6 h 5 min of sleep",
+        "Your sleep lasted 6 h 5 min",
+      ),
+    ),
+  ).toEqual([
+    expect.objectContaining({ reason: "fact-wording", source: "sleep" }),
+  ]);
 });
 
 test("today's scores may be described as ratings without changing the value or source", () => {

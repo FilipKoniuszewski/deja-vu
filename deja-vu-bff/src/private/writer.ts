@@ -261,8 +261,9 @@ const output = z
     history: z.array(sentence).min(2).max(5),
   })
   .strict();
+// Absence, advice, prediction, causation, generalization and spelled numbers.
 const forbidden =
-  /\b(?:never|not|none|missing|absent|unavailable|lack\w*|skip\w*|didn['’]t|should|must|try|need to|recommend\w*|will|expect|predict\w*|ready|readiness|recover\w*|cause\w*|because|therefore|due to|led to|always|usually|every|all|most|half|both|twice|once|one|two|three|four|five|six|seven|eight|nine|ten|rest day|tomorrow|train harder|take a|aim for|cut back|increase your|reduce your|plan to|suggests|means|resulted in|proves|baseline|normal|average|again|trend|check.in)\b/i;
+  /\b(?:never|not|none|missing|absent|unavailable|lack\w*|skip\w*|didn['’]t|should|must|try|need to|recommend\w*|will|expect|predict\w*|ready|readiness|recover\w*|cause\w*|because|therefore|due to|led to|always|usually|every|all|most|half|both|twice|once|one|two|three|four|five|six|seven|eight|nine|ten|rest day|tomorrow|train harder|take a|aim for|cut back|increase your|reduce your|plan to|suggests|means|resulted in|proves|average|again)\b/i;
 // Normalize equivalent wording without changing which quantity a unit describes.
 function normalize(text: string) {
   return (
@@ -302,33 +303,73 @@ function normalize(text: string) {
   );
 }
 const numbers = (s: string) => s.match(/\d+(?:[:/]\d+)?/g)?.join(",");
-// A failed check names the rule and, at most, a term from a fixed vocabulary.
-// Never include draft text, note text or numbers: rejections are persisted.
-type Failure = { reason: string; term?: string };
-const fail = (reason: string, term?: string): Failure => ({ reason, term });
+// A finding names the rule and, at most, one short term from a fixed vocabulary,
+// a character code, a schema path or a word count. Findings are persisted, so
+// they never carry draft text, note text or measurements.
+type Finding = { reason: string; term?: string; hard: boolean };
 const find = (pattern: RegExp, text: string) => text.match(pattern)?.[0];
+// Words that follow a number and define what it counts.
+const unitWords = new Set(
+  "h min ms bpm load points of days day workouts workout sessions session mornings morning paired similar rated estimated".split(
+    " ",
+  ),
+);
+const units = (s: string) =>
+  [...s.matchAll(/\d+(?:[:/]\d+)?\s*([a-z]*)/g)].map((m) => m[1]);
+const sports = (s: string) =>
+  new Set(
+    (
+      s.match(/\b(run|running|ride|riding|bike|cycling|swim|swimming)\b/g) ?? []
+    ).map((w) =>
+      /^(ride|riding|bike|cycling)$/.test(w)
+        ? "cycling"
+        : w.startsWith("swim")
+          ? "swimming"
+          : "running",
+    ),
+  );
+const feedback = (s: string) =>
+  new Set(
+    s.match(/\b(harder|easier|satisf|disappoint|neutral|as expected)/g) ?? [],
+  );
 
-function supported(source: string, text: string, e: Evidence): Failure | null {
+// Hard checks protect facts and the iPhone display contract and reject the draft.
+// Soft checks cover wording and only produce warnings for later review.
+function check(source: string, text: string, e: Evidence) {
+  const findings: Finding[] = [];
+  const hard = (reason: string, term?: string) =>
+    findings.push({ reason, term, hard: true });
+  const soft = (reason: string, term?: string) =>
+    findings.push({ reason, term, hard: false });
   const fact = e.fact.toLowerCase();
   const line = normalize(text);
-  if (!/^[a-zA-Z0-9 (),:’'\-/]+\.$/.test(text)) {
-    const char = find(/[^a-zA-Z0-9 (),:’'\-/]/, text.slice(0, -1));
-    return fail(
+  const detail = (e.detail ?? "").toLowerCase();
+
+  // Daily splits paragraphs into sentences at ". ".
+  if (!text.endsWith(".") || /\.\s|\n/.test(text.slice(0, -1)))
+    hard("sentence-boundary");
+  const char = find(/[^a-zA-Z0-9 (),:’'\-/.]/, text);
+  if (char)
+    soft(
       "characters",
-      char
-        ? "U+" +
-            char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")
-        : "ending",
+      "U+" + char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0"),
     );
-  }
   const word = find(forbidden, line);
-  if (word) return fail("forbidden-word", word);
-  if (numbers(line) !== numbers(fact)) return fail("numbers");
+  if (word) hard("forbidden-word", word);
+  const vague = find(/\b(baseline|normal|trend|check.in)\b/, line);
+  if (vague) soft("vague-word", vague);
+  if (numbers(line) !== numbers(fact)) hard("numbers");
+  else {
+    const expected = units(fact);
+    const actual = units(line);
+    const unit = expected.find((u, i) => unitWords.has(u) && actual[i] !== u);
+    if (unit) hard("units", unit);
+  }
   const negation = find(
     /\b(no|without)\b/,
     line.replace("without recorded workouts", ""),
   );
-  if (negation) return fail("negation", negation);
+  if (negation) hard("negation", negation);
   const time =
     e.section === "history"
       ? find(/\b(today|this morning|yesterday|tonight)\b/, line)
@@ -336,29 +377,67 @@ function supported(source: string, text: string, e: Evidence): Failure | null {
           /\b(yesterday|last night.s workout|next morning|matched days|similar morning)\b/,
           line,
         );
-  if (time) return fail("time-reference", time);
+  if (time) hard("time-reference", time);
   const wake = source.startsWith("later") && find(/morning|woke|wake/, line);
-  if (wake) return fail("later-morning", wake);
+  if (wake) hard("later-morning", wake);
+
   // A workout citation can describe its structured rating even when it also carries a note.
   if (/^m\d+\.w\d+$/.test(source) && e.detail) {
     const session = fact
       .replace(e.detail, "")
       .replace(/^(?:your note about )?that /, "");
-    const rating =
+    const parts =
       /^ felt (harder|easier) than expected and you rated it (satisfied|disappointed|neutral)$/.exec(
         e.detail,
       );
-    if (rating) {
-      const [, difficulty, satisfaction] = rating;
+    if (parts) {
+      const [, difficulty, satisfaction] = parts;
       if (
         line ===
           `you were ${satisfaction} with your ${session} even though it felt ${difficulty} than you expected.` ||
         line ===
           `you rated the ${session} as ${satisfaction} even though it felt ${difficulty} than expected.`
       )
-        return null;
+        return findings;
     }
   }
+  if (e.note) {
+    // The note must stay attached to its own morning, session or later entry.
+    const target = fact
+      .replace(/^your /, "")
+      .replace(/^(?:morning )?note (?:from |about )?/, "");
+    if (
+      !/\b(note|notes|noted|wrote)\b/.test(line) ||
+      (target && !line.includes(target))
+    )
+      hard("note-attribution");
+    else if (!line.includes(fact) || line.length < fact.length + 10)
+      soft("note-wording");
+    if (line.includes(e.note.trim().toLowerCase())) soft("note-quote");
+    const metric = find(
+      /\b(hrv|bpm|ms|score|rating|rated|training load)\b/,
+      line,
+    );
+    if (metric) soft("note-metric", metric);
+    const rating = [...feedback(line)].find((w) => !detail.includes(w));
+    if (rating) hard("note-feedback", rating);
+    const sport = [...sports(line.replace(fact, ""))][0];
+    if (sport) hard("note-sport", sport);
+    return findings;
+  }
+
+  const role = find(
+    /\b(following|previous|prior|next|earlier|later|before|after)\b/,
+    line,
+  );
+  if (role && !fact.includes(role) && !source.startsWith("later"))
+    hard("time-reference", role);
+  const sport = [...sports(line)].find((s) => !sports(fact).has(s));
+  if (sport) hard("sport", sport);
+  const rating = [...feedback(line)].find(
+    (w) => !fact.includes(w) && !detail.includes(w),
+  );
+  if (rating) hard("rating", rating);
   for (const term of [
     "hrv",
     "ms",
@@ -376,93 +455,77 @@ function supported(source: string, text: string, e: Evidence): Failure | null {
     "sleep",
     "heart rate",
   ]) {
-    if (
-      !fact.includes(term) &&
-      !e.note &&
-      new RegExp("\\b" + term + "\\b").test(line)
-    )
-      return fail("unlisted-term", term);
+    if (!fact.includes(term) && new RegExp("\\b" + term + "\\b").test(line)) {
+      soft("unlisted-term", term);
+      break;
+    }
   }
-  if (e.note) {
-    if (!line.includes(fact) || line.length < fact.length + 10)
-      return fail("note-attribution");
-    if (line.includes(e.note.trim().toLowerCase())) return fail("note-quote");
-    const metric = find(
-      /\b(hrv|bpm|ms|score|rating|rated|training load)\b/,
-      line,
-    );
-    if (metric) return fail("note-metric", metric);
-    const feedback =
-      line.match(
-        /\b(harder|easier|satisfied|disappointed|neutral|as expected)\b/g,
-      ) ?? [];
-    const rating = feedback.find(
-      (word) => !e.detail?.toLowerCase().includes(word),
-    );
-    if (rating) return fail("note-feedback", rating);
-    const sport = find(
-      /\b(run|running|ride|cycling|swim|swimming)\b/,
-      line.replace(fact, ""),
-    );
-    return sport ? fail("note-sport", sport) : null;
-  }
-  // Report a changed direction or sample before the words it introduced.
-  // These checks only reject, so their order never changes acceptance.
   const paired = fact.includes("paired mornings");
   const [change, sample] = fact.split(" on ");
-  if (paired && !line.includes(change)) return fail("outcome-change");
-  if (paired && !line.includes(sample)) return fail("outcome-sample");
+  if (paired && !line.includes(change)) hard("outcome-change");
+  if (paired && !line.includes(sample)) hard("outcome-sample");
   const training = source === "difficulty" || source === "overlap";
   const rated = fact.split(" felt ")[0].split(" were ")[0];
-  if (training && !line.includes(rated)) return fail("training-sample");
-  if (source === "difficulty" && !line.includes("harder than expected"))
-    return fail("training-missing", "harder than expected");
-  if (source === "overlap" && !/satisfying|satisfied/.test(line))
-    return fail("training-missing", "satisfying");
+  if (training && !line.includes(rated)) hard("training-sample");
   const extra = line.replace(fact, "");
-  const detail =
-    source !== "overlap" &&
-    find(
-      /\b(disappointed|satisfied|neutral|workout|session|ride|run|swim|cycling|morning rating|tired|fatigued|motivated|easier|difficult|intense|improved|declined|below|above)\b/,
+  if (source !== "overlap") {
+    const comparison = find(/\b(improved|declined|below|above)\b/, extra);
+    if (comparison) hard("unsupported-comparison", comparison);
+    const added = find(
+      /\b(workout|session|morning rating|tired|fatigued|motivated|difficult|intense)\b/,
       extra,
     );
-  if (detail) return fail("extra-detail", detail);
+    if (added) soft("extra-detail", added);
+  }
   if (
     source === "sleep" &&
     line.includes("slept for " + fact.replace(" of sleep", ""))
   ) {
-    const comparison = find(/\b(extra|more|less|longer|shorter)\b/, line);
-    return comparison ? fail("sleep-comparison", comparison) : null;
+    const longer = find(/\b(extra|more|less|longer|shorter)\b/, line);
+    if (longer) hard("sleep-comparison", longer);
+    return findings;
   }
   if (paired) {
     const wording = find(
       /(?:worse|better|higher|lower|more|less|rose|fell|unchanged|rested|energetic|motivated|sore)\b/,
       line.replace(change, "").replace(sample, ""),
     );
-    return wording ? fail("outcome-wording", wording) : null;
+    if (wording) hard("outcome-wording", wording);
+    return findings;
   }
   if (training) {
+    if (source === "difficulty" && !line.includes("harder than expected"))
+      soft("training-missing", "harder than expected");
+    if (source === "overlap" && !/satisfying|satisfied/.test(line))
+      soft("training-missing", "satisfying");
     const other =
       source === "difficulty"
         ? find(/satisf|disappoint|easier/, line)
         : line.includes("dissatisfied") && "dissatisfied";
-    return other ? fail("training-extra", other) : null;
+    if (other) hard("training-extra", other);
+    return findings;
   }
-  if (!line.includes(fact)) return fail("fact-wording");
+  // Daily matches the similar-morning count literally.
+  if (!line.includes(fact))
+    (source === "matches" ? hard : soft)("fact-wording");
   const comparison = find(
     /\b(rose|fell|fewer|more|less|higher|lower|worse|better|up|down|unchanged)\b/,
     extra,
   );
-  return comparison ? fail("fact-comparison", comparison) : null;
+  if (comparison) hard("fact-comparison", comparison);
+  return findings;
 }
 
-export type Rejection = Failure & {
+export type Rejection = {
+  reason: string;
+  term?: string;
   section?: "today" | "history";
   sentence?: number;
   source?: string;
 };
 export type Review =
-  { report: string; sources: string[] } | { rejected: Rejection };
+  | { report: string; sources: string[]; warnings: Rejection[] }
+  | { rejected: Rejection };
 
 export function review(text: string, sources: Sources): Review {
   const reject = (rejected: Rejection) => ({ rejected });
@@ -483,6 +546,7 @@ export function review(text: string, sources: Sources): Review {
   const used = new Set<string>();
   const checkIns = new Set<string>();
   const paragraphs: string[] = [];
+  const warnings: Rejection[] = [];
   let outcomes = 0;
   for (const section of ["today", "history"] as const) {
     const sentences: string[] = [];
@@ -496,15 +560,24 @@ export function review(text: string, sources: Sources): Review {
         return reject({ reason: "wrong-section", ...at, source });
       if (used.has(source))
         return reject({ reason: "repeated-source", ...at, source });
-      const failure = supported(source, text, entry);
-      if (failure) return reject({ ...failure, ...at, source });
+      const findings = check(source, text, entry);
+      const failed = findings.find((f) => f.hard);
+      if (failed)
+        return reject({
+          reason: failed.reason,
+          term: failed.term,
+          ...at,
+          source,
+        });
+      for (const { reason, term } of findings)
+        warnings.push({ reason, term, ...at, source });
       const checkIn = source.match(/^m\d+\.(c\d+)$/)?.[1];
       if (checkIn && checkIns.has(checkIn))
-        return reject({ reason: "repeated-check-in", ...at, source });
+        warnings.push({ reason: "repeated-check-in", ...at, source });
       if (checkIn) checkIns.add(checkIn);
       used.add(source);
       if (entry.fact.includes("paired mornings") && ++outcomes > 1)
-        return reject({ reason: "multiple-outcomes", ...at, source });
+        warnings.push({ reason: "multiple-outcomes", ...at, source });
       sentences.push(text);
     }
     paragraphs.push(sentences.join(" "));
@@ -513,7 +586,7 @@ export function review(text: string, sources: Sources): Review {
   if (!used.has("matches")) return reject({ reason: "missing-matches" });
   const words = report.split(/\s+/).length;
   if (words > 85) return reject({ reason: "too-long", term: String(words) });
-  return { report, sources: [...used] };
+  return { report, sources: [...used], warnings };
 }
 
 export function validate(text: string, sources: Sources) {

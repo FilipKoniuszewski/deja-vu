@@ -17,9 +17,10 @@ type Usage = {
   latencyMs: number;
 };
 
-// Content-free outcome of a draft that failed validation.
-export type RejectionRow = {
+// Content-free validation finding: a rejected draft or a warning on a shown one.
+export type FindingRow = {
   promptVersion: string;
+  severity?: "rejected" | "warning";
   reason: string;
   section?: "today" | "history";
   sentence?: number;
@@ -37,7 +38,7 @@ export function openStore(path: string, clock = Date.now) {
     const now = clock();
     db.run("DELETE FROM usage WHERE recorded_at <= ?", [now - 90 * day]);
     db.run("DELETE FROM attempts WHERE started_at <= ?", [now - 90 * day]);
-    db.run("DELETE FROM rejections WHERE recorded_at <= ?", [now - 90 * day]);
+    db.run("DELETE FROM findings WHERE recorded_at <= ?", [now - 90 * day]);
     db.run("DELETE FROM pairing WHERE expires_at <= ?", [now]);
   };
   try {
@@ -45,7 +46,7 @@ export function openStore(path: string, clock = Date.now) {
       const { user_version: version } = db
         .query("PRAGMA user_version")
         .get() as { user_version: number };
-      if (version > 3) throw new Error("Unsupported private database version");
+      if (version > 4) throw new Error("Unsupported private database version");
       if (version < 1) {
         db.exec(`
           CREATE TABLE pairing (
@@ -95,6 +96,16 @@ export function openStore(path: string, clock = Date.now) {
           );
           CREATE INDEX rejections_time ON rejections(recorded_at);
           PRAGMA user_version = 3;
+        `);
+      }
+      if (version < 4) {
+        db.exec(`
+          ALTER TABLE rejections RENAME TO findings;
+          ALTER TABLE findings ADD COLUMN severity TEXT NOT NULL DEFAULT 'rejected'
+            CHECK(severity IN ('rejected','warning'));
+          DROP INDEX rejections_time;
+          CREATE INDEX findings_time ON findings(recorded_at);
+          PRAGMA user_version = 4;
         `);
       }
       sweep();
@@ -163,19 +174,25 @@ export function openStore(path: string, clock = Date.now) {
       }).immediate();
     },
     recordUsage,
-    recordRejection(row: RejectionRow, recordedAt = clock()) {
+    recordFinding(row: FindingRow, recordedAt = clock()) {
       if (!/^[a-z-]{1,32}$/.test(row.reason)) throw new Error("Invalid reason");
-      db.run("INSERT INTO rejections VALUES (?, ?, ?, ?, ?, ?, ?)", [
-        recordedAt,
-        row.promptVersion,
-        row.reason,
-        row.section ?? null,
-        Number.isSafeInteger(row.sentence) ? row.sentence! : null,
-        keep(row.source, /^[A-Za-z0-9.]{1,32}$/),
-        keep(row.term, /^[a-z0-9 ._'’+-]{1,32}$/i),
-      ]);
+      db.run(
+        `INSERT INTO findings
+          (recorded_at, prompt_version, reason, section, sentence, source, term, severity)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          recordedAt,
+          row.promptVersion,
+          row.reason,
+          row.section ?? null,
+          Number.isSafeInteger(row.sentence) ? row.sentence! : null,
+          keep(row.source, /^[A-Za-z0-9.]{1,32}$/),
+          keep(row.term, /^[a-z0-9 ._'’+-]{1,32}$/i),
+          row.severity ?? "rejected",
+        ],
+      );
     },
-    // Totals and recent rejections since a timestamp, for the stats command.
+    // Totals and recent findings since a timestamp, for the stats command.
     stats(since: number) {
       const usage = db
         .query(
@@ -201,15 +218,15 @@ export function openStore(path: string, clock = Date.now) {
           FROM attempts WHERE reserved > 0 AND started_at > ?`,
         )
         .get(since) as { attempts: number; reservedNanoUsd: number };
-      const rejections = db
+      const findings = db
         .query(
           `SELECT recorded_at AS recordedAt, prompt_version AS promptVersion,
-            reason, section, sentence, source, term
-          FROM rejections WHERE recorded_at > ?
+            severity, reason, section, sentence, source, term
+          FROM findings WHERE recorded_at > ?
           ORDER BY recorded_at DESC LIMIT 20`,
         )
         .all(since) as (Required<
-        Pick<RejectionRow, "promptVersion" | "reason">
+        Pick<FindingRow, "promptVersion" | "reason" | "severity">
       > & {
         recordedAt: number;
         section: string | null;
@@ -217,15 +234,17 @@ export function openStore(path: string, clock = Date.now) {
         source: string | null;
         term: string | null;
       })[];
-      const { rejected } = db
+      const { rejected, warnings } = db
         .query(
-          "SELECT COUNT(*) AS rejected FROM rejections WHERE recorded_at > ?",
+          `SELECT COALESCE(SUM(severity = 'rejected'), 0) AS rejected,
+            COALESCE(SUM(severity = 'warning'), 0) AS warnings
+          FROM findings WHERE recorded_at > ?`,
         )
-        .get(since) as { rejected: number };
+        .get(since) as { rejected: number; warnings: number };
       const { devices } = db
         .query("SELECT COUNT(*) AS devices FROM devices")
         .get() as { devices: number };
-      return { usage, open, rejected, rejections, devices };
+      return { usage, open, rejected, warnings, findings, devices };
     },
     reserve(attempt: Attempt, limits: Limits, estimate: number) {
       return db

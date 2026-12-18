@@ -33,9 +33,14 @@ Describe one useful contrast today, what training felt like and one next-morning
 
 The [private writer](../../deja-vu-bff/src/private/writer.ts) extends C with a sentence-level source contract. The [note trial](../experiments/ai/note-trial.md#evidence-review) found that fluent drafts could confuse a late edit with an absent entry or a withheld comparison with missing measurements. Sol writes original prose, including attributed English paraphrases of approved notes. Each sentence cites one server-provided observation in the reference or historical section.
 
-The BFF checks counts, units, timing, group labels and explicit joint observations. A note must retain attribution even when its wording conflicts with a rating. Reject the entire draft when a check fails. The writer sees only projected evidence and no date lookups or client instructions.
+The writer sees only projected evidence and no date lookups or client instructions. The [BFF checks](../../deja-vu-bff/src/private/writer.ts) each sentence in two tiers:
 
-The checks are conservative and use English wording patterns. They can reject correct paraphrases and miss subtle unsupported inferences. Review fictional outputs from the new prompt before drawing conclusions about its usefulness.
+| Tier | Checks | Result |
+| --- | --- | --- |
+| Hard | Numbers, units and denominators, direction of change, paired and rated populations, timing (today, history, later entries), absence claims, advice, prediction, causation and generalization, sport and workout ratings, note attribution to its morning or session, and the iPhone display contract (sentence boundaries, the literal similar-morning count, 85 words) | Reject the entire draft |
+| Soft | Paraphrased facts, punctuation, terms outside the cited fact, added descriptive words, exact note wording or quotation, more than one next-morning outcome | Show the report and keep a warning on the Mac |
+
+Warnings capture wording that hard checks cannot rule out. After about two weeks of daily reports, review warnings and promote a rule to hard only where it caught a factual error. The checks use English patterns. They can still reject a correct paraphrase or miss a subtle unsupported inference. **View local summary** keeps the original observations available.
 
 ### Fallback
 

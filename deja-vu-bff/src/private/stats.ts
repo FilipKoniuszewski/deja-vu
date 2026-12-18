@@ -9,9 +9,9 @@ const time = (at: number) =>
     timeStyle: "short",
   });
 
-// Print totals and content-free rejection codes for the terminal.
+// Print totals and content-free validation findings for the terminal.
 export function formatStats(
-  { usage, open, rejected, rejections, devices }: Stats,
+  { usage, open, rejected, warnings, findings, devices }: Stats,
   days: number,
 ) {
   const lines = [
@@ -22,14 +22,15 @@ export function formatStats(
     `Estimated cost     ${usd(usage.costNanoUsd)}`,
     `Mean latency       ${usage.latencyMs} ms`,
     `Rejected drafts    ${rejected}`,
+    `Warnings           ${warnings}`,
   ];
   if (open.attempts)
     lines.push(
       `Unsettled          ${open.attempts} (${usd(open.reservedNanoUsd)} reserved)`,
     );
-  if (rejections.length) {
-    lines.push("", "Recent rejections");
-    for (const r of rejections) {
+  if (findings.length) {
+    lines.push("", "Recent findings");
+    for (const r of findings) {
       const place = r.section
         ? ` ${r.section}${r.sentence == null ? "" : " #" + (r.sentence + 1)}`
         : "";
@@ -40,7 +41,7 @@ export function formatStats(
         .filter(Boolean)
         .join(" · ");
       lines.push(
-        `${time(r.recordedAt)}  ${r.promptVersion}  ${r.reason}${place}${detail ? "  " + detail : ""}`,
+        `${time(r.recordedAt)}  ${r.promptVersion}  ${r.severity === "warning" ? "warn" : "REJECT"}  ${r.reason}${place}${detail ? "  " + detail : ""}`,
       );
     }
   }
