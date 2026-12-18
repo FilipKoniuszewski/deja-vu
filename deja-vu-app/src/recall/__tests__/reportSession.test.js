@@ -148,7 +148,7 @@ test("server limits and failed validation keep local copy, revocation clears cre
     config.status = status;
     expect((await run())?.status).toBe(expected);
     if (status === 401) expect(values.has(tokenKey(address))).toBe(false);
-    await run();
+    expect((await run())?.status).toBe(expected);
     expect(calls).toHaveLength(1);
   }
 });
@@ -161,5 +161,23 @@ test("a stale count or a source missing from the response keeps the local summar
     const { run, config } = await setup();
     config.reply = (id) => ({ ...answer(id), ...bad });
     expect(await run()).toEqual({ status: "rejected" });
+    expect(await run()).toEqual({ status: "rejected" });
   }
+});
+
+test("a rejection stays with its snapshot and a manual success replaces it", async () => {
+  const { run, calls, config, clear } = await setup();
+  config.status = 502;
+  expect(await run()).toEqual({ status: "rejected" });
+  config.identity = "edited";
+  expect(await run()).toEqual({ status: "changed" });
+  config.status = 200;
+  expect(await run({ mode: "manual" })).toEqual({
+    status: "ready",
+    text: shown,
+  });
+  expect(await run()).toEqual({ status: "ready", text: shown });
+  clear();
+  expect(await run()).toEqual({ status: "changed" });
+  expect(calls).toHaveLength(2);
 });

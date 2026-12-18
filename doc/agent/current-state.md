@@ -1,8 +1,10 @@
 # Déjà Vu handoff
 
-## Active work · v6.0.7 · Prepare for a personal trial
+## Active work · v6.0.7 · Verify personal report display
 
-[Daily](../../README.md#morning-report-integration) stays local. Both live flags remain off. [Six fictional C-sources-1 calls](../experiments/ai/cited-trial.md) used the full authorization. Five passed offline replay after validation fixes. Keep the late note fallback. No further paid calls or personal transfers are authorized.
+[Daily](../../README.md#morning-report-integration) is back in preview. The authorized single personal call on 18 December returned provider HTTP 200. The iPhone showed the local summary and a limit message. The temporary client guard treated any prior attempt as a limit. The initial validation outcome is unknown. The Mac retained usage only, without report content. No further personal transfers or paid calls are authorized.
+
+The [session](../../deja-vu-app/src/recall/reportSession.ts) now keeps terminal validation and quota results in memory for the same snapshot. For a separately approved retest, record only the HTTP status returned to the phone while observing the test, preserve the original result before applying a retry guard and verify the AI narrative on device. Keep both report flags off outside the trial.
 
 On 18 December the Mac listener rejected unauthenticated device checks (401) and had no reports route (404). The client rejected an untrusted certificate. [Provider defaults and deletion limits](../adr/0019-private-ai-reports.md#retention-and-deletion) are documented. Project-specific controls remain unverified. Filip verified that toggling reports off and back on leaves notes off. He confirmed that reports stayed on and notes stayed off after a [full restart](../../README.md#ai-report-privacy-on-iphone), completing v6.0.5. The [connection checks](../../README.md#verify-pairing-on-an-iphone) passed. Obtain explicit approval for scope and cost before enabling a personal trial. Preview preferences do not carry over. History across launches belongs to v6.1.
 

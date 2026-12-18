@@ -89,7 +89,7 @@ export function createReportSession(
   uuid: () => string,
 ) {
   const origin = privateOrigin(address);
-  let cache: { identity: string; text: string } | undefined;
+  let cache: { identity: string; view: ReportView } | undefined;
   let dispatched: { day: string; identity: string } | undefined;
   let active: AbortController | undefined;
   function clear() {
@@ -126,7 +126,12 @@ export function createReportSession(
       if (!data || stale() || controller.signal.aborted) return;
       const identity = JSON.stringify([day, consent, data.identity]);
       if (mode === "automatic" && cache?.identity === identity)
-        return { text: cache.text, status: "ready" };
+        return cache.view;
+      // Reopening the same snapshot must preserve the outcome, even on fallback.
+      function remember(view: ReportView) {
+        cache = { identity, view };
+        return view;
+      }
       const saved = await vault.read(marker);
       const previous: Attempt | null = saved ? JSON.parse(saved) : null;
       if (stale() || controller.signal.aborted) return;
@@ -165,17 +170,16 @@ export function createReportSession(
       // A response from the BFF ends automatic retries, even for a rejected draft.
       await vault.save(marker, JSON.stringify({ ...attempt, done: true }));
       if (stale() || controller.signal.aborted) return;
-      if (response.status === 429) return { status: "limit" };
-      if (response.status !== 200) return { status: "rejected" };
+      if (response.status === 429) return remember({ status: "limit" });
+      if (response.status !== 200) return remember({ status: "rejected" });
       const text = narrative(
         await response.json().catch(() => null),
         id,
         data.context,
       );
       if (stale() || controller.signal.aborted) return;
-      if (!text) return { status: "rejected" };
-      cache = { identity, text };
-      return { status: "ready", text };
+      if (!text) return remember({ status: "rejected" });
+      return remember({ status: "ready", text });
     } catch {
       if (!stale() && active === controller) return { status: "offline" };
     } finally {
