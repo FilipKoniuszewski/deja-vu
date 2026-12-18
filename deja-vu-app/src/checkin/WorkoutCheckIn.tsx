@@ -99,7 +99,6 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
   const [open, setOpen] = useState(false);
   const [satisfaction, rate] = useState<Satisfaction | null>(null);
   const [difficulty, choose] = useState<Difficulty | null>(null);
-  const disabled = busy || !satisfaction || !difficulty;
   const [note, setNote] = useState("");
   const id = session.id;
   useEffect(() => {
@@ -145,13 +144,106 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
     setNote(saved ? entry.note : "");
     setOpen(true);
   }
+  return (
+    <>
+      <WorkoutFeedback
+        session={session}
+        entry={entry}
+        busy={busy}
+        error={error}
+        onRetry={() => retry(attempt + 1)}
+        onEdit={edit}
+        onSkip={() => save({ status: "skipped" })}
+      />
+      {open && (
+        <Modal
+          visible
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => {
+            if (!busy) setOpen(false);
+          }}
+        >
+          <KeyboardAvoidingView style={s.sheet} behavior="padding">
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+            >
+              <WorkoutForm
+                session={session}
+                legacy={legacy}
+                satisfaction={satisfaction}
+                difficulty={difficulty}
+                note={note}
+                busy={busy}
+                saved={saved}
+                rated={!!rating}
+                onSatisfaction={rate}
+                onDifficulty={choose}
+                onNote={setNote}
+                onCancel={() => setOpen(false)}
+                onSave={() =>
+                  satisfaction &&
+                  difficulty &&
+                  save(
+                    makeFeedback(
+                      satisfaction,
+                      difficulty,
+                      note,
+                      entry ?? null,
+                      new Date(),
+                    ),
+                  )
+                }
+                onDelete={() =>
+                  Alert.alert(
+                    "Delete this check-in?",
+                    legacy
+                      ? "This also removes the earlier response and its note. Your workout in Apple Health will stay unchanged."
+                      : "Your workout in Apple Health will stay unchanged.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: () => save(null),
+                      },
+                    ],
+                  )
+                }
+              />
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+type Workout = Pick<Session, "activity" | "start">;
+
+/** Feedback row under a workout: prompt, skipped, saved ratings and note. */
+export function WorkoutFeedback({
+  session,
+  entry,
+  busy,
+  error,
+  onRetry,
+  onEdit,
+  onSkip,
+}: {
+  session: Workout;
+  /** `undefined` while loading, `null` when no feedback was saved. */
+  entry: Feedback | null | undefined;
+  busy: boolean;
+  error: boolean;
+  onRetry: () => void;
+  onEdit: () => void;
+  onSkip: () => void;
+}) {
   if (error)
     return (
-      <Pressable
-        style={s.action}
-        accessibilityRole="button"
-        onPress={() => retry(attempt + 1)}
-      >
+      <Pressable style={s.action} accessibilityRole="button" onPress={onRetry}>
         <Text style={s.link}>Couldn’t read feedback. Tap to retry.</Text>
       </Pressable>
     );
@@ -163,6 +255,9 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
         </Skeleton>
       </View>
     );
+  const saved = entry?.status === "saved";
+  const rating = saved && "version" in entry ? entry : null;
+  const legacy = saved && "feeling" in entry ? entry : rating?.legacy;
   return (
     <View style={rating ? s.ratedWrap : s.wrap}>
       {rating ? (
@@ -170,7 +265,7 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
           accessibilityRole="button"
           disabled={busy}
           accessibilityLabel={`Edit ${session.activity} feedback, ${rating.satisfaction}, ${rating.difficulty}`}
-          onPress={edit}
+          onPress={onEdit}
           style={({ pressed }) => [s.tile, pressed && { opacity: 0.76 }]}
         >
           <View style={s.tileContent}>
@@ -229,7 +324,7 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
               " " +
               timestamp.format(session.start)
             }
-            onPress={edit}
+            onPress={onEdit}
           >
             <Text style={s.link}>
               {saved
@@ -250,7 +345,7 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
                 " " +
                 timestamp.format(session.start)
               }
-              onPress={() => save({ status: "skipped" })}
+              onPress={onSkip}
             >
               <Text style={s.muted}>Skip</Text>
             </Pressable>
@@ -260,174 +355,157 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
       {saved && !!entry.note && (
         <WorkoutNote key={entry.updatedAt} note={entry.note} />
       )}
-      {open && (
-        <Modal
-          visible
-          animationType="slide"
-          presentationStyle="pageSheet"
-          onRequestClose={() => {
-            if (!busy) setOpen(false);
-          }}
+    </View>
+  );
+}
+
+/** Post-workout editor shown in a page sheet: satisfaction, difficulty, note. */
+export function WorkoutForm({
+  session,
+  legacy,
+  satisfaction,
+  difficulty,
+  note,
+  busy,
+  saved,
+  rated,
+  onSatisfaction,
+  onDifficulty,
+  onNote,
+  onCancel,
+  onSave,
+  onDelete,
+}: {
+  session: Workout;
+  /** An earlier single-question response, kept alongside new ratings. */
+  legacy?: { feeling: string; note: string };
+  satisfaction: Satisfaction | null;
+  difficulty: Difficulty | null;
+  note: string;
+  busy: boolean;
+  /** Any saved feedback, including a legacy response, can be deleted. */
+  saved: boolean;
+  /** Existing ratings change the save label. */
+  rated: boolean;
+  onSatisfaction: (value: Satisfaction) => void;
+  onDifficulty: (value: Difficulty) => void;
+  onNote: (note: string) => void;
+  onCancel: () => void;
+  onSave: () => void;
+  onDelete: () => void;
+}) {
+  const disabled = busy || !satisfaction || !difficulty;
+  return (
+    <View style={s.form}>
+      <View style={s.row}>
+        <Text style={s.link}>POST-WORKOUT</Text>
+        <Pressable
+          disabled={busy}
+          accessibilityRole="button"
+          style={s.action}
+          onPress={onCancel}
         >
-          <KeyboardAvoidingView style={s.sheet} behavior="padding">
-            <ScrollView
-              contentContainerStyle={s.form}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
+          <Text style={s.body}>Cancel</Text>
+        </Pressable>
+      </View>
+      <Text style={s.muted}>
+        {session.activity} · {timestamp.format(session.start)}
+      </Text>
+      {legacy && (
+        <Text style={s.muted}>
+          Earlier check-in · Felt {legacy.feeling.toLowerCase()}
+          {legacy.note && legacy.note !== note ? " · " + legacy.note : ""}
+        </Text>
+      )}
+      <Text accessibilityRole="header" style={s.title}>
+        How satisfied were you with this workout?
+      </Text>
+      <View style={s.faces}>
+        {satisfactions.map((option) => {
+          const selected = satisfaction === option;
+          return (
+            <Pressable
+              key={option}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={"Satisfaction, " + option}
+              accessibilityState={{ selected }}
+              onPress={() => onSatisfaction(option)}
+              style={[
+                s.choice,
+                s.face,
+                selected && { borderColor: faces[option].color },
+              ]}
             >
-              <View style={s.row}>
-                <Text style={s.link}>POST-WORKOUT</Text>
-                <Pressable
-                  disabled={busy}
-                  accessibilityRole="button"
-                  style={s.action}
-                  onPress={() => setOpen(false)}
-                >
-                  <Text style={s.body}>Cancel</Text>
-                </Pressable>
-              </View>
-              <Text style={s.muted}>
-                {session.activity} · {timestamp.format(session.start)}
-              </Text>
-              {legacy && (
-                <Text style={s.muted}>
-                  Earlier check-in · Felt {legacy.feeling.toLowerCase()}
-                  {legacy.note && legacy.note !== note
-                    ? " · " + legacy.note
-                    : ""}
-                </Text>
-              )}
-              <Text accessibilityRole="header" style={s.title}>
-                How satisfied were you with this workout?
-              </Text>
-              <View style={s.faces}>
-                {satisfactions.map((option) => {
-                  const selected = satisfaction === option;
-                  return (
-                    <Pressable
-                      key={option}
-                      disabled={busy}
-                      accessibilityRole="button"
-                      accessibilityLabel={"Satisfaction, " + option}
-                      accessibilityState={{ selected }}
-                      onPress={() => rate(option)}
-                      style={[
-                        s.choice,
-                        s.face,
-                        selected && { borderColor: faces[option].color },
-                      ]}
-                    >
-                      <Face rating={option} />
-                      <Text
-                        style={[
-                          s.caption,
-                          selected && { color: faces[option].color },
-                        ]}
-                      >
-                        {option}
-                      </Text>
-                      {selected && (
-                        <Text style={[s.tick, { color: faces[option].color }]}>
-                          ✓
-                        </Text>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text accessibilityRole="header" style={s.title}>
-                How hard did it feel compared to what you expected?
-              </Text>
-              <View style={s.options}>
-                {difficulties.map((option) => {
-                  const selected = option === difficulty;
-                  const color = effortColors[option];
-                  return (
-                    <Pressable
-                      key={option}
-                      disabled={busy}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => choose(option)}
-                      accessibilityLabel={"Difficulty, " + option}
-                      style={[
-                        s.choice,
-                        s.option,
-                        selected && { borderColor: color },
-                      ]}
-                    >
-                      <View style={s.indicator}>
-                        <View style={[s.dot, { backgroundColor: color }]} />
-                        <Text style={[s.body, { flexShrink: 1 }]}>
-                          {option}
-                        </Text>
-                      </View>
-                      {selected && <Text style={[s.body, { color }]}>✓</Text>}
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <TextInput
-                accessibilityLabel="Optional workout note"
-                editable={!busy}
-                multiline
-                maxLength={workoutNoteLimit}
-                value={note}
-                onChangeText={setNote}
-                style={s.input}
-                placeholder="Add a note (optional)"
-                placeholderTextColor={c.muted}
-              />
-              <Pressable
-                accessibilityRole="button"
-                disabled={disabled}
-                onPress={() =>
-                  satisfaction &&
-                  difficulty &&
-                  save(
-                    makeFeedback(
-                      satisfaction,
-                      difficulty,
-                      note,
-                      entry,
-                      new Date(),
-                    ),
-                  )
-                }
-                style={[s.choice, s.active, disabled && { opacity: 0.45 }]}
+              <Face rating={option} />
+              <Text
+                style={[s.caption, selected && { color: faces[option].color }]}
               >
-                <Text style={s.dark}>
-                  {busy ? "Saving…" : rating ? "Save changes" : "Save check-in"}
-                </Text>
-              </Pressable>
-              {saved && (
-                <Pressable
-                  disabled={busy}
-                  accessibilityRole="button"
-                  style={s.action}
-                  onPress={() =>
-                    Alert.alert(
-                      "Delete this check-in?",
-                      legacy
-                        ? "This also removes the earlier response and its note. Your workout in Apple Health will stay unchanged."
-                        : "Your workout in Apple Health will stay unchanged.",
-                      [
-                        { text: "Cancel", style: "cancel" },
-                        {
-                          text: "Delete",
-                          style: "destructive",
-                          onPress: () => save(null),
-                        },
-                      ],
-                    )
-                  }
-                >
-                  <Text style={s.link}>Delete check-in</Text>
-                </Pressable>
+                {option}
+              </Text>
+              {selected && (
+                <Text style={[s.tick, { color: faces[option].color }]}>✓</Text>
               )}
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text accessibilityRole="header" style={s.title}>
+        How hard did it feel compared to what you expected?
+      </Text>
+      <View style={s.options}>
+        {difficulties.map((option) => {
+          const selected = option === difficulty;
+          const color = effortColors[option];
+          return (
+            <Pressable
+              key={option}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onDifficulty(option)}
+              accessibilityLabel={"Difficulty, " + option}
+              style={[s.choice, s.option, selected && { borderColor: color }]}
+            >
+              <View style={s.indicator}>
+                <View style={[s.dot, { backgroundColor: color }]} />
+                <Text style={[s.body, { flexShrink: 1 }]}>{option}</Text>
+              </View>
+              {selected && <Text style={[s.body, { color }]}>✓</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+      <TextInput
+        accessibilityLabel="Optional workout note"
+        editable={!busy}
+        multiline
+        maxLength={workoutNoteLimit}
+        value={note}
+        onChangeText={onNote}
+        style={s.input}
+        placeholder="Add a note (optional)"
+        placeholderTextColor={c.muted}
+      />
+      <Pressable
+        accessibilityRole="button"
+        disabled={disabled}
+        onPress={onSave}
+        style={[s.choice, s.active, disabled && { opacity: 0.45 }]}
+      >
+        <Text style={s.dark}>
+          {busy ? "Saving…" : rated ? "Save changes" : "Save check-in"}
+        </Text>
+      </Pressable>
+      {saved && (
+        <Pressable
+          disabled={busy}
+          accessibilityRole="button"
+          style={s.action}
+          onPress={onDelete}
+        >
+          <Text style={s.link}>Delete check-in</Text>
+        </Pressable>
       )}
     </View>
   );

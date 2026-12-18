@@ -198,20 +198,93 @@ function Card({ day, history }: { day: string; history: boolean }) {
     setOpen(true);
   }
   const saved = entry?.status === "saved";
+  return (
+    <>
+      <MorningCard
+        entry={entry}
+        busy={busy}
+        error={error}
+        history={history}
+        onRetry={() => retry(attempt + 1)}
+        onEdit={edit}
+        onSkip={() => persist({ status: "skipped" })}
+      />
+      {open && (
+        <Modal
+          visible
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => {
+            if (!busy) setOpen(false);
+          }}
+        >
+          <KeyboardAvoidingView behavior="padding" style={s.sheet}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+            >
+              <MorningForm
+                scores={scores}
+                note={note}
+                busy={busy}
+                saved={saved}
+                onScore={(id, n) => setScores((prev) => ({ ...prev, [id]: n }))}
+                onNote={setNote}
+                onSave={save}
+                onCancel={() => setOpen(false)}
+                onDelete={() =>
+                  Alert.alert(
+                    "Delete today’s check-in?",
+                    "Your ratings and note will be removed.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Delete",
+                        style: "destructive",
+                        onPress: () => persist(null),
+                      },
+                    ],
+                  )
+                }
+              />
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/** Daily check-in card: prompt, loading, skipped, read error or saved ratings. */
+export function MorningCard({
+  entry,
+  busy,
+  error,
+  history,
+  onRetry,
+  onEdit,
+  onSkip,
+}: {
+  entry: Entry | null;
+  busy: boolean;
+  error: string;
+  /** A past date shows saved entries read-only and hides an empty card. */
+  history: boolean;
+  onRetry: () => void;
+  onEdit: () => void;
+  onSkip: () => void;
+}) {
   if (history && !entry && !error) return null;
   return (
     <View style={s.card}>
-      {saved ? (
+      {entry?.status === "saved" ? (
         <SavedCheckIn
           entry={entry}
           busy={busy}
-          edit={history ? undefined : edit}
+          edit={history ? undefined : onEdit}
         />
       ) : error ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => retry(attempt + 1)}
-        >
+        <Pressable accessibilityRole="button" onPress={onRetry}>
           <Text style={s.small}>{error} Tap to retry.</Text>
         </Pressable>
       ) : entry?.status === "skipped" ? (
@@ -220,7 +293,7 @@ function Card({ day, history }: { day: string; history: boolean }) {
           {!history && (
             <Pressable
               disabled={busy}
-              onPress={edit}
+              onPress={onEdit}
               accessibilityRole="button"
               hitSlop={10}
             >
@@ -241,13 +314,13 @@ function Card({ day, history }: { day: string; history: boolean }) {
             <Pressable
               accessibilityRole="button"
               style={s.primary}
-              onPress={edit}
+              onPress={onEdit}
             >
               <Text style={s.dark}>Check in</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              onPress={() => persist({ status: "skipped" })}
+              onPress={onSkip}
               style={s.action}
             >
               <Text style={s.small}>Skip for today</Text>
@@ -255,112 +328,107 @@ function Card({ day, history }: { day: string; history: boolean }) {
           </View>
         </>
       )}
-      {open && (
-        <Modal
-          visible
-          animationType="slide"
-          presentationStyle="pageSheet"
-          onRequestClose={() => {
-            if (!busy) setOpen(false);
-          }}
+    </View>
+  );
+}
+
+/** Morning check-in editor shown in a page sheet: four ratings and a note. */
+export function MorningForm({
+  scores,
+  note,
+  busy,
+  saved,
+  onScore,
+  onNote,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  scores: Partial<Scores>;
+  note: string;
+  busy: boolean;
+  /** Editing an existing entry changes the save label and offers deletion. */
+  saved: boolean;
+  onScore: (id: keyof Scores, value: number) => void;
+  onNote: (note: string) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <View style={s.form}>
+      <View style={s.line}>
+        <Text style={s.tag}>MORNING CHECK-IN</Text>
+        <Pressable
+          disabled={busy}
+          accessibilityRole="button"
+          onPress={onCancel}
+          style={s.action}
         >
-          <KeyboardAvoidingView behavior="padding" style={s.sheet}>
-            <ScrollView
-              contentContainerStyle={s.form}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-            >
-              <View style={s.line}>
-                <Text style={s.tag}>MORNING CHECK-IN</Text>
+          <Text style={s.link}>Cancel</Text>
+        </Pressable>
+      </View>
+      <Text style={s.title}>How did you wake up?</Text>
+      {fields.map(([id, label, low, high]) => (
+        <View key={id} style={s.field}>
+          <Text style={s.value}>{label}</Text>
+          <View style={s.scale}>
+            {[1, 2, 3, 4, 5].map((n) => {
+              const selected = scores[id] === n;
+              return (
                 <Pressable
+                  key={n}
                   disabled={busy}
                   accessibilityRole="button"
-                  onPress={() => setOpen(false)}
-                  style={s.action}
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={label + ", " + n + " out of 5"}
+                  onPress={() => onScore(id, n)}
+                  style={[s.choice, selected && s.active]}
                 >
-                  <Text style={s.link}>Cancel</Text>
+                  <Text style={selected ? s.dark : s.value}>{n}</Text>
                 </Pressable>
-              </View>
-              <Text style={s.title}>How did you wake up?</Text>
-              {fields.map(([id, label, low, high]) => (
-                <View key={id} style={s.field}>
-                  <Text style={s.value}>{label}</Text>
-                  <View style={s.scale}>
-                    {[1, 2, 3, 4, 5].map((n) => {
-                      const selected = scores[id] === n;
-                      return (
-                        <Pressable
-                          key={n}
-                          disabled={busy}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          accessibilityLabel={label + ", " + n + " out of 5"}
-                          onPress={() =>
-                            setScores((prev) => ({ ...prev, [id]: n }))
-                          }
-                          style={[s.choice, selected && s.active]}
-                        >
-                          <Text style={selected ? s.dark : s.value}>{n}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <View style={s.line}>
-                    <Text style={s.small}>{low}</Text>
-                    <Text style={s.small}>{high}</Text>
-                  </View>
-                </View>
-              ))}
-              <TextInput
-                accessibilityLabel="Optional morning note"
-                editable={!busy}
-                multiline
-                maxLength={noteLimit}
-                value={note}
-                onChangeText={setNote}
-                style={s.input}
-                placeholder="Add a note (optional)"
-                placeholderTextColor={c.muted}
-              />
-              <Text style={s.small}>
-                Saved only on this device. Choose all four ratings to save.
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={save}
-                disabled={busy || !complete(scores)}
-                style={[s.primary, (busy || !complete(scores)) && s.disabled]}
-              >
-                <Text style={s.dark}>
-                  {busy ? "Saving…" : saved ? "Save changes" : "Save check-in"}
-                </Text>
-              </Pressable>
-              {saved && (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy}
-                  style={s.action}
-                  onPress={() =>
-                    Alert.alert(
-                      "Delete today’s check-in?",
-                      "Your ratings and note will be removed.",
-                      [
-                        { text: "Cancel", style: "cancel" },
-                        {
-                          text: "Delete",
-                          style: "destructive",
-                          onPress: () => persist(null),
-                        },
-                      ],
-                    )
-                  }
-                >
-                  <Text style={s.link}>Delete check-in</Text>
-                </Pressable>
-              )}
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
+              );
+            })}
+          </View>
+          <View style={s.line}>
+            <Text style={s.small}>{low}</Text>
+            <Text style={s.small}>{high}</Text>
+          </View>
+        </View>
+      ))}
+      <TextInput
+        accessibilityLabel="Optional morning note"
+        editable={!busy}
+        multiline
+        maxLength={noteLimit}
+        value={note}
+        onChangeText={onNote}
+        style={s.input}
+        placeholder="Add a note (optional)"
+        placeholderTextColor={c.muted}
+      />
+      <Text style={s.small}>
+        Saved only on this device. Choose all four ratings to save.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onSave}
+        disabled={busy || !complete(scores)}
+        style={[s.primary, (busy || !complete(scores)) && s.disabled]}
+      >
+        <Text style={s.dark}>
+          {busy ? "Saving…" : saved ? "Save changes" : "Save check-in"}
+        </Text>
+      </Pressable>
+      {saved && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          style={s.action}
+          onPress={onDelete}
+        >
+          <Text style={s.link}>Delete check-in</Text>
+        </Pressable>
       )}
     </View>
   );
