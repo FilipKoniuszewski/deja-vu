@@ -451,3 +451,22 @@ flowchart TD
 ```
 
 [The endpoint](../../README.md#private-report-endpoint) is off by default. The phone does not send reports. The diagram shows the offline integration test with temporary storage.
+
+## v6.0.5 · Local report permissions
+
+```mermaid
+flowchart TD
+  Panel[Paired Mac connection] -->|Read local preference| Choice{Keychain value for this origin}
+  Choice -->|Missing or unknown| Off[Both off]
+  Choice -->|Read error| Block[Block changes and offer retry]
+  Choice -->|Summaries| Numbers[Numerical summaries only]
+  Choice -->|Notes| Notes[Summaries and selected notes]
+  Off -->|Enable reports| Numbers
+  Numbers -->|Enable notes| Notes
+  Notes -->|Disable notes| Numbers
+  Notes -->|Disable reports| Off
+  Numbers -->|Disable reports| Off
+  Reset[Forget, revocation or new pairing] --> Off
+```
+
+[Privacy settings](../../README.md#ai-report-privacy-on-iphone) write only to device Keychain. No report request is sent. A failed write shows a retry action because the previous choice can remain stored.

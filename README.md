@@ -179,6 +179,17 @@ The pairing client submits a JSON object with a `code` field to `POST /v1/pair`.
 
 Bun creates `~/Library/Application Support/DejaVuBFF/private.sqlite` on first use. Pairing stores hashes. The technical usage table is ready for future report calls. Expiry runs on startup and hourly while serving. Tests use temporary databases, OpenSSL and an ephemeral loopback port.
 
+### AI report privacy on iPhone
+
+After pairing, open **Mac connection → AI report privacy**. Both switches start off. This preview stores preferences in Keychain on this iPhone. Changing a switch makes no network request. Daily continues to use the local summary.
+
+1. Enable **AI reports** to allow numerical summaries. **Include notes** becomes available and stays off.
+2. Enable notes, close the app and reopen the same panel to verify persistence.
+3. Disable notes. AI reports should remain enabled. Enable notes again, then turn off AI reports. Both switches should turn off. Enabling reports again must leave notes off.
+4. If a change fails, unlock the phone and retry saving before closing. A failed write can leave the previous preference in storage.
+
+Forgetting the Mac or detecting a revoked token clears these preferences. Changing either switch preserves pairing and existing records. No native rebuild is required for a development client that already has SecureStore.
+
 ### Private report endpoint
 
 The optional HTTPS route `POST /v1/reports` is unavailable by default. Keep `PRIVATE_REPORTS_ENABLED` unset. Setting it to `true` with a server-side OpenAI key enables potentially paid calls. [Transfer requirements](doc/adr/0019-private-ai-reports.md#transport-and-storage) and explicit authorization still apply. The iPhone does not call this route yet.

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../colors";
 import type { Action, State } from "./client";
@@ -21,11 +21,13 @@ export function PairingPanel({
   paired,
   busy,
   run,
+  privacy,
 }: {
   origin: string;
   state: State;
   paired: boolean;
   busy: boolean;
+  privacy?: ReactNode;
   run: (action: Action, code?: string) => void;
 }) {
   const [code, setCode] = useState("");
@@ -56,6 +58,7 @@ export function PairingPanel({
       ) : paired ? (
         <>
           {button("Check connection", "check")}
+          {privacy}
           <Text style={s.note}>
             Forgetting removes the token here. Revoke access on your Mac
             separately.

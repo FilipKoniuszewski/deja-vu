@@ -1,8 +1,10 @@
 # Déjà Vu handoff
 
-## Active work · v6.0.5 · iPhone privacy settings
+## Active work · v6.0.5 · Local privacy settings
 
-v6.0.4 passed offline with a simulated provider. [Cited prose](../adr/0015-report-writing.md#cited-prose) needs a separately approved fictional trial to measure false rejections and missed errors. Keep [live reports](../../README.md#private-report-endpoint) disabled. Next, implement reversible, default-off permissions for summaries and notes. Do not send requests from the phone yet.
+The [privacy panel](../../README.md#ai-report-privacy-on-iphone) is available under Mac connection after pairing. Check persistence after a restart and both withdrawal paths on iPhone. No rebuild is needed. The [roadmap](../plan/roadmap.md#implementation-sequence) records offline checks. Next, v6.0.6 connects Daily to the same snapshot and permissions. Keep the local report visible and discard stale results. Do not treat preview choices as authorization for a personal trial.
+
+v6.0.4 passed offline with a simulated provider. [Cited prose](../adr/0015-report-writing.md#cited-prose) needs a separately approved fictional trial to measure false rejections and missed errors. The comparison CLI was retired after model selection. Keep [live reports](../../README.md#private-report-endpoint) disabled.
 
 Filip approved the compact layout. [Daily](../../deja-vu-app/src/recall/DailySummary.tsx) keeps a short count summary with sparse data. [Joint observations](../adr/0011-daily-report.md#training-and-the-next-morning) can now describe HRV direction and feeling rested together. Review Report → DailySummary → Shared Comparisons in Storybook. The fictional example has six shared pairs and seven HRV pairs.
 

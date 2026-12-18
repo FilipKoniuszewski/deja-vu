@@ -1,3 +1,4 @@
+import { privateOrigin, tokenKey, preferenceKey } from "./origin";
 type Send = (
   url: string,
   init: {
@@ -10,21 +11,13 @@ type Send = (
   },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
-type Vault = {
+export type Vault = {
   read(key: string): Promise<string | null>;
-  save(key: string, token: string): Promise<void>;
+  save(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
 };
 
-export function privateOrigin(value: string) {
-  if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(value)) return null;
-  try {
-    const url = new URL(value);
-    return url.port === "0" ? null : url.origin;
-  } catch {
-    return null;
-  }
-}
+export { privateOrigin } from "./origin";
 
 export type Action = "load" | "pair" | "check" | "forget";
 export type State =
@@ -49,10 +42,11 @@ export async function connect(
   const origin = privateOrigin(address);
   if (!origin) return "offline";
   // The HTTPS authority scopes the Keychain entry to one host and port.
-  const key = "private." + origin.slice(8).replace(":", "_");
+  const key = tokenKey(origin);
   let token: string | null;
   try {
     if (action === "forget") {
+      await vault.remove(preferenceKey(key));
       await vault.remove(key);
       return "empty";
     }
@@ -90,6 +84,7 @@ export async function connect(
     if (response.status === 401) {
       if (pairing) return "rejected";
       try {
+        await vault.remove(preferenceKey(key));
         await vault.remove(key);
       } catch {
         return "storage";
@@ -106,6 +101,7 @@ export async function connect(
     )
       return "offline";
     try {
+      await vault.remove(preferenceKey(key));
       await vault.save(key, result.token);
     } catch {
       return "unsaved";

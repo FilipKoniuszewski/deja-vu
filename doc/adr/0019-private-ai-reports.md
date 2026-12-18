@@ -22,7 +22,7 @@ Keep local content when offline, blocked by limits or missing [eligible evidence
 
 ### Consent and scope
 
-Start with two reversible settings off. Enable numerical summaries first. Require separate permission for notes. Disabling AI stops new requests and preserves history. [Deleting saved versions and feedback](../plan/roadmap.md#v61--local-history-and-feedback) is a separate action.
+Start with two reversible settings off. Enable numerical summaries first. Require separate permission for notes. Turning off summaries clears note permission. Turning off notes alone preserves summaries. Store the [choice](../../deja-vu-app/src/pairing/privacy.ts) in device-only Keychain for the paired HTTPS origin. A new pairing starts with both permissions off. Clear the choice on local removal or confirmed revocation. A failed or unrecognized read grants nothing. Disabling AI stops new requests and preserves history. [Deleting saved versions and feedback](../plan/roadmap.md#v61--local-history-and-feedback) is a separate action.
 
 Extend the [local context](0014-report-context.md) with approved notes from today’s check-in, matched mornings, their workouts and exact next mornings before the reference date. Exclude unrelated weekly notes, raw HealthKit records, workout identifiers and date lookups. Keep each note tied to its source.
 
