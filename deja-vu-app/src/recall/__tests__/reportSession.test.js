@@ -182,3 +182,39 @@ test("a rejection stays with its snapshot and a manual success replaces it", asy
   expect(await run()).toEqual({ status: "changed" });
   expect(calls).toHaveLength(2);
 });
+
+test("turning off notes and editing the check-in each require a fresh manual report", async () => {
+  const { run, calls, config, vault } = await setup();
+  await saveConsent(address, vault, { reports: true, notes: true });
+  config.reply = (id) => ({
+    ...answer(id),
+    today: ["You mentioned low motivation after work."],
+  });
+  expect((await run()).text).toContain("after work");
+  expect(calls[0].init.body).toContain('"note"');
+
+  await saveConsent(address, vault, consent);
+  expect(await run()).toEqual({ status: "changed" });
+  config.reply = answer;
+  expect((await run({ mode: "manual" })).text).toBe(shown);
+  expect((await run()).text).toBe(shown);
+
+  config.identity = "late edit";
+  const build = async ({ notes }) => ({
+    identity: config.identity,
+    context: noteTrialContext("lateEdit", notes),
+  });
+  expect(await run({ build })).toEqual({ status: "changed" });
+  expect((await run({ build, mode: "manual" })).status).toBe("ready");
+  expect(calls.map(({ payload }) => payload.mode)).toEqual([
+    "automatic",
+    "manual",
+    "manual",
+  ]);
+  expect(new Set(calls.map(({ payload }) => payload.id)).size).toBe(3);
+  for (const { init, payload } of calls.slice(1)) {
+    expect(payload.consent.notes).toBe(false);
+    expect(init.body).not.toContain('"note"');
+  }
+  expect(calls[2].payload.context.laterCheckIn.updatedLocalTime).toBe("16:20");
+});
