@@ -42,7 +42,9 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <View style={{ backgroundColor: colors.panel, borderRadius: 16, padding: 14 }}>
+      <View
+        style={{ backgroundColor: colors.panel, borderRadius: 16, padding: 14 }}
+      >
         <Story />
       </View>
     ),

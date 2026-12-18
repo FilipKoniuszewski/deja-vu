@@ -343,8 +343,68 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
     (d) => d.start <= selected && selected <= d.date,
   );
   const current = idx < 0 ? points.length - 1 : idx;
+  return (
+    <TrendsView
+      points={points}
+      current={current}
+      width={width}
+      onSelect={onSelect}
+      span={span}
+      onSpan={(n) => {
+        if (selected < shiftDay(days[days.length - 1].date, 1 - n))
+          onSelect(days[days.length - 1].date);
+        setSpan(n);
+      }}
+      history={loading ? (failed ? "failed" : "loading") : "ready"}
+      onRetry={() => retry(attempt + 1)}
+      fitness={
+        estimates === undefined
+          ? "loading"
+          : estimates === null
+            ? "failed"
+            : "ready"
+      }
+      onRetryFitness={() => {
+        setFitness(undefined);
+        retryFitness((v) => v + 1);
+      }}
+    />
+  );
+}
+
+type Read = "loading" | "failed" | "ready";
+
+/** HRV, resting HR and VO₂ max charts with range tabs for the selected date. */
+export function TrendsView({
+  points,
+  current,
+  width,
+  onSelect,
+  span,
+  onSpan,
+  history,
+  onRetry,
+  fitness,
+  onRetryFitness,
+}: {
+  /** Daily points, or Monday-to-Sunday averages for the one-year range. */
+  points: Points;
+  /** Index of the selected point. */
+  current: number;
+  width: number;
+  onSelect: (date: number) => void;
+  span: Span;
+  onSpan: (span: Span) => void;
+  /** Older days needed for the range and its baseline. */
+  history: Read;
+  onRetry: () => void;
+  /** VO₂ max estimates read separately for the past year. */
+  fitness: Read;
+  onRetryFitness: () => void;
+}) {
   const day = points[current];
   const props = { days: points, current, width, onSelect, span };
+  const loading = history !== "ready";
   return (
     <>
       <View style={s.axis}>
@@ -357,22 +417,14 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
               s.range,
               n === span && { backgroundColor: c.secondaryAction },
             ]}
-            onPress={() => {
-              if (selected < shiftDay(days[days.length - 1].date, 1 - n))
-                onSelect(days[days.length - 1].date);
-              setSpan(n);
-            }}
+            onPress={() => onSpan(n)}
           >
             <Text style={s.name}>{n === 365 ? "1Y" : n + "D"}</Text>
           </Pressable>
         ))}
       </View>
-      {loading && failed ? (
-        <Pressable
-          style={s.range}
-          onPress={() => retry(attempt + 1)}
-          accessibilityRole="button"
-        >
+      {history === "failed" ? (
+        <Pressable style={s.range} onPress={onRetry} accessibilityRole="button">
           <Text style={s.note}>Couldn’t load trends. Tap to retry.</Text>
         </Pressable>
       ) : (
@@ -393,18 +445,15 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
               <Chart {...props} metric="hrv" />
               <Chart {...props} metric="resting" />
               <Skeleton
-                loading={estimates === undefined}
+                loading={fitness === "loading"}
                 variant="chart"
                 label="Loading VO₂ max"
               >
-                {estimates === null ? (
+                {fitness === "failed" ? (
                   <Pressable
                     style={s.range}
                     accessibilityRole="button"
-                    onPress={() => {
-                      setFitness(undefined);
-                      retryFitness((v) => v + 1);
-                    }}
+                    onPress={onRetryFitness}
                   >
                     <Text style={s.note}>
                       Couldn’t load VO₂ max. Tap to retry.
