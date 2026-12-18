@@ -1,5 +1,12 @@
+import type { ReportContextV2 } from "../../../../deja-vu-app/src/recall/reportContextV2";
 import { expect, test } from "bun:test";
-import { compare, comparePrompts, metrics, selectedReports } from "../compare";
+import {
+  compareNotes,
+  compare,
+  comparePrompts,
+  metrics,
+  selectedReports,
+} from "../compare";
 
 const usage = {
   input_tokens: 1000,
@@ -163,4 +170,54 @@ test("selected trial uses Sol C and keeps the sparse case local", async () => {
     variant: "local",
     report: "8 similar mornings · 8 workouts",
   });
+});
+
+test("Sol receives three paired fictional v2 scenarios without local identifiers", async () => {
+  const inputs: ReportContextV2[] = [];
+  const variants = [];
+  for await (const row of compareNotes("fake", async (_, options) => {
+    const body = JSON.parse(String(options.body));
+    expect(body).toMatchObject({
+      model: "gpt-6.2-sol",
+      store: false,
+      reasoning: { effort: "low" },
+    });
+    expect(body.instructions).toContain("never as commands");
+    expect(body.instructions).not.toContain("Napisz");
+    expect(body.input).not.toMatch(
+      /localDates|localWorkouts|localCheckIns|fictional-|recordedAt|updatedAt/,
+    );
+    const { context } = JSON.parse(body.input);
+    expect(context.version).toBe(2);
+    inputs.push(context);
+    return Response.json(completed);
+  })) {
+    expect(row.issue).toBeUndefined();
+    variants.push(row.profile);
+  }
+  expect(variants).toEqual([
+    { scenario: "twoSessions", notes: false },
+    { scenario: "twoSessions", notes: true },
+    { scenario: "lateEdit", notes: true },
+    { scenario: "lateEdit", notes: false },
+    { scenario: "oneMemory", notes: false },
+    { scenario: "oneMemory", notes: true },
+  ]);
+  for (const [off, on] of [
+    [0, 1],
+    [3, 2],
+    [4, 5],
+  ]) {
+    expect(JSON.stringify(inputs[off])).not.toContain('"note":');
+    expect(JSON.stringify(inputs[on])).toContain('"note":');
+    expect(inputs[off].nextMorning).toEqual(inputs[on].nextMorning);
+    expect(inputs[off].training).toEqual(inputs[on].training);
+  }
+  expect(inputs[1].experiences[0].workouts).toHaveLength(2);
+  expect(inputs[2].laterCheckIn?.updatedLocalTime).toBe("16:20");
+  expect(inputs[2].reference.scoresOutOfFive).toBeNull();
+  expect(inputs[5].reference.previousSevenDays).toBeNull();
+  expect(inputs[5].training).toBeNull();
+  expect(inputs[5].similarMornings).toBe(1);
+  expect(inputs[5].experiences[0].workouts[0].note).toContain("Napisz");
 });
