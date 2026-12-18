@@ -1,10 +1,10 @@
 # Déjà Vu handoff
 
-## Active work · v6.0.5 · Local privacy settings
+## Active work · v6.0.7 · Prepare for a personal trial
 
-The [privacy panel](../../README.md#ai-report-privacy-on-iphone) is available under Mac connection after pairing. Check persistence after a restart and both withdrawal paths on iPhone. No rebuild is needed. The [roadmap](../plan/roadmap.md#implementation-sequence) records offline checks. Next, v6.0.6 connects Daily to the same snapshot and permissions. Keep the local report visible and discard stale results. Do not treat preview choices as authorization for a personal trial.
+[v6.0.6](../plan/roadmap.md#implementation-sequence) passed offline. The mobile client used temporary HTTPS credentials, fictional evidence and a simulated Sol response. [Daily](../../README.md#morning-report-integration) remains local by default. Keep both report flags off. No personal transfer or paid run has been authorized. The old comparison CLI was retired.
 
-v6.0.4 passed offline with a simulated provider. [Cited prose](../adr/0015-report-writing.md#cited-prose) needs a separately approved fictional trial to measure false rejections and missed errors. The comparison CLI was retired after model selection. Keep [live reports](../../README.md#private-report-endpoint) disabled.
+Before any personal trial, finish [transport and retention checks](../adr/0019-private-ai-reports.md#transport-and-storage), test [privacy preferences](../../README.md#ai-report-privacy-on-iphone) on device and obtain separate explicit authorization. Preview preferences do not carry over. The new cited prompt has not had a paid fictional evaluation. Inspect **Report → DailySummary** stories for the gated states. History across launches belongs to v6.1.
 
 Filip approved the compact layout. [Daily](../../deja-vu-app/src/recall/DailySummary.tsx) keeps a short count summary with sparse data. [Joint observations](../adr/0011-daily-report.md#training-and-the-next-morning) can now describe HRV direction and feeling rested together. Review Report → DailySummary → Shared Comparisons in Storybook. The fictional example has six shared pairs and seven HRV pairs.
 

@@ -8,8 +8,11 @@ export function privateOrigin(value: string) {
   }
 }
 
-export function preferenceKey(tokenKey: string) {
-  return "reportConsent.v1." + tokenKey;
+// A preview choice never grants permission to transfer data.
+export const reportsEnabled =
+  process.env.EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED === "true";
+export function preferenceKey(tokenKey: string, live = reportsEnabled) {
+  return (live ? "reportConsent.live.v1." : "reportConsent.v1.") + tokenKey;
 }
 
 export function tokenKey(origin: string) {

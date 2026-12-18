@@ -159,7 +159,10 @@ async function uniqueWorkouts(start: number, now: Date) {
   return [...unique.values()];
 }
 
-export type WorkoutSummaries = Map<number, { id: string; label: string }[]>;
+export type WorkoutSummaries = Map<
+  number,
+  { id: string; label: string; activity: string; start: number }[]
+>;
 
 // Read only enough metadata for collapsed cards, without querying HR or power.
 export async function workoutSummaries(
@@ -178,13 +181,12 @@ export async function workoutSummaries(
     for (const w of batch) {
       const date = new Date(w.startDate).setHours(0, 0, 0, 0);
       const group = days.get(date) ?? [];
+      const activity = activityName(w.workoutActivityType);
       group.push({
         id: w.uuid,
-        label:
-          activityName(w.workoutActivityType) +
-          " · " +
-          Math.round(w.duration.quantity / 60) +
-          " min",
+        start: +w.startDate,
+        activity,
+        label: activity + " · " + Math.round(w.duration.quantity / 60) + " min",
       });
       days.set(date, group);
     }

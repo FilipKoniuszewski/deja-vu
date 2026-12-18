@@ -1,3 +1,6 @@
+import { createReportSession } from "../../../../deja-vu-app/src/recall/reportSession";
+import { saveConsent } from "../../../../deja-vu-app/src/pairing/privacy";
+import { tokenKey } from "../../../../deja-vu-app/src/pairing/origin";
 import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -185,13 +188,46 @@ subjectAltName=IP:127.0.0.1
       expect((await post("bad")).status).toBe(401);
       expect(calls).toBe(0);
       const token = store.pair(store.issueCode())!;
-      const response = await post(token);
-      expect(response.status).toBe(200);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      expect(await response.json()).toMatchObject({
-        id,
-        sources: ["sleep", "matches", "difficulty"],
-      });
+      const origin = "https://127.0.0.1:" + reports.port;
+      const items = new Map([[tokenKey(origin), token]]);
+      const vault = {
+        read: async (key: string) => items.get(key) ?? null,
+        save: async (key: string, value: string) => {
+          items.set(key, value);
+        },
+        remove: async (key: string) => {
+          items.delete(key);
+        },
+      };
+      await saveConsent(origin, vault, payload.consent);
+      const cacheControl: (string | null)[] = [];
+      const session = createReportSession(
+        origin,
+        vault,
+        async (url, init) => {
+          const response = await fetch(url, { ...init, tls: { ca: cert } });
+          cacheControl.push(response.headers.get("cache-control"));
+          return response;
+        },
+        () => id,
+      );
+      const run = () =>
+        session.run({
+          date: Date.now(),
+          mode: "automatic",
+          signal: new AbortController().signal,
+          current: () => true,
+          loading: () => {},
+          build: async () => ({
+            identity: "fixture",
+            context: payload.context,
+          }),
+        });
+      const first = await run();
+      expect(first?.status).toBe("ready");
+      expect(first?.text).toContain("5 of 8 rated hard workouts");
+      expect(cacheControl).toEqual(["no-store"]);
+      expect(await run()).toEqual(first);
       expect((await post(token)).status).toBe(409);
       store.revokeAll();
       expect((await post(token)).status).toBe(401);

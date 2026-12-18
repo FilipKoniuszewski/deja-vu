@@ -450,7 +450,7 @@ flowchart TD
   Validate -->|No| Local
 ```
 
-[The endpoint](../../README.md#private-report-endpoint) is off by default. The phone does not send reports. The diagram shows the offline integration test with temporary storage.
+[The endpoint](../../README.md#private-report-endpoint) is off by default. The default mobile configuration keeps reports local. The diagram shows the offline integration test with temporary storage.
 
 ## v6.0.5 · Local report permissions
 
@@ -470,3 +470,26 @@ flowchart TD
 ```
 
 [Privacy settings](../../README.md#ai-report-privacy-on-iphone) write only to device Keychain. No report request is sent. A failed write shows a retry action because the previous choice can remain stored.
+
+## v6.0.6 · Gated Daily report
+
+```mermaid
+flowchart TD
+  Daily[Today in foreground] --> Local[Show local observations and controls]
+  Daily --> Allowed{Live mode, paired Mac and report permission?}
+  Allowed -->|No| Local
+  Allowed -->|Yes| Ready{Saved or skipped and same snapshot ready?}
+  Ready -->|No| Local
+  Ready -->|Yes| Context[Cached Daily groups, complete weekly load if available and permitted experiences]
+  Context --> Cache{Same verified report in memory?}
+  Cache -->|Yes| Show[Show narrative with optional local disclosure]
+  Cache -->|No| Attempt{Automatic attempt allowed or manual request?}
+  Attempt -->|No| Local
+  Attempt -->|Yes| Private[HTTPS POST /v1/reports]
+  Private --> Current{BFF validation, request ID, counts, snapshot and permissions still valid?}
+  Current -->|No| Local
+  Current -->|Yes| Show
+  Show -->|Check-in edited| Local
+```
+
+The [session](../../deja-vu-app/src/recall/reportSession.ts) sends only the request envelope and V2 context. The default configuration leaves transfers disabled. The loopback test uses fictional data and a simulated provider.

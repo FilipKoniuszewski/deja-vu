@@ -1,0 +1,165 @@
+import { expect, test } from "bun:test";
+import { createReportSession } from "../reportSession";
+import { tokenKey } from "../../pairing/origin";
+import { saveConsent, off } from "../../pairing/privacy";
+import { noteTrialContext } from "../../../scripts/reportNotes";
+
+const address = "https://fictional.local:3443";
+const date = new Date().setHours(0, 0, 0, 0);
+const consent = { reports: true, notes: false };
+const report =
+  "You logged 6 h 5 min of sleep.\n\nYou had 8 similar mornings. You found 5 of 8 rated hard workouts across 7 days harder than expected.";
+const shown = report.replace("You had 8 similar mornings. ", "");
+const answer = (id) => ({
+  id,
+  report,
+  sources: ["sleep", "matches", "difficulty"],
+});
+async function setup() {
+  const values = new Map([[tokenKey(address), "a".repeat(64)]]);
+  const vault = {
+    read: async (k) => values.get(k) ?? null,
+    save: async (k, v) => values.set(k, v),
+    remove: async (k) => values.delete(k),
+  };
+  await saveConsent(address, vault, consent);
+  const calls = [];
+  const config = {
+    identity: "private identifier",
+    status: 200,
+    valid: true,
+    reply: answer,
+  };
+  const send = async (url, init) => {
+    const payload = JSON.parse(init.body);
+    calls.push({ url, init, payload });
+    await config.wait?.();
+    if (!config.status) throw Error("offline");
+    return {
+      status: config.status,
+      json: async () => config.reply(payload.id),
+    };
+  };
+  const create = () =>
+    createReportSession(address, vault, send, () => crypto.randomUUID());
+  let session = create();
+  const run = (opts = {}) =>
+    session.run({
+      date,
+      mode: "automatic",
+      signal: new AbortController().signal,
+      current: () => config.valid,
+      loading: () => {},
+      build: async (consent) => ({
+        identity: config.identity,
+        context: noteTrialContext("twoSessions", consent.notes),
+      }),
+      ...opts,
+    });
+  return {
+    run,
+    values,
+    vault,
+    calls,
+    config,
+    restart: () => {
+      session = create();
+    },
+    clear: session.clear,
+  };
+}
+test("a current report is reused, an edit requires manual regeneration and restart never resends automatically", async () => {
+  const { run, values, calls, config, restart } = await setup();
+  expect(await run()).toEqual({ status: "ready", text: shown });
+  expect((await run()).text).toBe(shown);
+  expect(calls).toHaveLength(1);
+  const { init, url, payload } = calls[0];
+  expect(url).toBe(address + "/v1/reports");
+  expect(init).toMatchObject({
+    method: "POST",
+    redirect: "error",
+    credentials: "omit",
+    headers: { Authorization: "Bearer " + "a".repeat(64) },
+  });
+  expect(Object.keys(payload).sort()).toEqual([
+    "consent",
+    "context",
+    "day",
+    "id",
+    "mode",
+  ]);
+  expect(init.body).not.toMatch(
+    /private identifier|localDates|localWorkouts|"note"/,
+  );
+  expect(JSON.stringify([...values])).not.toContain("logged");
+  config.identity = "edited";
+  expect(await run()).toEqual({ status: "changed" });
+  expect((await run({ mode: "manual" })).text).toBe(shown);
+  expect(calls[1].payload.mode).toBe("manual");
+  expect(calls[1].payload.id).not.toBe(payload.id);
+  restart();
+  expect(await run()).toEqual({ status: "changed" });
+  expect(calls).toHaveLength(2);
+});
+test("an unreachable server retries only on reopening, with the original id", async () => {
+  const { run, config, calls, restart } = await setup();
+  config.status = 0;
+  expect((await run()).status).toBe("offline");
+  expect(calls).toHaveLength(1);
+  restart();
+  config.status = 200;
+  expect((await run()).status).toBe("ready");
+  expect(calls[0].payload.id).toBe(calls[1].payload.id);
+});
+test("ignore stale, aborted, mismatched and malformed responses", async () => {
+  for (const mode of ["edit", "abort", "wrong id", "bad format", "withdraw"]) {
+    const { run, config, clear } = await setup();
+    const controller = new AbortController();
+    config.wait = () => {
+      if (mode === "edit") config.valid = false;
+      if (mode === "abort") controller.abort();
+      if (mode === "withdraw") clear();
+    };
+    if (mode === "wrong id") config.reply = () => answer("wrong");
+    if (mode === "bad format")
+      config.reply = (id) => ({ ...answer(id), report: "only one paragraph" });
+    const value = await run({ signal: controller.signal });
+    expect(value?.text).toBeUndefined();
+  }
+});
+test("no requests for history, missing evidence, disabled reports or missing pairing", async () => {
+  const { run, calls, vault, values } = await setup();
+  await run({ date: date - 86400000 });
+  await run({ build: async () => null });
+  values.delete(tokenKey(address));
+  await run();
+  values.set(tokenKey(address), "b".repeat(64));
+  await saveConsent(address, vault, off);
+  await run();
+  expect(calls).toHaveLength(0);
+});
+test("server limits and failed validation keep local copy, revocation clears credentials", async () => {
+  for (const [status, expected] of [
+    [429, "limit"],
+    [502, "rejected"],
+    [401, undefined],
+  ]) {
+    const { run, config, values, calls } = await setup();
+    config.status = status;
+    expect((await run())?.status).toBe(expected);
+    if (status === 401) expect(values.has(tokenKey(address))).toBe(false);
+    await run();
+    expect(calls).toHaveLength(1);
+  }
+});
+
+test("a stale count or a source missing from the response keeps the local summary", async () => {
+  for (const bad of [
+    { report: report.replace("8 similar", "9 similar") },
+    { sources: ["sleep", "matches", "difficulty", "overlap"] },
+  ]) {
+    const { run, config } = await setup();
+    config.reply = (id) => ({ ...answer(id), ...bad });
+    expect(await run()).toEqual({ status: "rejected" });
+  }
+});

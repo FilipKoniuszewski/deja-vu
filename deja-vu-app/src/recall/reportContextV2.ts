@@ -24,9 +24,32 @@ function localTime(timestamp: number) {
     .join(":");
 }
 
-// Offline builder. Inputs must come from the same fixed snapshot. Only context
+// Inputs must come from the same fixed snapshot. Only context
 // is writer input. All lookup maps stay on the device.
 export function reportContextV2(input: Input, consent: Consent) {
+  return extendContext(input, consent, (scores) =>
+    reportContext({
+      ...input,
+      scores,
+      week: input.week?.complete ? input.week : null,
+    }),
+  );
+}
+
+type ExperienceInput = Pick<Input, "matches" | "entries"> & {
+  reference: { date: number };
+  sessions?: readonly Pick<
+    NonNullable<Input["sessions"]>[number],
+    "id" | "activity" | "start" | "rating" | "note"
+  >[];
+};
+export function extendContext(
+  input: ExperienceInput,
+  consent: Consent,
+  build: (
+    scores: ReadonlyMap<number, ReturnType<typeof ratings>>,
+  ) => ReturnType<typeof reportContext>,
+) {
   if (consent.reports !== true || !input.matches.length) return null;
   const includeNotes = consent.notes === true;
   const today = input.reference.date;
@@ -71,11 +94,7 @@ export function reportContextV2(input: Input, consent: Consent) {
     }
   }
 
-  const { context: base, localDates } = reportContext({
-    ...input,
-    scores,
-    week: input.week?.complete ? input.week : null,
-  });
+  const { context: base, localDates } = build(scores);
   const sparse =
     !base.training && !base.nextMorning.hrv && !base.nextMorning.ratings.length;
   const localWorkouts = new Map<string, string>();
@@ -137,6 +156,7 @@ export function reportContextV2(input: Input, consent: Consent) {
     version: 2 as const,
     reference: {
       ...base.reference,
+      scoresOutOfFive: scores.get(today) ?? null,
       ...note(mornings.get(today) ?? {}, includeNotes),
     },
     ...(laterCheckIn && { laterCheckIn }),

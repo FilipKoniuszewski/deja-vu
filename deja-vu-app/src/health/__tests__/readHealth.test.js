@@ -441,8 +441,18 @@ test("initial morning ranking and collapsed summaries never read individual work
     new AbortController().signal,
   );
   expect(summaries.get(+yesterday)).toEqual([
-    { id: "summary", label: "Cycling · 60 min" },
-    { id: "summary-run", label: "Running · 60 min" },
+    {
+      id: "summary",
+      start: +ride.startDate,
+      activity: "Cycling",
+      label: "Cycling · 60 min",
+    },
+    {
+      id: "summary-run",
+      start: +session("summary-run", 10, 37).startDate,
+      activity: "Running",
+      label: "Running · 60 min",
+    },
   ]);
   expect(ride.getStatistic).not.toHaveBeenCalled();
   expect(

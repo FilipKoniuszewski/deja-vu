@@ -83,3 +83,18 @@ test("unknown stored settings stay off and storage failures are reported", async
     saveConsent(address, { ...vault, remove: fail }, off),
   ).rejects.toThrow();
 });
+
+test("preview and live permissions never cross pairing boundaries", async () => {
+  const { preferenceKey, tokenKey } = await import("../origin");
+  const { values, run } = setup();
+  const key = tokenKey(address);
+  const preview = preferenceKey(key, false);
+  const live = preferenceKey(key, true);
+  expect(live).not.toBe(preview);
+  for (const action of ["pair", "forget"]) {
+    values.set(preview, "notes");
+    values.set(live, "summaries");
+    await run(action);
+    expect(values.has(live) || values.has(preview)).toBe(false);
+  }
+});

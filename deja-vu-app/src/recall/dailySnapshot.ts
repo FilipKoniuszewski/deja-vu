@@ -1,0 +1,123 @@
+import {
+  readFeedback,
+  readMorning,
+  feedbackRevision,
+  morningRevision,
+} from "../checkin/store";
+import { localDay, type Entry } from "../checkin/morning";
+import { shiftDay } from "../health/dayNavigation";
+import { zoneRevision } from "../health/zoneStore";
+import type { RecentLoad } from "../health/recentLoad";
+import type { Consent } from "../pairing/privacy";
+import { dailyReportContext, type SavedSearch } from "./dailyReport";
+import { extendContext } from "./reportContextV2";
+import { savedRating, type SessionOutcome } from "./trainingSummary";
+
+export type Snapshot = {
+  day: Parameters<typeof dailyReportContext>[0];
+  entry: SavedSearch;
+  result: NonNullable<SavedSearch["final"]>;
+  feedback: number;
+  week: RecentLoad["week"] | null;
+};
+
+export function currentSnapshot({ day, entry, result, feedback }: Snapshot) {
+  return (
+    entry.version === morningRevision() + "-" + zoneRevision() &&
+    feedback === feedbackRevision() &&
+    (entry.final ?? entry.search.result) === result &&
+    localDay(new Date(day.date)) === localDay(new Date())
+  );
+}
+
+async function batches<T>(
+  items: T[],
+  signal: AbortSignal,
+  read: (item: T) => Promise<void>,
+) {
+  for (let i = 0; i < items.length; i += 8) {
+    if (signal.aborted) return;
+    await Promise.all(items.slice(i, i + 8).map(read));
+  }
+}
+
+// Reuse the selected Daily groups. Workout summaries do not classify unrated sessions.
+export async function dailySnapshot(
+  snapshot: Snapshot,
+  consent: Consent,
+  signal: AbortSignal,
+) {
+  const { day, entry, result, week } = snapshot;
+  const summaries = entry.summaries;
+  const stale = () => signal.aborted || !currentSnapshot(snapshot);
+  if (
+    !consent.reports ||
+    !summaries ||
+    stale() ||
+    entry.personal?.incomplete ||
+    entry.training?.incomplete
+  )
+    return null;
+  const base = dailyReportContext(
+    day,
+    entry.version,
+    week?.complete ? week : null,
+    entry,
+  );
+  if (!base) return null;
+  const today = await readMorning(localDay(new Date(day.date)));
+  if (!today || stale()) return null;
+  const entries = new Map<number, Entry>([[day.date, today]]);
+  const { training, nextMorning } = base.context;
+  const sparse = !training && !nextMorning.hrv && !nextMorning.ratings.length;
+  const sessions: Pick<
+    SessionOutcome,
+    "id" | "activity" | "start" | "rating" | "note"
+  >[] = [];
+  if (sparse || consent.notes) {
+    const dates = new Set<number>();
+    for (const { date } of result.matches) {
+      dates.add(date);
+      const after = shiftDay(date, 1);
+      if (after < day.date) dates.add(after);
+    }
+    await batches([...dates], signal, async (date) => {
+      const entry = await readMorning(localDay(new Date(date)));
+      if (entry) entries.set(date, entry);
+    });
+    const workouts = result.matches.flatMap(
+      ({ date }) => summaries.get(date) ?? [],
+    );
+    await batches(workouts, signal, async ({ id, activity, start }) => {
+      const feedback = await readFeedback(id);
+      sessions.push({
+        id,
+        activity,
+        start,
+        rating: savedRating(feedback),
+        note:
+          consent.notes && feedback?.status === "saved"
+            ? feedback.note
+            : undefined,
+      });
+    });
+  }
+  if (stale()) return null;
+  sessions.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+  const data = extendContext(
+    { reference: day, matches: result.matches, entries, sessions },
+    consent,
+    () => base,
+  );
+  if (!data) return null;
+  // Identifiers stay local, including when two different match sets yield equal counts.
+  return {
+    context: data.context,
+    identity: JSON.stringify([
+      today.status === "saved" ? today.updatedAt : "skip",
+      [...data.localDates],
+      [...data.localWorkouts],
+      data.context,
+    ]),
+  };
+}

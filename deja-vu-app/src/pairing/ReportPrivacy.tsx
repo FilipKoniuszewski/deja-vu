@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { colors } from "../colors";
+import { reportsEnabled } from "./origin";
 import type { Consent } from "./privacy";
 
 export type PrivacyState = {
@@ -46,7 +47,9 @@ export function ReportPrivacy({ value, error, busy, change, retry }: Props) {
         AI report privacy
       </Text>
       <Text style={s.notice}>
-        Preview only. No data leaves this iPhone for AI reports.
+        {reportsEnabled
+          ? "Reports use OpenAI through your paired Mac. You can turn sharing off at any time."
+          : "Preview only. No data leaves this iPhone for AI reports."}
       </Text>
       {setting(
         "reports",

@@ -304,9 +304,11 @@ export function dailyReportContext(
   day: Day,
   version: string,
   week: ReportContextInput["week"],
+  expected?: SavedSearch,
 ) {
   const entry = saved.get(day);
-  if (!entry || entry.version !== version) return null;
+  if (!entry || entry.version !== version || (expected && entry !== expected))
+    return null;
   const result = entry.final ?? entry.search.result;
   if (!result?.matches.length) return null;
   const { selected, loads, personal, training } = dailyInputs(

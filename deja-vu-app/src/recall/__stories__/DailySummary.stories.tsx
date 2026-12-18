@@ -97,3 +97,29 @@ export const SharedComparisons: Story = {
     },
   },
 };
+
+export const Generating: Story = {
+  args: { ...Local.args, ai: { status: "loading", regenerate: () => {} } },
+};
+export const AIReport: Story = {
+  args: {
+    ...Local.args,
+    ai: {
+      status: "ready",
+      text: "You logged 6 h 5 min of sleep. Your energy was low despite strong motivation.\n\nYou found 2 of 3 rated hard workouts harder than expected. You felt less rested on 4 of 4 paired mornings after multiple-workout days.",
+      regenerate: () => {},
+    },
+  },
+};
+export const Edited: Story = {
+  args: { ...Local.args, ai: { status: "changed", regenerate: () => {} } },
+};
+export const Offline: Story = {
+  args: { ...Local.args, ai: { status: "offline", regenerate: () => {} } },
+};
+export const Rejected: Story = {
+  args: { ...Local.args, ai: { status: "rejected", regenerate: () => {} } },
+};
+export const LimitReached: Story = {
+  args: { ...Local.args, ai: { status: "limit", regenerate: () => {} } },
+};

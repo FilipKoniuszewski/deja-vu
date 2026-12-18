@@ -1,3 +1,4 @@
+import { changeAccess } from "./access";
 import { privateOrigin, tokenKey, preferenceKey } from "./origin";
 type Send = (
   url: string,
@@ -18,6 +19,18 @@ export type Vault = {
 };
 
 export { privateOrigin } from "./origin";
+
+async function clearPermissions(vault: Vault, key: string) {
+  await vault.remove(preferenceKey(key, true));
+  await vault.remove(preferenceKey(key, false));
+}
+
+export async function forget(vault: Vault, key: string) {
+  await changeAccess(async () => {
+    await clearPermissions(vault, key);
+    await vault.remove(key);
+  });
+}
 
 export type Action = "load" | "pair" | "check" | "forget";
 export type State =
@@ -46,8 +59,7 @@ export async function connect(
   let token: string | null;
   try {
     if (action === "forget") {
-      await vault.remove(preferenceKey(key));
-      await vault.remove(key);
+      await forget(vault, key);
       return "empty";
     }
     token = await vault.read(key);
@@ -84,8 +96,7 @@ export async function connect(
     if (response.status === 401) {
       if (pairing) return "rejected";
       try {
-        await vault.remove(preferenceKey(key));
-        await vault.remove(key);
+        await forget(vault, key);
       } catch {
         return "storage";
       }
@@ -101,8 +112,11 @@ export async function connect(
     )
       return "offline";
     try {
-      await vault.remove(preferenceKey(key));
-      await vault.save(key, result.token);
+      const token = result.token;
+      await changeAccess(async () => {
+        await clearPermissions(vault, key);
+        await vault.save(key, token);
+      });
     } catch {
       return "unsaved";
     }

@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AppState, Platform } from "react-native";
+import { uuid } from "expo-modules-core";
+import { fetch } from "expo/fetch";
+import { vault } from "../pairing/vault";
+import { reportsEnabled } from "../pairing/origin";
+import {
+  accessBlocked,
+  accessRevision,
+  subscribeAccess,
+} from "../pairing/access";
+import { dailySnapshot, currentSnapshot, type Snapshot } from "./dailySnapshot";
+import { createReportSession, type ReportView } from "./reportSession";
+
+const address = process.env.EXPO_PUBLIC_PRIVATE_BFF_URL;
+const session =
+  reportsEnabled && address && Platform.OS === "ios"
+    ? createReportSession(address, vault, fetch, uuid.v4)
+    : null;
+if (session) subscribeAccess(session.clear);
+const foreground = () => AppState.currentState === "active";
+function subscribeForeground(callback: () => void) {
+  if (!session) return () => {};
+  const subscription = AppState.addEventListener("change", callback);
+  return () => subscription.remove();
+}
+
+export function useDailyAI(snapshot: Snapshot | null) {
+  const access = useSyncExternalStore(subscribeAccess, accessRevision);
+  const visible = useSyncExternalStore(subscribeForeground, foreground);
+  const [state, setState] = useState<{
+    snapshot: Snapshot;
+    access: number;
+    view: ReportView;
+  }>();
+  const [manual, setManual] = useState<{
+    snapshot: Snapshot;
+    access: number;
+  }>();
+  const consumed = useRef<typeof manual>(undefined);
+  useEffect(() => {
+    if (!session || !snapshot || !visible || accessBlocked()) {
+      setState(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    const current = () =>
+      !controller.signal.aborted &&
+      foreground() &&
+      access === accessRevision() &&
+      !accessBlocked() &&
+      currentSnapshot(snapshot);
+    const update = (view?: ReportView) => {
+      if (current()) setState(view ? { view, snapshot, access } : undefined);
+    };
+    const timer = setTimeout(() => {
+      if (!current()) return;
+      const requested =
+        manual?.snapshot === snapshot &&
+        manual.access === access &&
+        consumed.current !== manual;
+      consumed.current = manual;
+      void session
+        .run({
+          date: snapshot.day.date,
+          mode: requested ? "manual" : "automatic",
+          current,
+          signal: controller.signal,
+          build: (consent) =>
+            dailySnapshot(snapshot, consent, controller.signal),
+          loading: () => update({ status: "loading" }),
+        })
+        .then(update);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [snapshot, access, visible, manual]);
+  if (
+    !snapshot ||
+    !visible ||
+    state?.snapshot !== snapshot ||
+    state.access !== access
+  )
+    return;
+  return { ...state.view, regenerate: () => setManual({ snapshot, access }) };
+}

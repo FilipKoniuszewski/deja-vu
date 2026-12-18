@@ -190,9 +190,15 @@ After pairing, open **Mac connection → AI report privacy**. Both switches star
 
 Forgetting the Mac or detecting a revoked token clears these preferences. Changing either switch preserves pairing and existing records. No native rebuild is required for a development client that already has SecureStore.
 
+### Morning Report integration
+
+The default build keeps Daily local. Inspect **Report → DailySummary** in Storybook for fictional AI, loading, edit, limit and failure states. In the gated flow, today’s active Daily waits for a check-in or **Skip for today** and the matching weekly load snapshot. A late check-in stays separate. Local observations remain available during generation. A verified narrative offers **View local summary** when there are local observations to reveal. Counts, HRV controls and Explore stay in place.
+
+After an edit, **Regenerate AI report** requests a new version. Identical snapshots reuse the last report in memory. Relaunching clears the narrative. Keychain retains the local day, request ID and automatic retry status. An unreachable server can be retried on reopening Daily with the same ID. The [mobile session tests](deja-vu-app/src/recall/__tests__/reportSession.test.js) run without OpenAI.
+
 ### Private report endpoint
 
-The optional HTTPS route `POST /v1/reports` is unavailable by default. Keep `PRIVATE_REPORTS_ENABLED` unset. Setting it to `true` with a server-side OpenAI key enables potentially paid calls. [Transfer requirements](doc/adr/0019-private-ai-reports.md#transport-and-storage) and explicit authorization still apply. The iPhone does not call this route yet.
+The optional HTTPS route `POST /v1/reports` is unavailable by default. Keep `PRIVATE_REPORTS_ENABLED` unset. Setting it to `true` with a server-side OpenAI key enables potentially paid calls. [Transfer requirements](doc/adr/0019-private-ai-reports.md#transport-and-storage) and explicit authorization still apply. Keep the independent Expo flag `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED` unset as well. Preview preferences never grant transfer permission. Live mode requires fresh choices for the paired Mac.
 
 The [request contract](deja-vu-bff/src/private/context.ts) takes a paired bearer token and up to 64 KiB of JSON. Provide a random UUID `id` reused on retry, `mode` (`automatic` or `manual`), local `day` (YYYY-MM-DD), `consent` (reports and notes) and only the V2 `context`. Keep lookup maps on device. The client must omit notes without permission. The BFF rejects inconsistent input before calling the provider.
 

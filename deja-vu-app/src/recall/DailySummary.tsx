@@ -11,6 +11,7 @@ import { Chevron } from "../Chevron";
 import { colors as c } from "../colors";
 import { Skeleton } from "../Skeleton";
 import { BaselineValues } from "./BaselineComparison";
+import type { ReportView } from "./reportSession";
 import type { DailyPreview } from "./dailyReport";
 import { useReportMotion } from "./ReportControls";
 
@@ -88,13 +89,19 @@ function Observation({ title, body }: { title: string; body: string }) {
 export function DailySummary({
   preview,
   failed,
+  ai,
 }: {
+  ai?: ReportView & { regenerate: () => void };
   preview?: DailyPreview;
   failed: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
   const loading = !preview && !failed;
-  const hasObservations = !!(preview?.training || preview?.recovery);
+  const local = !!(preview?.training || preview?.recovery);
+  const [disclosed, disclose] = useState<string>();
+  const expanded = !!ai?.text && disclosed === ai.text;
+  const showLocal = !ai?.text || expanded;
+  const hasObservations = !!ai?.text || local;
   const [context, showContext] = useState(false);
   const metric = preview?.nextVsPrior
     ? "HRV vs. your average"
@@ -135,14 +142,63 @@ export function DailySummary({
               )}
             </View>
           )}
-          {preview?.training && (
+          {ai?.text && (
+            <View style={{ marginTop: 14, gap: 6 }}>
+              <Text style={s.caption}>AI report</Text>
+              <Text style={s.observation}>{ai.text}</Text>
+              {local && (
+                <Pressable
+                  style={s.action}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  onPress={() => {
+                    animate();
+                    disclose(expanded ? undefined : ai.text);
+                  }}
+                >
+                  <Text style={s.actionText}>
+                    {expanded ? "Hide local summary" : "View local summary"}
+                  </Text>
+                  <Chevron expanded={expanded} />
+                </Pressable>
+              )}
+            </View>
+          )}
+          {showLocal && preview?.training && (
             <View style={{ marginTop: 14 }}>
               <Observation title="Training" body={preview.training} />
             </View>
           )}
-          {preview?.recovery && (
+          {showLocal && preview?.recovery && (
             <View style={{ marginTop: 14 }}>
               <Observation title="The next morning" body={preview.recovery} />
+            </View>
+          )}
+          {ai && ai.status !== "ready" && (
+            <View style={{ marginTop: 12 }}>
+              <Text accessibilityLiveRegion="polite" style={s.note}>
+                {
+                  {
+                    loading: "Writing your AI report…",
+                    changed: "No current AI report for this view.",
+                    offline:
+                      "AI report unavailable. Showing your local summary.",
+                    rejected:
+                      "Couldn’t verify an AI report. Showing your local summary.",
+                    limit:
+                      "AI report limit reached. Showing your local summary.",
+                  }[ai.status]
+                }
+              </Text>
+              {ai.status !== "loading" && ai.status !== "limit" && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={s.action}
+                  onPress={ai.regenerate}
+                >
+                  <Text style={s.actionText}>Regenerate AI report</Text>
+                </Pressable>
+              )}
             </View>
           )}
           {preview?.averageHrv && (
@@ -204,6 +260,13 @@ export function DailySummary({
 }
 
 const s = StyleSheet.create({
+  action: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44 },
+  actionText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: c.easier,
+    flexShrink: 1,
+  },
   coverage: {
     flexDirection: "row",
     alignItems: "baseline",

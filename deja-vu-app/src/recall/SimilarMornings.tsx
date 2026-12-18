@@ -1,5 +1,7 @@
 import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
+import { useDailyAI } from "./useDailyAI";
+import type { Snapshot } from "./dailySnapshot";
 import { DailySummary } from "./DailySummary";
 import { minimumPairedDays } from "./trainingSummary";
 import { HrvByLoad, HrvByLoadSkeleton } from "./HrvByLoad";
@@ -163,6 +165,7 @@ export function SimilarMornings({
   const version = sheetVersion ?? revision;
   const today = useToday() === localDay(new Date(day.date));
   const [loadsPending, setLoadsPending] = useState(false);
+  const [settled, setSettled] = useState<Omit<Snapshot, "week">>();
   const [preview, setPreview] = useState<DailyPreview>();
   const [attempt, retry] = useState(0);
   const cache = useRef<WorkoutCache>(new Map());
@@ -353,10 +356,25 @@ export function SimilarMornings({
       ? dailyTraining(entry, day.date, signal).then(update)
       : Promise.resolve();
     Promise.allSettled([recovery, training])
-      .then(async () => {
+      .then(async (reads) => {
         if (!summaries || signal.aborted) return;
         await dailyRecoveryLoads(entry, day.date, signal);
         update();
+        if (
+          !signal.aborted &&
+          reads.every((read) => read.status === "fulfilled") &&
+          entry.summaries === summaries &&
+          entry.training?.result === result &&
+          entry.training.revision === feedback
+        )
+          setSettled((previous) =>
+            previous?.entry === entry &&
+            previous.day === day &&
+            previous.result === result &&
+            previous.feedback === feedback
+              ? previous
+              : { day, entry, result, feedback },
+          );
       })
       .catch(() => {})
       .finally(() => {
@@ -366,7 +384,7 @@ export function SimilarMornings({
   }, [
     active,
     today,
-    day.date,
+    day,
     result,
     summaries,
     busy,
@@ -375,6 +393,37 @@ export function SimilarMornings({
     feedback,
     revision,
   ]);
+
+  const snapshot = useMemo(() => {
+    if (
+      !settled ||
+      !active ||
+      !today ||
+      open ||
+      failed ||
+      busy ||
+      load === undefined ||
+      settled.day !== day ||
+      settled.result !== result ||
+      settled.entry.version !== revision ||
+      settled.feedback !== feedback
+    )
+      return null;
+    return { ...settled, week: load?.week ?? null };
+  }, [
+    settled,
+    active,
+    today,
+    open,
+    failed,
+    busy,
+    load,
+    day,
+    result,
+    revision,
+    feedback,
+  ]);
+  const ai = useDailyAI(snapshot);
 
   if (day.partial || !day.hrv || !day.minutes)
     return (
@@ -455,7 +504,7 @@ export function SimilarMornings({
           <Text accessibilityRole="header" style={s.tag}>
             MORNING REPORT
           </Text>
-          <DailySummary preview={preview} failed={failed} />
+          <DailySummary preview={preview} failed={failed} ai={ai} />
           {preview?.byLoad ? (
             <HrvByLoad groups={preview.byLoad} />
           ) : (

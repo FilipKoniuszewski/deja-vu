@@ -87,7 +87,16 @@ export function loadGroups() {
   const summaries = new Map(
     matches.map(({ date }, i) => [
       date,
-      i % 4 === 3 ? [] : [{ id: "fictional-" + i, label: "Cycling" }],
+      i % 4 === 3
+        ? []
+        : [
+            {
+              id: "fictional-" + i,
+              label: "Cycling",
+              start: date,
+              activity: "Cycling",
+            },
+          ],
     ]),
   );
   return hrvByLoad(report(), summaries, loads) ?? [];

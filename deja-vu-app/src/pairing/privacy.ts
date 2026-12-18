@@ -1,3 +1,4 @@
+import { changeAccess } from "./access";
 import type { Vault } from "./client";
 import { privateOrigin, tokenKey, preferenceKey } from "./origin";
 
@@ -38,6 +39,9 @@ export async function saveConsent(
   value: Consent,
 ) {
   const name = key(address);
-  if (!value.reports) return vault.remove(name);
-  await vault.save(name, value.notes ? "notes" : "summaries");
+  await changeAccess(() =>
+    value.reports
+      ? vault.save(name, value.notes ? "notes" : "summaries")
+      : vault.remove(name),
+  );
 }

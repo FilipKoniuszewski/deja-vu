@@ -1,5 +1,5 @@
 import { fetch } from "expo/fetch";
-import * as SecureStore from "expo-secure-store";
+import {vault} from "./vault";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text } from "react-native";
 import { colors } from "../colors";
@@ -14,14 +14,6 @@ import {
   type Consent,
 } from "./privacy";
 
-const vault = {
-  read: SecureStore.getItemAsync,
-  save: (key: string, value: string) =>
-    SecureStore.setItemAsync(key, value, {
-      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    }),
-  remove: SecureStore.deleteItemAsync,
-};
 export function MacConnection({ address }: { address: string }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>("empty");

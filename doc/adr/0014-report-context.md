@@ -44,11 +44,11 @@ Use only fictional examples in writing trials. Revisit consent, authentication, 
 
 ### Version 2 · Optional notes
 
-The [offline builder](../../deja-vu-app/src/recall/reportContextV2.ts) applies the [consent and scope rules](0019-private-ai-reports.md#consent-and-scope) to a fixed fictional snapshot. It needs a saved or explicitly skipped check-in. A late save or edit contributes only a later update with a local clock time. Incomplete weekly load is omitted.
+The [context builder](../../deja-vu-app/src/recall/reportContextV2.ts) applies the [consent and scope rules](0019-private-ai-reports.md#consent-and-scope) to a fixed snapshot. It needs a saved or explicitly skipped check-in. A late save or edit contributes only a later update with a local clock time. Incomplete weekly load is omitted.
 
 Morning tokens identify matches, check-in tokens distinguish shared entries on adjacent dates and workout tokens identify individual sessions. Only the context is writer input. The three lookup maps remain local. The listed experiences may be a subset of the aggregate sample or belong to another group. Use [individual experiences](0015-report-writing.md#fallback) separately from aggregate claims.
 
-See the [paired note trial](../experiments/ai/note-trial.md). The production Daily adapter for this version remains planned.
+See the [paired note trial](../experiments/ai/note-trial.md). The [Daily adapter](../../deja-vu-app/src/recall/dailySnapshot.ts) extends the cached groups for the same search revision. It reads additional ratings and notes in batches when an individual experience or approved note is needed. It never reclassifies training from partial workout metadata.
 
 ### Acceptance examples
 
