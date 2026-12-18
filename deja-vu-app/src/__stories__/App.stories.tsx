@@ -1,0 +1,63 @@
+import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { screen, userEvent } from "storybook/test";
+import App from "../../App";
+import { resetStore } from "./fictionalHealth";
+
+// The whole app on a fictional athlete. HealthKit and the Keychain are
+// replaced in .storybook/preview.tsx, so every read, match and report uses
+// the app's own code. Check-ins and zone edits stay in memory until the
+// story reloads.
+const meta = {
+  title: "Pages/App",
+  component: App,
+  tags: ["!autodocs"],
+  parameters: {
+    page: true,
+    // Full pages change with every component. Component stories carry the
+    // visual checks.
+    chromatic: { disableSnapshot: true },
+  },
+} satisfies Meta<typeof App>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Opens on today's morning report, as after an earlier read. */
+export const Today: Story = { beforeEach: () => resetStore() };
+/** First launch before the athlete reads Apple Health. */
+export const FirstLaunch: Story = {
+  beforeEach: () => resetStore({ startup: false }),
+};
+/** No saved check-ins, so reports rely on heart data and workouts. */
+export const WithoutCheckIns: Story = {
+  beforeEach: () => resetStore({ checkIns: false }),
+};
+/** Opens today's similar mornings and what happened next. */
+export const SimilarMornings: Story = {
+  beforeEach: () => resetStore(),
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "Explore similar mornings" },
+        { timeout: 15000 },
+      ),
+    );
+    await userEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "What happened next?" },
+        { timeout: 15000 },
+      ),
+    );
+  },
+};
+/** Heart history across ranges, read lazily when the tab opens. */
+export const Trends: Story = {
+  beforeEach: () => resetStore(),
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("tab", { name: "Trends" }, { timeout: 15000 }),
+    );
+  },
+};

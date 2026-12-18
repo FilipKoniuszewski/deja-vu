@@ -26,6 +26,10 @@ bun run build-storybook  # static output in storybook-static/
 - **Scope** is components that receive data through props. Components that read HealthKit or SecureStore directly need a presentational split before they get stories.
 - **Rendering** uses the app palette at iPhone width, reduced motion and a clock fixed at 12 June 2026, so animations show their final state and snapshots stay stable. Expanded states use a `play` function.
 
+### Pages
+
+`Pages/App` renders the whole app on one deterministic fictional athlete for click-through review. `sb.mock` in `.storybook/preview.tsx` replaces HealthKit, SecureStore and the HealthKit support check with files in `__mocks__` next to each module, or at the package root for packages. Package mocks are plain JavaScript because they are served at the package's `.js` path. They reach `src/__stories__/fictionalHealth.ts` through the `@fictional-health` alias. The app's reading, matching and report code runs unchanged. Check-ins and zone edits stay in memory and reset when a page story loads. AI reports keep their default local state. Page stories skip Chromatic snapshots because component stories carry the visual checks.
+
 An on-device Storybook was not chosen. It renders natively but offers weaker documentation and needs a separate app mode.
 
 ## Consequences
@@ -34,8 +38,10 @@ An on-device Storybook was not chosen. It renders natively but offers weaker doc
 
 - States such as read failures, too few pairs and estimated swims can be reviewed without a device or matching history.
 - The static build is ready for Chromatic.
+- The whole app can be explored on fictional data without a device or HealthKit history.
 
 ### Harder
 
 - Web rendering approximates iOS. Fonts, shadows and text layout can differ, so visual changes still need an iPhone check.
+- The fictional history and mocks must follow changes to the HealthKit queries. react-native-web ignores `contentOffset`, so the day pager scrolls to the selected day on mount on the web only.
 - Stories must be kept in step with props. Chromatic will need an account, a project token outside Git and a review of snapshot limits.

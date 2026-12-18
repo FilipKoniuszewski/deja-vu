@@ -22,7 +22,7 @@ The 17 design questions are settled. Follow [ADR 0019](../adr/0019-private-ai-re
 
 ## Component documentation
 
-[Storybook](../adr/0017-storybook-component-docs.md) has 183 stories. The seven components that read HealthKit or SecureStore now delegate rendering to presentational views with stories: check-in cards and forms, HeartButton and HeartDetails, TrendsView, TrainingOutcomesView, the SimilarMornings views and the Overview day views. The containers keep reads, modals and the native day pager, which have no stories. The containers' behavior is unchanged, but check the check-in sheets, zone sheet, trends and Similar mornings on an iPhone. Web Storybook skips `onTextLayout`, so workout notes show no Read more. Chromatic needs Filip's account and a token outside Git. Its free plan includes 5,000 snapshots per month. A full build uses 183 snapshots.
+[Storybook](../adr/0017-storybook-component-docs.md) has 188 stories. The seven components that read HealthKit or SecureStore now delegate rendering to presentational views with stories: check-in cards and forms, HeartButton and HeartDetails, TrendsView, TrainingOutcomesView, the SimilarMornings views and the Overview day views. The containers keep reads, modals and the native day pager. **Pages → App** runs the whole app on a fictional athlete through HealthKit and SecureStore mocks. The containers' behavior is unchanged, but check the check-in sheets, zone sheet, trends and Similar mornings on an iPhone. Web Storybook skips `onTextLayout`, so workout notes show no Read more. Chromatic needs Filip's account and a token outside Git. Its free plan includes 5,000 snapshots per month. A full build uses 183 snapshots because page stories skip them.
 
 ## Boundaries
 

@@ -23,7 +23,6 @@ import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
 import { MorningCheckIn } from "../checkin/MorningCheckIn";
 import { pageAtOffset, workoutIndicator } from "./dayNavigation";
 import { colors } from "../colors";
-import Constants from "expo-constants";
 import {
   memo,
   useEffect,
@@ -35,20 +34,20 @@ import {
 import {
   Animated,
   AppState,
+  Platform,
   Image,
   type ScrollView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import type { readHealth } from "./readHealth";
+import { healthSupported } from "./support";
 import type { Session } from "./workouts";
 
 type Day = NonNullable<Awaited<ReturnType<typeof readHealth>>>["rows"][number];
-const supported =
-  Platform.OS === "ios" && Constants.executionEnvironment !== "storeClient";
+const supported = healthSupported;
 const formatDay = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
@@ -244,6 +243,11 @@ function DayPager({
 }) {
   const pager = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const initialOffset = useRef({ x: current * width, y: 0 }).current;
+  // react-native-web ignores contentOffset, so Storybook pages start on the selected day.
+  useLayoutEffect(() => {
+    if (Platform.OS === "web")
+      pager.current?.scrollTo({ x: initialOffset.x, animated: false });
+  }, [initialOffset]);
   const scrollX = useRef(new Animated.Value(initialOffset.x)).current;
   const trackScroll = useMemo(
     () =>
