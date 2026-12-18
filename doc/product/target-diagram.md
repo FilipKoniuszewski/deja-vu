@@ -49,11 +49,14 @@ flowchart TD
   end
 
   subgraph Optional["Optional semantic search · Separate opt-in"]
-    History -.-> Embed["Embed approved notes with OpenAI"]
+    History -.-> Queue["iPhone SQLite · Track approved changes and deletions"]
+    Queue -.->|New or edited notes| Embed["Embed approved notes with OpenAI"]
+    Queue -.->|Remove deleted records| Index
     Embed -.-> Index[("Qdrant · Filter by athlete and date")]
     Index -.-> Agent["Suggest similar experiences by record ID"]
   end
-  Agent -.-> Match
+  Agent -.-> Recall["Resolve original records separately from ranked matches"]
+  Recall -.-> Detail
 
   subgraph UI["React Native · Explore the evidence"]
     Cards --> Report["You've been here before"]
@@ -93,15 +96,23 @@ After a short night, an athlete opens the morning report. The app finds comparab
 
 Each horizon displays its own sample count. Missing workout data cannot establish rest. Missing follow-up measurements stay visible as gaps. If coverage is too sparse, omit the comparison. These observations describe the athlete's history without attributing cause, predicting performance or prescribing a workout.
 
-## Delivery order
+## Planned storage and delivery
 
-1. **Capture** — Verify sleep sources on device, then add HRV and workouts. Decide on consent, access controls and retention before enabling sync.
-2. **Recall** — Explain morning matches with dates, measurement differences and personal baselines.
-3. **Outcomes** — Add the three follow-up windows and compare recorded actions.
-4. **Longer periods** — Expand to training blocks, race preparation and comebacks.
-5. **Optional semantic search** — Evaluate whether notes improve retrieval. Keep numerical results in code and render cards from templates. No chat or model-written reports.
+Follow the [release plan](../plan/roadmap.md#release-plan) and [storage decision](../adr/0018-sqlite-and-semantic-recall.md).
 
-[Near-term roadmap](../plan/roadmap.md) · [BFF decision](../adr/0002-mobile-bff.md)
+```mermaid
+flowchart LR
+  Phone[iPhone] -->|Approved inputs over HTTPS| BFF[Mac BFF]
+  BFF -->|Pairing and technical usage only| ServerDB[(Mac SQLite)]
+  BFF --> Writer[OpenAI]
+  Writer --> BFF
+  Phone --> Local[Show local summary immediately]
+  BFF --> Validate{Valid, current and permitted?}
+  Validate -->|No| Local
+  Validate -->|Yes| Narrative[Show AI narrative]
+  Narrative -->|View local summary| Local
+  Narrative -->|Validated versions and feedback| LocalDB[(iPhone SQLite)]
+```
 
 ## Optional feedback on future AI reports
 

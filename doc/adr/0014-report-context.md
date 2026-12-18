@@ -14,7 +14,7 @@ The first writing trial needs reproducible evidence for athletes with different 
 
 ## Decision
 
-Use [ReportContextV1](../../deja-vu-app/src/recall/reportContext.ts) as the input for the first writing experiment. The [fictional generator](../../deja-vu-app/scripts/fictionalProfiles.ts) prints both examples as JSON. No model, network, device store or HealthKit access is involved. The app does not invoke this builder.
+Use [ReportContextV1](../../deja-vu-app/src/recall/reportContext.ts) as the input for the first writing experiment. The [fictional generator](../../deja-vu-app/scripts/fictionalProfiles.ts) prints both examples as JSON. No model, network, device store or HealthKit access is involved. The [Daily adapter](../../deja-vu-app/src/recall/dailyReport.ts) can assemble the same contract locally on demand. Only tests exercise the adapter. Rendering Daily never builds or sends a writer request.
 
 From `deja-vu-app` run
 
@@ -36,9 +36,19 @@ A caveat must accompany the claim. Use joint counts for co-occurrence and preser
 
 ### Local sources
 
-Each source token identifies a matched morning within one example. Training repeats a token for multiple rated sessions on a day. Recovery tokens imply the following calendar morning as well. The local date lookup stays outside the JSON. Omit notes, workout identifiers, timestamps and match scores.
+Each source token identifies a matched morning within one example. Training repeats a token for multiple rated sessions on a day. Recovery tokens imply the following calendar morning as well. The local date lookup stays outside the JSON. Version 1 omits notes, workout identifiers, timestamps and match scores.
 
-The context still contains sensitive information if populated from real data. Only the fictional generator is in scope. Revisit consent, authentication, transport, data scope and retention before any personal data leaves the phone.
+The context still contains sensitive information if populated from real data. The adapter uses the cached day and requested revision, the same selected group and the current feedback revision. It accepts a weekly summary from the caller and uses the eligible reference check-in from search. Daily omits resting HR. It cannot infer all classified sessions from rated workouts alone. Unread totals stay unknown.
+
+Only fictional examples may enter the trial command. Revisit consent, authentication, transport, data scope and retention before any personal data leaves the phone.
+
+### Version 2 · Optional notes
+
+The [offline builder](../../deja-vu-app/src/recall/reportContextV2.ts) applies the [consent and scope rules](0019-private-ai-reports.md#consent-and-scope) to a fixed fictional snapshot. It needs a saved or explicitly skipped check-in. A late save or edit contributes only a later update with a local clock time. Incomplete weekly load is omitted.
+
+Morning tokens identify matches, check-in tokens distinguish shared entries on adjacent dates and workout tokens identify individual sessions. Only the context is writer input. The three lookup maps remain local. The listed experiences may be a subset of the aggregate sample or belong to another group. Use [individual experiences](0015-report-writing.md#fallback) separately from aggregate claims.
+
+See the [paired note trial](../experiments/ai/note-trial.md). The production Daily adapter for this version remains planned.
 
 ### Acceptance examples
 
@@ -53,5 +63,5 @@ The context still contains sensitive information if populated from real data. On
 
 ### Harder
 
-- Longer horizons, session-level examples and generated copy remain outside this contract.
+- Longer horizons, session-level examples and generated copy remain outside the v1 contract.
 - Bump the version if field meanings or denominators change.

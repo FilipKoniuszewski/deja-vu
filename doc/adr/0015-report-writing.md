@@ -33,7 +33,9 @@ Describe one useful contrast today, what training felt like and one next-morning
 
 The [selected trial](../../deja-vu-bff/src/trial/compare.ts) returns a local count summary when weekly load is incomplete or there are no eligible workout or next-morning observations. This conservative guard applies only to the trial.
 
-A missing load measurement does not establish a missing workout. Reassess omission of just the incomplete field before production.
+A missing load measurement does not establish a missing workout. For personal reports, omit incomplete weekly load and comparisons derived from it before sending the request. Preserve verified workout counts and generate a report when the remaining evidence qualifies.
+
+When no aggregate qualifies, a personal AI report may describe an individual [documented experience](0010-familiar-mornings.md) from the selected matches using only permitted evidence. Keep each session and its feedback together. Describe the specific occasion without generalizing or lowering [aggregate thresholds](0009-report-observations.md#report-eligibility). With no matches or no usable evidence, show the local summary and skip the AI request.
 
 ### Evidence
 

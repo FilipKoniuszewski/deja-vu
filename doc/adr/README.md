@@ -18,6 +18,7 @@ Status is **Accepted**, **Provisional** (thresholds still evaluated on device), 
 | [0012 · HRV against a fixed prior average](0012-hrv-recovery-context.md) | Compare both readings against the same earlier average. Keep the number of eligible pairs visible. |
 | [0014 · Versioned report context](0014-report-context.md) | Give the writer eligible observations and source tokens. Resolve dates locally. |
 | [0015 · Choosing the report writer](0015-report-writing.md) | Use GPT-6.2 Sol with prompt C for supported examples. Keep a local fallback for insufficient evidence. |
+| [0019 · Private AI reports](0019-private-ai-reports.md) | **Planned** · Replace only the Daily narrative with a validated AI report and keep the local summary available on demand. |
 | [0016 · Report feedback and training examples](0016-report-feedback.md) | **Planned** · Collect optional ratings per report. Review useful examples before considering training. |
 
 ## Measurements and matching
@@ -39,3 +40,4 @@ Status is **Accepted**, **Provisional** (thresholds still evaluated on device), 
 | [0002 · The mobile BFF and the data boundary](0002-mobile-bff.md) | The demo backend serves fictional data. Personal HealthKit reads and reports stay on the phone. |
 | [0001 · Bun and the TypeScript toolchain](0001-bun-as-the-runtime-and-toolchain.md) | Use Bun 1.4.5 in both packages. Metro bundles the app and Hermes runs it on iOS. |
 | [0017 · Storybook for component documentation](0017-storybook-component-docs.md) | Document presentational components in a web Storybook rendered through react-native-web, using fictional data only. |
+| [0018 · SQLite and semantic recall](0018-sqlite-and-semantic-recall.md) | **Planned** · Use separate SQLite databases on the Mac and iPhone for structured records and reserve Qdrant for semantic search. |

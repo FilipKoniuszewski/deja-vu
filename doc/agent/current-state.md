@@ -1,14 +1,20 @@
 # Déjà Vu handoff
 
-## Active work · v5.4
+## Active work · v6.0.3 · SQLite, pairing and HTTPS
 
-**Daily → Morning Report** now uses [DailySummary](../../deja-vu-app/src/recall/DailySummary.tsx). Compact counts wrap as needed above Training and The next morning. Counts take priority when observations are missing. [Daily calculations](../../deja-vu-app/src/recall/dailyReport.ts) remain local.
+Filip approved the compact layout. [Daily](../../deja-vu-app/src/recall/DailySummary.tsx) keeps a short count summary with sparse data. [Joint observations](../adr/0011-daily-report.md#training-and-the-next-morning) can now describe HRV direction and feeling rested together. Review Report → DailySummary → Shared Comparisons in Storybook. The fictional example has six shared pairs and seven HRV pairs.
 
-Compare Local and Fictional Variant C under [Report → DailySummary](../../deja-vu-app/src/recall/__stories__/DailySummary.stories.tsx) in Storybook. Only the story contains the adapted trial text. Web shows full paragraphs. Verify the four-line limit, chevrons and HRV disclosure on iPhone before deciding on the layout.
+v6.0.1 is complete offline. [ReportContextV2](../../deja-vu-app/src/recall/reportContextV2.ts) uses fictional snapshots. Daily still uses local copy. Verification on 18 December 2026 passed 265 app tests, 11 BFF tests and both typechecks.
 
-## Verification still open
+## Next steps
 
-Check a double day, missing metadata, missing ratings, no matches and an edited rating. Verify larger text, VoiceOver, Reduce Motion and startup latency on an iPhone using the [device checklist](../product/iphone-checks.md). Stop for Filip’s feedback before settling the layout.
+Follow the [agreed implementation sequence](../plan/roadmap.md#implementation-sequence). v6.0.2 is complete. [Six live fictional drafts](../experiments/ai/note-trial.md#evidence-review) cost an estimated USD 0.024772. Preserve the late-edit and withheld-HRV cases for v6.0.4 validation. The six-call authorization is exhausted. No personal data is authorized for transfer.
+
+The [private Mac listener](../../README.md#private-bff-pairing-on-the-mac) now supports HTTPS pairing and token checks. SQLite expiry, one-time codes, revocation and loopback TLS passed in 14 BFF tests plus typecheck. No real device was paired. Next, connect the iPhone client and verify certificate trust on device. Keep the demo HTTP endpoint separate.
+
+Verify clipping, accessibility, rating edits and the distinct HRV count on an iPhone using the [device checklist](../product/iphone-checks.md). Web shows full paragraphs. No native rebuild is needed.
+
+The 17 design questions are settled. Follow [ADR 0019](../adr/0019-private-ai-reports.md). A validated AI narrative replaces only the local prose, with View local summary on demand. Certificate trust, provider retention and deletion still need verification before personal transfers.
 
 ## Component documentation
 
@@ -16,4 +22,4 @@ Check a double day, missing metadata, missing ratings, no matches and an edited 
 
 ## Boundaries
 
-[Sol with prompt C](../adr/0015-report-writing.md) is the choice for fictional trials. The trial fallback for incomplete weekly load is separate from Daily. Personal reports, uploads and report votes have no production integration. See the [roadmap](../plan/roadmap.md) before moving beyond layout.
+[Sol with prompt C](../adr/0015-report-writing.md) is the choice for fictional trials. The trial fallback for incomplete weekly load is separate from Daily. Personal reports, uploads and report votes have no production integration.

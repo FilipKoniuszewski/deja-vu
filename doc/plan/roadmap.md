@@ -8,21 +8,78 @@ Make the most useful historical observation easy to read on Daily. Keep workout 
 
 Compare a compact two-paragraph preview with the existing local report. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
 
-## Next · v6 · Private reports
+## Release plan
 
-These are open design decisions. Personal reports currently run on the phone.
+This table is the agreed sequence for Déjà Vu. Keep the version numbers and scope stable across sessions. Confirm changes to scope or order with Filip. Mark a release complete only after checking its criteria below and linking the verification evidence.
 
-1. Resolve the [data boundary](../adr/0002-mobile-bff.md) before any transfer. Define consent, authentication, TLS, logging, retention and deletion.
-2. Derive a minimal versioned [report context](../adr/0014-report-context.md) from the selected Daily snapshot. Keep notes, raw records, workout identifiers and date lookups local. Preserve the exact evidence behind joint claims.
-3. Validate counts, units, time windows and overlapping samples before display. Keep the local report when offline or when a response is invalid, stale or unavailable. Reassess the [fictional trial guard](../adr/0015-report-writing.md#fallback) for incomplete weekly load.
-4. Measure latency and cost. Consider reuse by date, relevant inputs, model and prompt version. Invalidate results after meaningful edits.
+| Version | Scope | Status |
+| --- | --- | --- |
+| **v6.0** | First personal AI reports with optional note interpretation | In progress |
+| **v6.1** | On-device report history and usefulness feedback | Planned |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | Planned |
+| **v6.3** | Semantic search and enrichment of AI report context | Planned |
+| **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
-## Later · Feedback and evaluation
+### v6.0 · Private reports
+
+Implement [optional personal AI reports](../adr/0019-private-ai-reports.md) on Filip's Mac before considering cloud hosting. Keep the current HTTP demo fictional. Once validated, the generated narrative takes the place of Training and The next morning. **View local summary** reveals the original text. Show counts, HRV controls and Explore only once.
+
+Show the local summary immediately. With AI enabled, wait for today's saved morning check-in or an explicit **Skip for today** before the first automatic request. Honor either choice on reopening Daily. A missing or unreadable entry does not count as a skip. Skip leaves today's ratings and note absent.
+
+If today's check-in was first saved or edited after local noon, treat its current contents as later context only. Label the local time of the late save or edit and respect the separate note opt-in. Never infer how the athlete felt that morning from a later entry. Preserve the [morning cutoff](../adr/0003-morning-check-in-storage.md#rating-eligibility) for matching and historical comparisons.
+
+Generate automatically once per local day. If the backend is unreachable, retry when the athlete next opens today's Daily on the same local date. Stop automatic attempts after success. Skip background retries and past dates. After a morning check-in changes, offer manual regeneration.
+
+Configure limits in the BFF. Default to one automatic generation and up to four manual generations per local day, with a combined monthly budget of USD 5 for personal reports. Check the remaining budget before each provider request. An unreachable BFF consumes no generation quota. Prevent duplicate provider calls on retries. When a limit blocks generation, keep the local report available.
+
+#### Implementation sequence
+
+Follow this order within v6.0. Keep each step independently verifiable. Confirm scope or sequence changes with Filip.
+
+| Step | Scope | Status and verification |
+| --- | --- | --- |
+| **v6.0.1** | ReportContextV2 with optional notes | Complete offline · [Contract tests](../../deja-vu-app/src/recall/__tests__/reportContextV2.test.js) cover consent, sessions, time boundaries and missing data. |
+| **v6.0.2** | AI experiments with fictional notes | Complete · [Six live reports reviewed](../experiments/ai/note-trial.md#evidence-review). Three held for unsupported or ambiguous claims. |
+| **v6.0.3** | SQLite, device pairing and HTTPS | In progress · [SQLite tests](../../deja-vu-bff/src/private/__tests__/store.test.ts) and [loopback HTTPS tests](../../deja-vu-bff/src/private/__tests__/server.test.ts) passed on Mac. iPhone pairing and trust verification remain open. |
+| **v6.0.4** | OpenAI endpoint, validation, limits and failure handling | Planned · Verify [trial edge cases](../experiments/ai/note-trial.md#recommendation), [fallback rules](../adr/0015-report-writing.md#fallback), counts, units, timing, shared evidence, cost and latency. |
+| **v6.0.5** | iPhone privacy settings | Planned · Verify both reversible permissions and withdrawal independently. |
+| **v6.0.6** | Morning Report integration | Planned · Bind context and weekly load to the same snapshot. Test stale responses, cache reuse, regeneration and local disclosure. |
+| **v6.0.7** | First personal report tests | Planned · Verify the [data boundary](../adr/0019-private-ai-reports.md#transport-and-storage) and obtain explicit authorization before any personal transfer. |
+
+Plan stable identifiers, versioning, edits and deletion for later synchronization. Qdrant is outside this release.
+
+**Done when** an opted-in athlete can read a validated personal report on iPhone, with and without notes, reveal the original local summary, regenerate after a check-in edit and still see the local summary when generation fails.
+
+### v6.1 · Local history and feedback
+
+Keep report versions and feedback in SQLite on the iPhone. Reopen a previous date without regenerating the report. Bind feedback to the exact version shown.
+
+Offer a separate, confirmed action to permanently delete all local AI report versions, feedback and linked evidence snapshots. Preserve the original check-ins, notes, workout feedback and HealthKit records. Re-enabling AI allows new reports and cannot restore deleted history.
 
 Offer [optional feedback](../adr/0016-report-feedback.md) only for generated reports. Review accuracy independently of usefulness. Follow the [evaluation plan](report-feedback.md) before considering another writer or fine-tuning.
+
+**Done when** saved reports survive relaunch, a regenerated version stays distinct, Useful, Not useful and Dismiss work independently per version, and deletion removes the associated local evidence.
+
+### v6.2 · Qdrant and synchronization
+
+Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedicated Déjà Vu collection, separate from Triathlon Coach. Define synchronization consent and retention before indexing personal data. Support historical import, edits and deletion. Keep original records on the phone. Keep any indexed AI reports separate from first-hand evidence.
+
+**Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
+
+### v6.3 · Semantic recall
+
+Retrieve relevant experiences from approved notes for the selected athlete and reference date. Keep semantic results separate from physiological matches and their denominators. Resolve source evidence locally. Generated prose cannot establish a historical fact.
+
+**Done when** a fictional paraphrase retrieves the intended experience, later observations cannot affect matching, and missing results or an unavailable index leave the existing report path usable.
+
+### v6.4 · Evaluate RAG
+
+Compare reports on the same held-out scenarios with retrieval enabled and disabled. Hold the model, writing instructions and base evidence fixed. Review factual support and usefulness separately. Record latency and cost.
+
+**Done when** a reproducible comparison documents gains, regressions and the decision about whether to enable retrieval by default.
 
 ## Open research
 
 - Evaluate similarity thresholds, check-in weights, sparse sampling and [HRV hypotheses](../research/hrv-research-todo.md) against held-out dates. Account for [selection effects](../research/recovery-audit.md#negative-control).
 - Check historical workout coverage and relative load thresholds. Current sport zones apply retrospectively. Consider versioning them.
-- Explore retrieval across approved notes only after resolving privacy. Longer training blocks, race preparation and comebacks remain ideas.
+- Longer training blocks, race preparation and comebacks remain ideas.

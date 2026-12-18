@@ -227,6 +227,8 @@ flowchart TD
   Context --> JointDaily
   JointDaily --> InternalDaily[Keep change and baseline counts separately on device]
   InternalDaily --> Eligibility[Assess report eligibility locally on demand]
+  InternalDaily -->|Eligible shared change and rested pairs| RecoveryText
+  Eligibility -.-> LocalContext[Assemble versioned context locally in tests only]
   RestedDaily --> Eligibility
   FeedbackFact --> Eligibility
   FactDaily --> RecoveryText
@@ -415,3 +417,33 @@ flowchart LR
   Check -->|No| Writer[Sol with prompt C]
   Writer --> Review[Length check and manual review]
 ```
+
+## v6.0 · Fictional note inputs
+
+```mermaid
+flowchart LR
+  Fixtures[Fixed fictional matches and entries] --> Consent{AI reports enabled?}
+  Consent -->|No| Stop[No writer input]
+  Consent -->|Yes| V2[Build numerical context with optional notes]
+  V2 --> Local[Keep date and workout lookups separate]
+  V2 -->|No usable experience| Stop
+  V2 -->|Context only| Trial[Prepare paired requests for Sol]
+  Trial --> Mock[Verify six requests offline]
+```
+
+The [note trial](../experiments/ai/note-trial.md) runs separately from Daily. Live requests require explicit approval.
+
+## v6.0.3 · Mac pairing
+
+```mermaid
+flowchart LR
+  CLI[Mac pairing command] -->|Replace pending code hash| DB[(Private SQLite)]
+  Client[Test client] -->|HTTPS POST /v1/pair| Pair[Exchange code once]
+  Pair -->|Consume valid code and store token hash| DB
+  Pair -->|Return device token| Client
+  Client -->|HTTPS GET /v1/device| Verify[Check bearer token]
+  Verify --> DB
+  Revoke[Mac revoke command] -->|Delete pending code and device hashes| DB
+```
+
+[Private pairing](../../README.md#private-bff-pairing-on-the-mac) runs separately from the demo. This flow carries no health records or report inputs.
