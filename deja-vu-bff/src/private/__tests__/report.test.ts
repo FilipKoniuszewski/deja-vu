@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   noteTrialContext,
   noteScenarios,
@@ -52,6 +55,65 @@ test("all six V2 inputs pass, without relaying instructions, private lookup maps
       expect(request.input).not.toContain(f.day);
     }
 });
+test("accepted and rejected reports leave no plaintext notes, drafts or credentials in SQLite", async () => {
+  for (const scenario of noteScenarios)
+    for (const notes of [false, true]) {
+      const dir = mkdtempSync(join(tmpdir(), "dejavu-report-"));
+      const file = join(dir, "test.sqlite");
+      const store = openStore(file);
+      try {
+        const token = store.pair(store.issueCode())!;
+        const key = crypto.randomUUID();
+        const payload = fixture(scenario, notes);
+        const sparse = scenario === "oneMemory";
+        const unsupported = "You had no next-morning HRV available.";
+        const text = sparse
+          ? body([sleep], [memory, { source: "m1.c1", text: unsupported }])
+          : body();
+        let input = "";
+        const response = await report(
+          new Request("https://example.test/v1/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }),
+          store,
+          {
+            key,
+            limits: reportLimits({}),
+            send: async (_, options) => {
+              input = JSON.parse(String(options.body)).input;
+              return Response.json({
+                status: "completed",
+                model: "gpt-6.2-sol",
+                usage: { input_tokens: 100, output_tokens: 50 },
+                output: [
+                  { type: "message", content: [{ type: "output_text", text }] },
+                ],
+              });
+            },
+          },
+          token,
+        );
+        expect(response.status).toBe(sparse ? 502 : 200);
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        if (sparse) expect(await response.json()).toEqual({ fallback: true });
+        const bytes = readFileSync(file);
+        expect(bytes.includes("gpt-6.2-sol")).toBe(true);
+        for (const source of sources(scenario, true).values()) {
+          if (!source.note) continue;
+          expect(input.includes(source.note)).toBe(notes);
+          expect(bytes.includes(source.note)).toBe(false);
+        }
+        for (const value of [token, key, payload.id, sleep.text, unsupported])
+          expect(bytes.includes(value)).toBe(false);
+      } finally {
+        store.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+});
+
 test("reject permission, provenance, sample and timing violations before spending", () => {
   const f = fixture();
   const c = f.context;
@@ -266,4 +328,39 @@ test("equivalent English wording preserves the units and paired population", () 
   expect(
     validate(paraphrase.replace("hours", "minutes"), sources()),
   ).toBeNull();
+});
+
+test("replay cited Sol trials without weakening timing, units or workout attribution", () => {
+  const file = new URL(
+    "../../../../doc/experiments/ai/cited-trial-2026-12-18.jsonl",
+    import.meta.url,
+  );
+  const rows = readFileSync(file, "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(rows).toHaveLength(6);
+  for (const { scenario, notes, text } of rows) {
+    const facts = sources(scenario, notes);
+    // Keep the conservative guard against assigning a late entry to the morning.
+    if (scenario === "lateEdit" && notes) {
+      expect(validate(text, facts)).toBeNull();
+      continue;
+    }
+    expect(validate(text, facts)).not.toBeNull();
+    for (const [from, to] of [
+      ["energy was 2/5", "energy was 3/5"],
+      ["motivation was at 4/5", "motivation was at 2/5"],
+      ["even as you felt less", "even as you felt more"],
+      ["16:20", "08:00"],
+      ["64 ms", "64 bpm"],
+      ["following morning", "previous morning"],
+      ["cycling session", "running session"],
+      ["satisfied", "disappointed"],
+      ["harder than", "easier than"],
+    ]) {
+      if (text.includes(from))
+        expect(validate(text.replace(from, to), facts)).toBeNull();
+    }
+  }
 });

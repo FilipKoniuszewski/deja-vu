@@ -34,7 +34,15 @@ Pair the iPhone with the Mac BFF over HTTPS using a single-use code. Keep the re
 
 Keep [pairing records and usage](0018-sqlite-and-semantic-recall.md) separate. Limit telemetry to token counts, estimated cost, latency, model and prompt version. Never persist report content, prompts, notes or health data on the BFF, including in error logs.
 
-Before enabling transfers, verify certificate trust and revocation, document provider retention and deletion, and test permission withdrawal and log expiry.
+The [writer](../../deja-vu-bff/src/private/writer.ts) sends selected facts and permitted note text under local source labels. The [provider request](../../deja-vu-bff/src/openai.ts) uses HTTPS, rejects redirects and sets `store: false`. Never forward the device token, request ID or reference date as metadata. Notes can themselves identify people.
+
+### Retention and deletion
+
+[OpenAI's API policy](https://developers.openai.com/api/docs/guides/your-data/) checked 18 December 2026 distinguishes saved Responses from abuse monitoring. Even with response storage disabled, prompts and outputs can enter abuse logs for up to 30 days by default, longer for legal or safety reasons. Encrypted prompt cache tensors may persist for up to 24 hours. Assume standard controls unless the project's settings are verified.
+
+Withdrawing permission prevents future dispatch. It cannot recall submitted content or purge provider logs. Forgetting the Mac removes the local pairing. Revoke tokens on the Mac separately. [SQLite cleanup](../../deja-vu-bff/src/private/store.ts) runs at startup and hourly while serving. Expiry removes rows without guaranteeing physical erasure.
+
+Before enabling transfers, verify certificate trust and revocation, test permission withdrawal and log expiry, and confirm the owner accepts the applicable retention terms.
 
 ### Spending and retries
 

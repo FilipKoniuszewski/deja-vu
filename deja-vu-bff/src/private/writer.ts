@@ -270,6 +270,17 @@ function normalize(text: string) {
     .replace(/(\d+) hours? (?:and )?(\d+) minutes?\b/g, "$1 h $2 min")
     .replace(/(\d+) out of (?:the )?(\d+)/g, "$1 of $2")
     .replace(/(\d+) of the (\d+)/g, "$1 of $2")
+    .replace(
+      /\b(energy|motivation|soreness) was (?:at )?(\d\/5)\b/g,
+      "$1 at $2",
+    )
+    .replace(/\b(morning hrv|resting heart rate) was (\d+)/g, "$1 of $2")
+    .replace(/^at (\d\d:\d\d), you rated your /, "at $1 you rated ")
+    .replace(
+      /^you rated your energy at (\d\/5) the following morning\.$/,
+      "energy at $1 on that following morning.",
+    )
+    .replace(/\beven as you felt\b/g, "while you felt")
     .replace(/\bhrv (?:increased|went up)\b/g, "hrv rose")
     .replace(/\bhrv (?:decreased|went down)\b/g, "hrv fell")
     .replace(
@@ -303,6 +314,26 @@ function supported(source: string, text: string, e: Evidence) {
     return false;
   if (source.startsWith("later") && /morning|woke|wake/.test(line))
     return false;
+  // A workout citation can describe its structured rating even when it also carries a note.
+  if (/^m\d+\.w\d+$/.test(source) && e.detail) {
+    const session = fact
+      .replace(e.detail, "")
+      .replace(/^(?:your note about )?that /, "");
+    const rating =
+      /^ felt (harder|easier) than expected and you rated it (satisfied|disappointed|neutral)$/.exec(
+        e.detail,
+      );
+    if (rating) {
+      const [, difficulty, satisfaction] = rating;
+      if (
+        line ===
+          `you were ${satisfaction} with your ${session} even though it felt ${difficulty} than you expected.` ||
+        line ===
+          `you rated the ${session} as ${satisfaction} even though it felt ${difficulty} than expected.`
+      )
+        return true;
+    }
+  }
   for (const term of [
     "hrv",
     "ms",
