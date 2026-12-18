@@ -265,32 +265,41 @@ const forbidden =
   /\b(?:never|not|none|missing|absent|unavailable|lack\w*|skip\w*|didn['’]t|should|must|try|need to|recommend\w*|will|expect|predict\w*|ready|readiness|recover\w*|cause\w*|because|therefore|due to|led to|always|usually|every|all|most|half|both|twice|once|one|two|three|four|five|six|seven|eight|nine|ten|rest day|tomorrow|train harder|take a|aim for|cut back|increase your|reduce your|plan to|suggests|means|resulted in|proves|baseline|normal|average|again|trend|check.in)\b/i;
 // Normalize equivalent wording without changing which quantity a unit describes.
 function normalize(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/(\d+) hours? (?:and )?(\d+) minutes?\b/g, "$1 h $2 min")
-    .replace(/(\d+) out of (?:the )?(\d+)/g, "$1 of $2")
-    .replace(/(\d+) of the (\d+)/g, "$1 of $2")
-    .replace(
-      /\b(energy|motivation|soreness) was (?:at )?(\d\/5)\b/g,
-      "$1 at $2",
-    )
-    .replace(/\b(morning hrv|resting heart rate) was (\d+)/g, "$1 of $2")
-    .replace(/^at (\d\d:\d\d), you rated your /, "at $1 you rated ")
-    .replace(
-      /^you rated your energy at (\d\/5) the following morning\.$/,
-      "energy at $1 on that following morning.",
-    )
-    .replace(/\beven as you felt\b/g, "while you felt")
-    .replace(/\bhrv (?:increased|went up)\b/g, "hrv rose")
-    .replace(/\bhrv (?:decreased|went down)\b/g, "hrv fell")
-    .replace(
-      /\bafter days with (?:a single|one) recorded workout\b/g,
-      "after single-workout days",
-    )
-    .replace(
-      /\bafter days with multiple recorded workouts(?=\.| \(estimated load\)\.)/g,
-      "after multiple-workout days",
-    );
+  return (
+    text
+      .toLowerCase()
+      .replace(/(\d+) hours? (?:and )?(\d+) minutes?\b/g, "$1 h $2 min")
+      .replace(/(\d+) out of (?:the )?(\d+)/g, "$1 of $2")
+      .replace(/(\d+) of the (\d+)/g, "$1 of $2")
+      .replace(
+        /\b(energy|motivation|soreness) was (?:at )?(\d\/5)\b/g,
+        "$1 at $2",
+      )
+      .replace(/\b(morning hrv|resting heart rate) was (\d+)/g, "$1 of $2")
+      .replace(/^at (\d\d:\d\d), you rated your /, "at $1 you rated ")
+      .replace(
+        /^you rated your energy at (\d\/5) the following morning\.$/,
+        "energy at $1 on that following morning.",
+      )
+      // Today's own scores can be described as ratings without changing the value.
+      // A timed later entry keeps its own wording.
+      .replace(/\bhow rested you felt\b/g, "feeling rested")
+      .replace(
+        /(?<!\d\d:\d\d )\byou rated (?:your )?(energy|motivation|soreness|feeling rested) (?:at |as )?(\d\/5)/g,
+        "$1 at $2",
+      )
+      .replace(/\beven as you felt\b/g, "while you felt")
+      .replace(/\bhrv (?:increased|went up)\b/g, "hrv rose")
+      .replace(/\bhrv (?:decreased|went down)\b/g, "hrv fell")
+      .replace(
+        /\bafter days with (?:a single|one) recorded workout\b/g,
+        "after single-workout days",
+      )
+      .replace(
+        /\bafter days with multiple recorded workouts(?=\.| \(estimated load\)\.)/g,
+        "after multiple-workout days",
+      )
+  );
 }
 const numbers = (s: string) => s.match(/\d+(?:[:/]\d+)?/g)?.join(",");
 // A failed check names the rule and, at most, a term from a fixed vocabulary.

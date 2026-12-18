@@ -460,3 +460,41 @@ test("each rejected draft names the failed rule without echoing its text", () =>
   });
   expect(reason("bad json")).toEqual({ reason: "json" });
 });
+
+test("today's scores may be described as ratings without changing the value or source", () => {
+  const facts = sources();
+  const rested = facts.get("rested")!.fact.match(/\d\/5/)![0];
+  const energy = facts.get("energy")!.fact.match(/\d\/5/)![0];
+  const today = (text: string, source = "rested") =>
+    validate(body([sleep, { source, text }]), facts);
+  for (const text of [
+    `You rated feeling rested at ${rested}.`,
+    `You rated how rested you felt at ${rested}.`,
+    `This morning you rated feeling rested ${rested}.`,
+  ])
+    expect(today(text)).not.toBeNull();
+  for (const text of [
+    `You rated your energy as ${energy}.`,
+    `You rated energy at ${energy}.`,
+  ])
+    expect(today(text, "energy")).not.toBeNull();
+  const other = rested === "5/5" ? "4/5" : "5/5";
+  for (const text of [
+    `You rated feeling rested at ${other}.`,
+    `You rated your energy at ${rested === energy ? other : energy}.`,
+    `You rated feeling rested at ${rested} after your workout.`,
+    `You rated feeling rested higher at ${rested}.`,
+  ])
+    expect(today(text)).toBeNull();
+  const late = sources("lateEdit", false);
+  const later = {
+    source: "later.energy",
+    text: "At 16:20, you rated your energy 2/5.",
+  };
+  expect(validate(body([later]), late)).not.toBeNull();
+  for (const text of [
+    "At 16:20, you rated your energy at 2/5 this morning.",
+    "You rated your energy 2/5.",
+  ])
+    expect(validate(body([{ source: "later.energy", text }]), late)).toBeNull();
+});
