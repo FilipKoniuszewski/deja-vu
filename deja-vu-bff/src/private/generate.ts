@@ -112,7 +112,10 @@ export async function generate(
         ...finding,
       });
     if (!selected.usable) return reject(judge, "empty-section");
-    return { kept: selected.kept } as const;
+    return {
+      kept: selected.kept,
+      writer: { model, promptVersion: writer.promptVersion },
+    } as const;
   } catch {
     // Unknown usage leaves the outstanding stage reserved. Never retry here.
     return { error: "unavailable" } as const;

@@ -1,3 +1,4 @@
+import type { HistoryStore } from "../history/store";
 import { forget, type Vault } from "../pairing/client";
 import { privateOrigin, tokenKey } from "../pairing/origin";
 import { readConsent, type Consent } from "../pairing/privacy";
@@ -8,6 +9,8 @@ type Mode = "automatic" | "manual";
 type Input = { context: ReportContextV2; identity: string };
 export type ReportView = {
   text?: string;
+  versionId?: string;
+  unsaved?: boolean;
   status: "loading" | "ready" | "changed" | "offline" | "rejected" | "limit";
 };
 type Send = (
@@ -69,6 +72,7 @@ export function createReportSession(
   vault: Vault,
   send: Send,
   uuid: () => string,
+  storage?: () => Promise<Pick<HistoryStore, "save">>,
 ) {
   const origin = privateOrigin(address);
   let cache: { identity: string; view: ReportView } | undefined;
@@ -160,14 +164,31 @@ export function createReportSession(
       if (stale() || controller.signal.aborted) return;
       if (response.status === 429) return remember({ status: "limit" });
       if (response.status !== 200) return remember({ status: "rejected" });
-      const text = narrative(
-        await response.json().catch(() => null),
-        id,
-        data.context,
-      );
+      const body = await response.json().catch(() => null);
+      const text = narrative(body, id, data.context);
       if (stale() || controller.signal.aborted) return;
       if (!text) return remember({ status: "rejected" });
-      return remember({ status: "ready", text });
+      if (!storage) return remember({ status: "ready", text });
+      const { model, promptVersion } =
+        (body as { writer?: { model?: unknown; promptVersion?: unknown } })
+          .writer ?? {};
+      const label = (value: unknown): value is string =>
+        typeof value === "string" && /^[a-zA-Z0-9._-]{1,100}$/.test(value);
+      if (label(model) && label(promptVersion)) {
+        try {
+          const db = await storage();
+          if (stale() || controller.signal.aborted) return;
+          await db.save(
+            { id, day, text, savedAt: Date.now(), model, promptVersion },
+            data.context,
+          );
+          if (stale() || controller.signal.aborted) return;
+          return remember({ status: "ready", text, versionId: id });
+        } catch {
+          if (stale() || controller.signal.aborted) return;
+        }
+      }
+      return remember({ status: "ready", text, unsaved: true });
     } catch {
       if (!stale() && active === controller) return { status: "offline" };
     } finally {

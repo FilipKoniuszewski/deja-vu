@@ -1,3 +1,4 @@
+import { DailyVote } from "../history/ReportHistory";
 import { useState } from "react";
 import {
   Platform,
@@ -146,6 +147,16 @@ export function DailySummary({
             <View style={{ marginTop: 14, gap: 6 }}>
               <Text style={s.caption}>AI report</Text>
               <Text style={s.observation}>{ai.text}</Text>
+              {ai.versionId && (
+                <View style={{ marginTop: 12 }}>
+                  <DailyVote key={ai.versionId} id={ai.versionId} />
+                </View>
+              )}
+              {ai.unsaved && (
+                <Text style={s.note}>
+                  This report couldn’t be saved to history.
+                </Text>
+              )}
               {local && (
                 <Pressable
                   style={s.action}

@@ -56,7 +56,7 @@ export function ReportPrivacy({
       </Text>
       <Text style={s.notice}>
         {live
-          ? "Your Mac sends approved data to OpenAI to write the report, then sends the same data and draft to a second OpenAI model for verification. Both steps can incur charges."
+          ? "Your Mac sends approved data to OpenAI to write the report, then sends the same data and draft to a second OpenAI model for verification. Both steps can incur charges. Reports are saved on this iPhone. You can delete them in Report history."
           : "Preview only. No data leaves this iPhone for AI reports."}
       </Text>
       {setting(

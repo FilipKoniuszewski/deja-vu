@@ -23,3 +23,13 @@ Use an [iPhone development build](../../README.md#read-apple-health-data-on-an-i
 - Swipe through eligible personal memories and use View day. Verify the reference date after dismissal.
 - Select a previous day, open the top-right gear and confirm **Data sources** shows that date. Check larger text, back navigation, Done and swipe dismissal. Confirm Daily keeps the selected day. On a paired phone, check **Settings → Mac connection → AI report privacy** without pairing again.
 - Compare overnight readings, sleep cutoffs and local dates against **Settings → Data sources** using the [recovery audit](../research/recovery-audit.md#remaining-checks).
+
+## Report history
+
+Use a development build with SQLCipher. Test deletion on disposable fictional records. Personal generation requires explicit approval.
+
+1. Open Settings → Report history before generating anything. Verify the empty state.
+2. Save two versions for a single day. Confirm each has its own feedback controls. Mark one Useful. Check the Useful filter and the other version independently.
+3. Relaunch offline. Reopen the day from history and verify exact text and vote. No report request should occur when opening history.
+4. Check Not useful and Dismiss on separate versions. Dismiss should hide the question without adding a vote. Check large text and VoiceOver.
+5. Cancel a deletion. Confirm a single deletion, then delete all test reports. Relaunch and verify the reports stay gone. Check the original check-ins and workouts.

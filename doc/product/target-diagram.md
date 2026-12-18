@@ -117,7 +117,7 @@ flowchart LR
   Narrative -->|Validated versions and feedback| LocalDB[(iPhone SQLite)]
 ```
 
-## Optional feedback on future AI reports
+## Optional feedback and future trials
 
 ```mermaid
 flowchart LR
@@ -129,4 +129,4 @@ flowchart LR
   Review -.->|Approved examples only| Trial[Compare a fine-tuned writer with Sol]
 ```
 
-See the [feedback plan](../plan/report-feedback.md). This flow is planned. Today's local summary has no feedback prompt.
+See the [feedback plan](../plan/report-feedback.md). Local voting is implemented. Review, export and training remain future work. Today's local summary has no feedback prompt.

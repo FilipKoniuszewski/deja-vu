@@ -20,6 +20,10 @@ The athlete needs to reopen an exact report by date. The backend needs to total 
 
 Follow the [release sequence](../plan/roadmap.md#release-plan). HealthKit remains the source for measurements. Migrating [morning check-ins](0003-morning-check-in-storage.md) or [workout feedback](0013-workout-feedback.md) and caching historical measurements require separate decisions.
 
+### Report history
+
+Use [SQLCipher on iPhone](../../deja-vu-app/src/history/device.ts) with a random key in device-only Keychain, available when unlocked. Require cipher support before creating tables. A key lost during device migration leaves the database unreadable. Keep [report versions and their choices](../../deja-vu-app/src/history/store.ts) together. Local history remains accessible with AI disabled. History failures leave the verified narrative readable and never trigger another provider call. An app-level deletion cannot erase provider logs or existing backups.
+
 ### Identity and revisions
 
 Use the random request UUID of a successful report as its immutable local version ID. Replaying a response cannot create a second version. Regeneration gets a new ID even when the words match. Group versions by the original local reference day. Link each vote and evidence snapshot to exactly one version. Delete linked records with their version.

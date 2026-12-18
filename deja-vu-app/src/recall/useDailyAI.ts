@@ -1,3 +1,9 @@
+import {
+  historyStore,
+  trackCurrentReport,
+  subscribeDeletion,
+  deletionRevision,
+} from "../history/device";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
 import { uuid } from "expo-modules-core";
@@ -15,9 +21,12 @@ import { createReportSession, type ReportView } from "./reportSession";
 const address = process.env.EXPO_PUBLIC_PRIVATE_BFF_URL;
 const session =
   reportsEnabled && address && Platform.OS === "ios"
-    ? createReportSession(address, vault, fetch, uuid.v4)
+    ? createReportSession(address, vault, fetch, uuid.v4, historyStore)
     : null;
-if (session) subscribeAccess(session.clear);
+if (session) {
+  subscribeAccess(session.clear);
+  subscribeDeletion(session.clear);
+}
 const foreground = () => AppState.currentState === "active";
 function subscribeForeground(callback: () => void) {
   if (!session) return () => {};
@@ -26,16 +35,18 @@ function subscribeForeground(callback: () => void) {
 }
 
 export function useDailyAI(snapshot: Snapshot | null) {
-  const access = useSyncExternalStore(subscribeAccess, accessRevision);
+  const permission = useSyncExternalStore(subscribeAccess, accessRevision);
+  const deletion = useSyncExternalStore(subscribeDeletion, deletionRevision);
+  const access = permission + ":" + deletion;
   const visible = useSyncExternalStore(subscribeForeground, foreground);
   const [state, setState] = useState<{
     snapshot: Snapshot;
-    access: number;
+    access: string;
     view: ReportView;
   }>();
   const [manual, setManual] = useState<{
     snapshot: Snapshot;
-    access: number;
+    access: string;
   }>();
   const consumed = useRef<typeof manual>(undefined);
   useEffect(() => {
@@ -47,11 +58,15 @@ export function useDailyAI(snapshot: Snapshot | null) {
     const current = () =>
       !controller.signal.aborted &&
       foreground() &&
-      access === accessRevision() &&
+      permission === accessRevision() &&
+      deletion === deletionRevision() &&
       !accessBlocked() &&
       currentSnapshot(snapshot);
     const update = (view?: ReportView) => {
-      if (current()) setState(view ? { view, snapshot, access } : undefined);
+      if (current()) {
+        if (view?.versionId) trackCurrentReport(view.versionId);
+        setState(view ? { view, snapshot, access } : undefined);
+      }
     };
     const timer = setTimeout(() => {
       if (!current()) return;

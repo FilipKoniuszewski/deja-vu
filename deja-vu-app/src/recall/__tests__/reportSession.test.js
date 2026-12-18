@@ -13,7 +13,7 @@ const history = [
 ];
 const shown = today[0] + "\n\n" + history[0];
 const answer = (id) => ({ id, similarMornings: 8, today, history });
-async function setup() {
+async function setup(storage) {
   const values = new Map([[tokenKey(address), "a".repeat(64)]]);
   const vault = {
     read: async (k) => values.get(k) ?? null,
@@ -39,7 +39,13 @@ async function setup() {
     };
   };
   const create = () =>
-    createReportSession(address, vault, send, () => crypto.randomUUID());
+    createReportSession(
+      address,
+      vault,
+      send,
+      () => crypto.randomUUID(),
+      storage,
+    );
   let session = create();
   const run = (opts = {}) =>
     session.run({
@@ -217,4 +223,36 @@ test("turning off notes and editing the check-in each require a fresh manual rep
     expect(init.body).not.toContain('"note"');
   }
   expect(calls[2].payload.context.laterCheckIn.updatedLocalTime).toBe("16:20");
+});
+
+test("only verified current reports enter history once and storage failure keeps the report", async () => {
+  const saved = [];
+  const { run, config, calls } = await setup(async () => ({
+    save: async (row) => {
+      if (saved.length) throw Error("disk");
+      saved.push(row);
+    },
+  }));
+  const writer = { model: "fictional", promptVersion: "V2" };
+  config.reply = (id) => ({ ...answer(id), writer });
+  config.status = 502;
+  expect((await run()).status).toBe("rejected");
+  expect(saved).toHaveLength(0);
+  config.status = 200;
+  const result = await run({ mode: "manual" });
+  expect(result.versionId).toBe(calls[1].payload.id);
+  expect(await run()).toEqual(result);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({
+    ...writer,
+    id: result.versionId,
+    text: shown,
+  });
+  config.identity = "updated";
+  expect(await run({ mode: "manual" })).toEqual({
+    status: "ready",
+    text: shown,
+    unsaved: true,
+  });
+  expect(calls).toHaveLength(3);
 });

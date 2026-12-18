@@ -1,0 +1,311 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { colors as c } from "../colors";
+import { Skeleton } from "../Skeleton";
+import { Chevron } from "../Chevron";
+import {
+  historyStore,
+  historyChanged,
+  historyRevision,
+  subscribeHistory,
+  deleteReports,
+} from "./device";
+import type { SavedReport, Vote } from "./store";
+
+function Action({
+  title,
+  onPress,
+  danger,
+  active,
+  disabled,
+}: {
+  title: string;
+  onPress: () => void;
+  danger?: boolean;
+  active?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      accessibilityState={{ selected: active, disabled }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.action,
+        active && s.active,
+        (pressed || disabled) && s.dim,
+      ]}
+    >
+      <Text style={[s.link, danger && s.danger]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export function VoteRow({
+  vote,
+  choose,
+}: {
+  vote: Vote | null;
+  choose: (value: Vote) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (vote === "Dismiss") return null;
+  if (vote)
+    return (
+      <Text accessibilityLiveRegion="polite" style={s.hint}>
+        {vote === "Useful" ? "Saved to Useful" : "Marked not useful"}
+      </Text>
+    );
+  async function submit(value: Vote) {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await choose(value);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={{ gap: 3 }}>
+      <Text style={s.hint}>Was this useful?</Text>
+      <View style={s.row}>
+        {(["Useful", "Not useful", "Dismiss"] as const).map((value) => (
+          <Action
+            key={value}
+            title={value}
+            disabled={busy}
+            onPress={() => void submit(value)}
+          />
+        ))}
+      </View>
+      {failed && (
+        <Text accessibilityRole="alert" style={s.danger}>
+          Couldn’t save feedback. Try again.
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function useRevision() {
+  return useSyncExternalStore(subscribeHistory, historyRevision);
+}
+async function rate(id: string, value: Vote) {
+  await (await historyStore()).rate(id, value);
+  historyChanged();
+}
+
+export function DailyVote({ id }: { id: string }) {
+  const rev = useRevision();
+  const [vote, setVote] = useState<Vote | null>();
+  useEffect(() => {
+    let current = true;
+    historyStore()
+      .then((db) => db.choice(id))
+      .then((value) => {
+        if (current) setVote(value);
+      })
+      .catch(() => {
+        if (current) setVote(undefined);
+      });
+    return () => {
+      current = false;
+    };
+  }, [id, rev]);
+  if (vote === undefined) return null;
+  return <VoteRow vote={vote} choose={(value) => rate(id, value)} />;
+}
+
+type Props = {
+  reports: SavedReport[];
+  useful: boolean;
+  filter: (useful: boolean) => void;
+  choose: (id: string, vote: Vote) => Promise<void>;
+  remove: (id?: string) => void;
+  more?: () => void;
+};
+const format = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const time = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+export function HistoryView({
+  reports,
+  useful,
+  filter,
+  choose,
+  remove,
+  more,
+}: Props) {
+  const [open, setOpen] = useState<string>();
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={s.hint}>
+        Saved on this iPhone. Reports can include details from your notes.
+        Editing or deleting a note leaves saved reports unchanged.
+      </Text>
+      <View style={s.row}>
+        <Action
+          title="All reports"
+          active={!useful}
+          onPress={() => filter(false)}
+        />
+        <Action title="Useful" active={useful} onPress={() => filter(true)} />
+      </View>
+      {!reports.length && (
+        <Text style={s.hint}>
+          {useful
+            ? "No reports marked useful yet."
+            : "New AI reports will appear here."}
+        </Text>
+      )}
+      {reports.map((r) => {
+        const expanded = open === r.id;
+        const date = format.format(new Date(r.day + "T12:00:00Z"));
+        const clock = time.format(r.savedAt);
+        return (
+          <View style={s.card} key={r.id}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded }}
+              style={s.header}
+              onPress={() => setOpen(expanded ? undefined : r.id)}
+            >
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text style={s.title}>
+                  {date} · {clock}
+                </Text>
+                <Text
+                  numberOfLines={expanded ? undefined : 2}
+                  style={expanded ? s.body : s.hint}
+                >
+                  {expanded ? r.text : r.text.split("\n")[0]}
+                </Text>
+              </View>
+              <Chevron expanded={expanded} />
+            </Pressable>
+            {expanded && (
+              <>
+                <VoteRow vote={r.vote} choose={(v) => choose(r.id, v)} />
+                <View style={s.row}>
+                  <Action
+                    title="Delete report"
+                    danger
+                    onPress={() => remove(r.id)}
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        );
+      })}
+      {more && <Action title="Show older reports" onPress={more} />}
+      {!useful && reports.length > 0 && (
+        <Action title="Delete all AI reports" danger onPress={() => remove()} />
+      )}
+    </View>
+  );
+}
+
+export function ReportHistory() {
+  const [useful, setUseful] = useState(false);
+  const [limit, setLimit] = useState(20);
+  const rev = useRevision();
+  const [data, setData] = useState<SavedReport[]>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setFailed(false);
+    historyStore()
+      .then((db) => db.list(useful, limit + 1))
+      .then((rows) => {
+        if (current) setData(rows);
+      })
+      .catch(() => {
+        if (current) setFailed(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [useful, limit, rev, retry]);
+  function remove(id?: string) {
+    Alert.alert(
+      id ? "Delete this report?" : "Delete all AI reports?",
+      "This permanently removes the selected reports, their feedback and saved evidence from this iPhone. Your check-ins, notes, workouts and Apple Health data stay unchanged.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            void deleteReports(id).catch(() => setFailed(true));
+          },
+        },
+      ],
+    );
+  }
+  if (failed)
+    return (
+      <View>
+        <Text accessibilityRole="alert" style={s.danger}>
+          Couldn’t update report history. Unlock your iPhone and try again.
+        </Text>
+        <Action title="Retry" onPress={() => setRetry((r) => r + 1)} />
+      </View>
+    );
+  if (!data)
+    return (
+      <Skeleton loading label="Loading reports" variant="report">
+        {null}
+      </Skeleton>
+    );
+  return (
+    <HistoryView
+      reports={data.slice(0, limit)}
+      useful={useful}
+      filter={(value) => {
+        if (value !== useful) {
+          setData(undefined);
+          setUseful(value);
+          setLimit(20);
+        }
+      }}
+      choose={rate}
+      remove={remove}
+      more={data.length > limit ? () => setLimit((n) => n + 20) : undefined}
+    />
+  );
+}
+
+const s = StyleSheet.create({
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  action: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    backgroundColor: c.panel,
+  },
+  active: { backgroundColor: c.secondaryAction },
+  dim: { opacity: 0.6 },
+  link: { fontSize: 15, fontWeight: "600", color: c.easier },
+  danger: { color: c.worsened },
+  card: { backgroundColor: c.panel, borderRadius: 18, padding: 16, gap: 12 },
+  header: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  title: { fontSize: 16, fontWeight: "600", color: c.text },
+  hint: { fontSize: 15, lineHeight: 21, color: c.muted },
+  body: { fontSize: 17, lineHeight: 24, color: c.text },
+});

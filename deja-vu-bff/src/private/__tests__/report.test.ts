@@ -196,6 +196,7 @@ test("a single attempt pays for both stages and retains no draft, note or creden
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       id: f.id,
+      writer: { model: "gpt-6.2-sol", promptVersion: "C-prose-2" },
       similarMornings: 8,
       today: prose.today,
       history: [prose.history[0]],

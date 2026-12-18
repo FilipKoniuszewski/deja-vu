@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Planned | 2026-12-17 | Filip Koniuszewski |
+| Provisional | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Let the athlete rate a specific AI report once. Keep useful examples available for review on the phone.
 
@@ -14,7 +14,7 @@ An athlete may find a report useful, disagree with it or prefer to skip feedback
 
 ## Decision
 
-This decision describes a future feature. [Daily](0011-daily-report.md) currently generates local summaries. No feedback database or model training runs in the app.
+[Daily](0011-daily-report.md) accepts feedback on saved, verified reports. No model training runs in the app.
 
 ### Interaction
 
@@ -31,8 +31,9 @@ Leaving the screen unanswered records no choice. A dismissal applies to that rep
 ### Local record
 
 - **Identity** · Key the response by immutable report version. Reopening or tapping twice cannot duplicate the example. Regeneration produces a separate version.
-- **Useful** · Retain the displayed text, minimal input snapshot, context version, model and prompt version together. Exclude notes, raw HealthKit records and workout identifiers. The snapshot can still contain sensitive information.
-- **Other choices** · Store only the version and choice for a negative vote or dismissal. Support removing a saved example and its linked snapshot.
+- **History** · Save the displayed text, local reference day, save time, model and prompt version in [encrypted history](0018-sqlite-and-semantic-recall.md#report-history). The prose may paraphrase a note. Editing or deleting a source leaves historical versions unchanged. Confirm deletion of a version or the whole history separately.
+- **Useful** · Keep a minimal input snapshot while feedback is pending and for useful reports. Include context version, summarized measures, ratings and aggregate observations. Exclude note fields, individual experiences, raw HealthKit records, workout identifiers and local lookup maps. This snapshot cannot reconstruct all input or establish whether a paraphrase was accurate.
+- **Other choices** · Record the choice once on the existing version. Discard its evidence snapshot on a negative vote or dismissal. Deleting a version removes all three together.
 
 ## Consequences
 

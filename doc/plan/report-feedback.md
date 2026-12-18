@@ -1,8 +1,8 @@
 # From useful reports to a better model
 
-**Planned** · [Writer decision](../adr/0015-report-writing.md) · [Feedback decision](../adr/0016-report-feedback.md)
+**Local feedback implemented · Training planned** · [Writer decision](../adr/0015-report-writing.md) · [Feedback decision](../adr/0016-report-feedback.md)
 
-Daily runs locally today. Use GPT-6.2 Sol with prompt C as the reference for future AI reports.
+Daily keeps feedback on the iPhone. Use the [verified Sol pipeline](../adr/0020-structured-report-verification.md) as the reference for future comparisons.
 
 ### 1 · Ask once
 
@@ -12,7 +12,7 @@ Save a positive vote with the exact report in a private **Useful** collection. K
 
 ### 2 · Review examples
 
-Check each candidate against its original input. Verify the counts, dates, missing data and usefulness. Remove unsupported claims and exclude sensitive details. Using personal examples for training requires a separate opt-in. Prefer fictional examples where possible.
+Check each candidate against available original evidence. Exclude claims that cannot be reviewed from the retained snapshot. Verify the counts, dates, missing data and usefulness. Remove unsupported claims and exclude sensitive details. Using personal examples for training requires a separate opt-in. Prefer fictional examples where possible.
 
 ### 3 · Compare writers
 

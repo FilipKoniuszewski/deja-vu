@@ -123,3 +123,15 @@ export const Rejected: Story = {
 export const LimitReached: Story = {
   args: { ...Local.args, ai: { status: "limit", regenerate: () => {} } },
 };
+
+export const UnsavedReport: Story = {
+  args: {
+    ...Local.args,
+    ai: {
+      status: "ready",
+      text: "You felt more rested in 3 of 5 comparisons.",
+      unsaved: true,
+      regenerate: () => {},
+    },
+  },
+};

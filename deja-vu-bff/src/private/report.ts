@@ -56,7 +56,12 @@ export async function report(
       }
     }
     return Response.json(
-      { id, similarMornings: context.similarMornings, ...result.kept },
+      {
+        id,
+        similarMornings: context.similarMornings,
+        writer: result.writer,
+        ...result.kept,
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

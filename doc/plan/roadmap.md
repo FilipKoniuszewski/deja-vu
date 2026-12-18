@@ -14,8 +14,8 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 
 | Version | Scope | Status |
 | --- | --- | --- |
-| **v6.0** | First personal AI reports with optional note interpretation | In progress |
-| **v6.1** | On-device report history and usefulness feedback | Planned |
+| **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
+| **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
 | **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | Planned |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
@@ -50,7 +50,7 @@ Follow this order within v6.0. Keep each step independently verifiable. Confirm 
 | **v6.0.7c** | Verifier Structured Outputs | Dynamic sentence IDs, strict verdicts and reason codes verified offline and in 20 fictional calls. |
 | **v6.0.7d** | Compare small verifier models | [Fictional comparison](../experiments/ai/verification.md) complete. Select GPT-5.4 mini provisionally. |
 | **v6.0.7e** | Connect both stages in the BFF | Complete offline · [HTTPS integration](../../deja-vu-bff/src/private/__tests__/server.test.ts) and [two-stage accounting](../../deja-vu-bff/src/private/__tests__/generate.test.ts) passed with simulated responses. |
-| **v6.0.7f** | Filter failed sentences and verify personal display | Partial selection and [mobile response checks](../../deja-vu-app/src/recall/__tests__/reportSession.test.js) passed offline. On 18 December both models returned HTTP 200 with no recorded removals. The iPhone showed AI report and View local summary. Filip confirmed Include notes was on. Still verify the local disclosure, generation without notes and regeneration after editing. |
+| **v6.0.7f** | Filter failed sentences and verify personal display | Partial selection and [mobile response checks](../../deja-vu-app/src/recall/__tests__/reportSession.test.js) passed offline. On 18 December both models returned HTTP 200 with no recorded removals. The iPhone showed AI report and View local summary. Filip confirmed Include notes was on. Filip confirmed regeneration after editing. Three reports completed both provider stages without recorded removals. Still confirm opening the local disclosure and the notes-off setting on device. |
 
 The [identity and revision plan](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) covers retries, edits and deletion for later synchronization. Qdrant is outside this release.
 
@@ -58,7 +58,7 @@ The [identity and revision plan](../adr/0018-sqlite-and-semantic-recall.md#ident
 
 ### v6.1 · Local history and feedback
 
-Keep report versions and feedback in SQLite on the iPhone. Reopen a previous date without regenerating the report. Bind feedback to the exact version shown.
+Keep report versions and feedback in SQLite on the iPhone. [Storage tests](../../deja-vu-app/src/history/__tests__/store.test.js) check reopening, version identity, feedback and deletion. [Session tests](../../deja-vu-app/src/recall/__tests__/reportSession.test.js) cover save failure without automatic retries. On 18 December a signed iOS simulator reopened two fictional versions with distinct votes and confirmed deletion. Follow the [device checklist](../product/iphone-checks.md#report-history) on iPhone. Reopen a previous date without regenerating the report. Bind feedback to the exact version shown.
 
 Offer a separate, confirmed action to permanently delete all local AI report versions, feedback and linked evidence snapshots. Preserve the original check-ins, notes, workout feedback and HealthKit records. Re-enabling AI allows new reports and cannot restore deleted history.
 

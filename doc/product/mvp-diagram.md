@@ -507,3 +507,21 @@ flowchart TD
 ```
 
 The [session](../../deja-vu-app/src/recall/reportSession.ts) requires fresh live consent and sends `consent.verification` with the request envelope and V2 context. Live requests need `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED`, a private BFF address and an iOS build. Any BFF response ends automatic attempts for that day. Outcomes stay in memory for the same day, evidence and permissions. The loopback test uses fictional data and a simulated provider.
+
+## v6.1 · Report history on iPhone
+
+```mermaid
+flowchart TD
+  Current[Verified current report] --> Save{Writer metadata and encrypted save available?}
+  Save -->|No| Unsaved[Display report with unsaved notice]
+  Save -->|Yes| DB[(iPhone SQLCipher · version and limited evidence)]
+  DB --> History[Settings · Report history]
+  DB --> Daily[Daily · current report]
+  History --> Ask{Unanswered version?}
+  Daily --> Ask
+  Ask -->|Yes| Choice[Useful, Not useful or Dismiss]
+  Choice -->|One choice per version| DB
+  History -->|Confirm one or all| Delete[Remove version, choice and linked evidence]
+```
+
+[History](../../deja-vu-app/src/history/ReportHistory.tsx) opens without requesting a report. A negative vote or dismissal drops the snapshot. No feedback is sent to the Mac.

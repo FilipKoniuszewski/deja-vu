@@ -213,6 +213,12 @@ Duplicate IDs return 409 and limits return 429. Unsupported sentences are remove
 
 Configure `REPORT_DAILY_AUTO`, `REPORT_DAILY_MANUAL` and `REPORT_MONTHLY_USD` on the Mac. See [defaults](doc/plan/roadmap.md#v60--private-reports) and [accounting](doc/adr/0019-private-ai-reports.md#spending-and-retries). The [loopback test](deja-vu-bff/src/private/__tests__/server.test.ts) injects a simulated provider and uses temporary credentials.
 
+## Local report history
+
+Rebuild the iOS development client for SQLCipher. When updating an existing native project, run `bun run expo prebuild --platform ios --no-install` in the app package before installing pods and running `bun run run:ios`. Preserve any custom native changes before regenerating the project. Restart the BFF with matching code. A successful response now includes `writer.model` and `writer.promptVersion` for local history.
+
+Open **Settings → Report history** to read saved versions offline or filter by **Useful**. Each new saved AI report accepts one choice on Daily or in history. **Dismiss** leaves it unrated. Reports generated before installing this version cannot be recovered. Editing or deleting a note does not change older reports that may paraphrase it. Use **Delete report** or **Delete all AI reports** to remove text, votes and linked snapshots. Check-ins, workout feedback and Apple Health records stay intact. See [storage](doc/adr/0018-sqlite-and-semantic-recall.md#report-history).
+
 ## Verify changes
 
 Keep tests in a `__tests__` directory inside the feature they cover. For example, `src/health/__tests__/metrics.test.js` covers `src/health/metrics.ts`. Modules directly under `src` use `src/__tests__`. Keep the `.test.js` or `.test.ts` suffix so Bun discovers the files.

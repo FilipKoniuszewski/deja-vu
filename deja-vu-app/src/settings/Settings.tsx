@@ -1,3 +1,4 @@
+import { ReportHistory } from "../history/ReportHistory";
 import { useState } from "react";
 import {
   Image,
@@ -15,7 +16,7 @@ import { useReducedMotion } from "../useReducedMotion";
 import { DataSources, type SourceDay } from "./DataSources";
 
 type Props = { day?: SourceDay; address?: string };
-type Page = "Data sources" | "Mac connection";
+type Page = "Data sources" | "Mac connection" | "Report history";
 const date = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
@@ -81,19 +82,23 @@ export function Settings({
             },
           ]}
         >
-          <Image
-            accessible={false}
-            style={{
-              width: 22,
-              height: 22,
-              tintColor: health ? c.accentText : c.easier,
-            }}
-            source={
-              health
-                ? require("../../assets/icons/heart.png")
-                : require("../../assets/icons/mac.png")
-            }
-          />
+          {title === "Report history" ? (
+            <Text style={{ fontSize: 24, color: c.easier }}>↺</Text>
+          ) : (
+            <Image
+              accessible={false}
+              style={{
+                width: 22,
+                height: 22,
+                tintColor: health ? c.accentText : c.easier,
+              }}
+              source={
+                health
+                  ? require("../../assets/icons/heart.png")
+                  : require("../../assets/icons/mac.png")
+              }
+            />
+          )}
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={s.label}>{title}</Text>
@@ -142,6 +147,10 @@ export function Settings({
               <Text style={s.caption}>APPLE HEALTH</Text>
               {row("Data sources", stamp ?? "Devices and readings")}
             </View>
+            <View style={s.group}>
+              <Text style={s.caption}>DAILY</Text>
+              {row("Report history", "Saved AI reports and feedback")}
+            </View>
             {address && (
               <View style={s.group}>
                 <Text style={s.caption}>CONNECTIONS</Text>
@@ -149,6 +158,8 @@ export function Settings({
               </View>
             )}
           </>
+        ) : page === "Report history" ? (
+          <ReportHistory />
         ) : page === "Data sources" ? (
           <View style={s.group}>
             {stamp && <Text style={s.caption}>{stamp}</Text>}

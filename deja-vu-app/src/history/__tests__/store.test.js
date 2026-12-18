@@ -1,0 +1,76 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { noteTrialContext } from "../../../scripts/reportNotes";
+import { openHistory } from "../store";
+function adapter(db) {
+  return {
+    execAsync: async (sql) => db.exec(sql),
+    runAsync: async (sql, ...args) => db.run(sql, ...args),
+    getAllAsync: async (sql, ...args) => db.query(sql).all(...args),
+  };
+}
+const report = {
+  id: "one",
+  day: "2026-03-17",
+  savedAt: 1,
+  model: "fictional",
+  promptVersion: "v2",
+  text: "A short night.",
+};
+test("SQLite retains immutable versions across launches, isolates votes and deletes linked evidence", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "history-"));
+  const path = join(dir, "fictional.db");
+  let db = new Database(path);
+  try {
+    const history = await openHistory(adapter(db));
+    const context = noteTrialContext("twoSessions", true);
+    const late = noteTrialContext("lateEdit", true);
+    await history.save(report, context);
+    await history.save(report, context);
+    await expect(
+      history.save({ ...report, text: "different" }, context),
+    ).rejects.toThrow();
+    for (const [id, savedAt] of [
+      ["two", 2],
+      ["three", 3],
+    ])
+      await history.save({ ...report, id, savedAt }, late);
+    const evidence = db.query("SELECT evidence FROM reports").all();
+    for (const row of evidence) {
+      expect(row.evidence).not.toMatch(
+        /"note"|trudno|Interwały|poczułem|fictional-run/,
+      );
+      expect(JSON.parse(row.evidence).version).toBe(2);
+    }
+    expect(await history.choice("one")).toBeNull();
+    expect(await history.rate("one", "Useful")).toBe(true);
+    expect(await history.rate("one", "Dismiss")).toBe(false);
+    await history.rate("two", "Not useful");
+    await history.rate("three", "Dismiss");
+    db.close();
+    db = new Database(path);
+    const reopened = await openHistory(adapter(db));
+    expect((await reopened.list()).map((r) => r.vote)).toEqual([
+      "Dismiss",
+      "Not useful",
+      "Useful",
+    ]);
+    expect(await reopened.list(true)).toEqual([{ ...report, vote: "Useful" }]);
+    expect(
+      db.query("SELECT id FROM reports WHERE evidence IS NOT NULL").all(),
+    ).toEqual([{ id: "one" }]);
+    await reopened.remove("one");
+    expect(await reopened.choice("one")).toBeUndefined();
+    expect(await reopened.list(true)).toEqual([]);
+    expect((await reopened.list()).length).toBe(2);
+    await reopened.clear();
+    expect(await reopened.list()).toEqual([]);
+    expect(await reopened.rate("three", "Useful")).toBe(false);
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
