@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { Skeleton } from "../Skeleton";
 import { Chevron } from "../Chevron";
@@ -17,25 +17,18 @@ function Action({
   onPress,
   danger,
   active,
-  disabled,
 }: {
   title: string;
   onPress: () => void;
   danger?: boolean;
   active?: boolean;
-  disabled?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled}
-      accessibilityState={{ selected: active, disabled }}
+      accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={({ pressed }) => [
-        s.action,
-        active && s.active,
-        (pressed || disabled) && s.dim,
-      ]}
+      style={({ pressed }) => [s.action, active && s.active, pressed && s.dim]}
     >
       <Text style={[s.link, danger && s.danger]}>{title}</Text>
     </Pressable>
@@ -54,7 +47,7 @@ export function VoteRow({
   if (vote === "Dismiss") return null;
   if (vote)
     return (
-      <Text accessibilityLiveRegion="polite" style={s.hint}>
+      <Text accessibilityLiveRegion="polite" style={s.voteLabel}>
         {vote === "Useful" ? "Saved to Useful" : "Marked not useful"}
       </Text>
     );
@@ -72,16 +65,49 @@ export function VoteRow({
   }
   return (
     <View style={{ gap: 3 }}>
-      <Text style={s.hint}>Was this useful?</Text>
-      <View style={s.row}>
-        {(["Useful", "Not useful", "Dismiss"] as const).map((value) => (
-          <Action
-            key={value}
-            title={value}
-            disabled={busy}
-            onPress={() => void submit(value)}
-          />
-        ))}
+      <View style={s.voteRow}>
+        <Text style={s.voteLabel}>Was this useful?</Text>
+        <View style={s.icons}>
+          {(["Useful", "Not useful", "Dismiss"] as const).map((value) => (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              accessibilityLabel={value}
+              accessibilityHint={
+                value === "Dismiss"
+                  ? "Hide without rating this report"
+                  : undefined
+              }
+              disabled={busy}
+              onPress={() => void submit(value)}
+              style={({ pressed }) => [
+                s.voteButton,
+                (pressed || busy) && s.dim,
+              ]}
+            >
+              {value === "Dismiss" ? (
+                <View accessible={false}>
+                  <View style={s.cross} />
+                  <View
+                    style={[
+                      s.cross,
+                      {
+                        position: "absolute",
+                        transform: [{ rotate: "-45deg" }],
+                      },
+                    ]}
+                  />
+                </View>
+              ) : (
+                <Image
+                  accessible={false}
+                  source={require("../../assets/icons/thumb.png")}
+                  style={[s.thumb, value === "Not useful" && s.down]}
+                />
+              )}
+            </Pressable>
+          ))}
+        </View>
       </View>
       {failed && (
         <Text accessibilityRole="alert" style={s.danger}>
@@ -290,6 +316,29 @@ export function ReportHistory() {
 }
 
 const s = StyleSheet.create({
+  voteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
+  voteLabel: { color: c.muted, fontSize: 13, lineHeight: 19, flexShrink: 1 },
+  icons: { flexDirection: "row" },
+  voteButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  thumb: { width: 18, height: 18, tintColor: c.muted },
+  down: { transform: [{ rotate: "180deg" }] },
+  cross: {
+    width: 15,
+    height: 1.5,
+    borderRadius: 1,
+    backgroundColor: c.muted,
+    transform: [{ rotate: "45deg" }],
+  },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   action: {
     minHeight: 44,

@@ -148,7 +148,7 @@ export function DailySummary({
               <Text style={s.caption}>AI report</Text>
               <Text style={s.observation}>{ai.text}</Text>
               {ai.versionId && (
-                <View style={{ marginTop: 12 }}>
+                <View style={{ marginTop: 4 }}>
                   <DailyVote key={ai.versionId} id={ai.versionId} />
                 </View>
               )}

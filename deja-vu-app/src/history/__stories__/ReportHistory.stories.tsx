@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { expect, userEvent, within } from "storybook/test";
 import { useState } from "react";
 import { HistoryView } from "../ReportHistory";
 import type { SavedReport } from "../store";
@@ -41,3 +42,15 @@ export default { title: "Report/History", component: Preview } satisfies Meta<
 >;
 export const Versions: StoryObj<typeof Preview> = {};
 export const Empty: StoryObj<typeof Preview> = { args: { empty: true } };
+
+export const Feedback: StoryObj<typeof Preview> = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getAllByText(/17 Mar 2026/)[0]);
+    for (const name of ["Useful", "Not useful", "Dismiss"]) {
+      await expect(
+        canvas.getAllByRole("button", { name }).at(-1),
+      ).toBeVisible();
+    }
+  },
+};
