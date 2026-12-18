@@ -44,6 +44,7 @@ import {
   View,
 } from "react-native";
 import type { readHealth } from "./readHealth";
+import type { Session } from "./workouts";
 
 type Day = NonNullable<Awaited<ReturnType<typeof readHealth>>>["rows"][number];
 const supported =
@@ -55,6 +56,27 @@ const formatDay = new Intl.DateTimeFormat("en-GB", {
 });
 
 function Workouts({ sessions }: { sessions: Day["workouts"] }) {
+  return (
+    <DayWorkouts sessions={sessions}>
+      {(item) => (
+        <>
+          <WorkoutHeart session={item} />
+          <WorkoutCheckIn session={item} />
+        </>
+      )}
+    </DayWorkouts>
+  );
+}
+
+/** Workouts recorded on the selected day. Each session renders its heart rate and check-in below. */
+export function DayWorkouts({
+  sessions,
+  children,
+}: {
+  /** `null` when workouts could not be read. */
+  sessions: Session[] | null;
+  children: (session: Session) => React.ReactNode;
+}) {
   return (
     <View style={s.training}>
       <Text accessibilityRole="header" style={s.tag}>
@@ -76,8 +98,7 @@ function Workouts({ sessions }: { sessions: Day["workouts"] }) {
           {(item.meters != null || item.cycling) && (
             <Text style={s.note}>{workoutDetails(item, false)}</Text>
           )}
-          <WorkoutHeart session={item} />
-          <WorkoutCheckIn session={item} />
+          {children(item)}
         </View>
       ))}
     </View>
@@ -390,7 +411,23 @@ function Comparison({
   );
 }
 
-function DataSources({ day }: { day: Day }) {
+/** Sources and samples behind the selected day, collapsed by default. */
+export function DataSources({
+  day,
+}: {
+  day: Pick<
+    Day,
+    | "source"
+    | "hrvSource"
+    | "count"
+    | "restingSource"
+    | "workouts"
+    | "intervals"
+    | "sleepingSource"
+    | "sleepingCount"
+    | "hrvReadings"
+  >;
+}) {
   const [open, setOpen] = useState(false);
   const { source, hrvSource, count, restingSource, workouts } = day;
   const lines = [
@@ -449,14 +486,14 @@ function DataSources({ day }: { day: Day }) {
   );
 }
 
-const DayRow = memo(function DayRow({
-  active,
+/** Sleep, HRV and resting HR for one day, with the previous averages on demand. */
+export function DayMetrics({
   day,
-  load,
 }: {
-  active: boolean;
-  day: Day;
-  load: RecentLoad | null | undefined;
+  day: Pick<
+    Day,
+    "date" | "minutes" | "hrv" | "resting" | "partial" | "sleeping" | "baseline"
+  >;
 }) {
   const { date, minutes, hrv, resting, partial } = day;
   const [showAverages, setShowAverages] = useState(false);
@@ -473,7 +510,7 @@ const DayRow = memo(function DayRow({
     heart && "Resting HR · " + heart.average,
   ].filter(Boolean);
   return (
-    <View style={s.row}>
+    <>
       <View style={s.line}>
         <View>
           <View style={s.dayHeading}>
@@ -550,8 +587,85 @@ const DayRow = memo(function DayRow({
           <Text style={s.note}>{averages.join("\n")}</Text>
         </View>
       )}
+    </>
+  );
+}
+
+/** When Apple Health was last read, with a manual refresh. */
+export function RefreshRow({
+  label,
+  loading,
+  onRefresh,
+}: {
+  label: string;
+  loading: boolean;
+  onRefresh: () => void;
+}) {
+  return (
+    <View style={s.refreshRow}>
+      <Text style={s.note}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ busy: loading, disabled: loading }}
+        disabled={loading}
+        onPress={onRefresh}
+        style={({ pressed }) => [s.refreshAction, pressed && { opacity: 0.65 }]}
+      >
+        <Text
+          style={[
+            s.label,
+            { color: loading ? colors.muted : colors.accentText },
+          ]}
+        >
+          {loading ? "Refreshing…" : "Refresh data"}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** First read of Apple Health before any day is loaded. */
+export function ReadHealthButton({
+  loading,
+  onPress,
+}: {
+  loading: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy: loading, disabled: loading }}
+      disabled={loading}
+      onPress={onPress}
+      style={s.button}
+    >
+      <Text
+        style={[
+          s.tag,
+          { color: colors.background, fontSize: 12, fontWeight: "800" },
+        ]}
+      >
+        {loading ? "READING…" : "READ HEALTH DATA"}
+      </Text>
+    </Pressable>
+  );
+}
+
+const DayRow = memo(function DayRow({
+  active,
+  day,
+  load,
+}: {
+  active: boolean;
+  day: Day;
+  load: RecentLoad | null | undefined;
+}) {
+  return (
+    <View style={s.row}>
+      <DayMetrics day={day} />
       <RecentLoadRow load={load} />
-      <MorningCheckIn date={date} />
+      <MorningCheckIn date={day.date} />
       <SimilarMornings day={day} load={load} active={active} />
       <Workouts sessions={day.workouts} />
     </View>
@@ -697,47 +811,13 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
       )}
       {supported &&
         (rows.length && loadedAt ? (
-          <View style={s.refreshRow}>
-            <Text style={s.note}>
-              {refreshLabel(loadedAt, today, !!data?.failed.length)}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ busy: loading, disabled: loading }}
-              disabled={loading}
-              onPress={() => load(rows[0].date, selected ?? undefined)}
-              style={({ pressed }) => [
-                s.refreshAction,
-                pressed && { opacity: 0.65 },
-              ]}
-            >
-              <Text
-                style={[
-                  s.label,
-                  { color: loading ? colors.muted : colors.accentText },
-                ]}
-              >
-                {loading ? "Refreshing…" : "Refresh data"}
-              </Text>
-            </Pressable>
-          </View>
+          <RefreshRow
+            label={refreshLabel(loadedAt, today, !!data?.failed.length)}
+            loading={loading}
+            onRefresh={() => load(rows[0].date, selected ?? undefined)}
+          />
         ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ busy: loading, disabled: loading }}
-            disabled={loading}
-            onPress={() => load()}
-            style={s.button}
-          >
-            <Text
-              style={[
-                s.tag,
-                { color: colors.background, fontSize: 12, fontWeight: "800" },
-              ]}
-            >
-              {loading ? "READING…" : "READ HEALTH DATA"}
-            </Text>
-          </Pressable>
+          <ReadHealthButton loading={loading} onPress={() => load()} />
         ))}
       {mode === "Daily" && dailyRow && (
         <DataSources key={dailyRow.date} day={dailyRow} />
