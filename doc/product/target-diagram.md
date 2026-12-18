@@ -1,6 +1,6 @@
 # Déjà Vu · You've been here before
 
-**Product vision** · The athlete can find a familiar situation, inspect why it matches and see what happened 1, 3 and 7 days later. The [current demo](mvp-diagram.md) covers the morning report with fictional data.
+**Product vision** · The athlete can find a familiar situation, inspect why it matches and see what happened 1, 3 and 7 days later. The [implemented data flow](mvp-diagram.md) shows what the iPhone app and BFF do today.
 
 ## Everyday use
 
@@ -13,7 +13,7 @@ The morning view should answer “Have I felt like this before? What did I do, a
 
 ## From today's context to historical outcomes
 
-Solid arrows show the proposed core flow. Dotted arrows show optional features. The placement of analytics on the BFF is provisional. The first HealthKit import stays on the phone.
+Solid arrows show the core flow, which is implemented up to the AI narrative. Dotted arrows show optional or planned features. Matching and statistics stay on the phone. The BFF relays permitted evidence and stores only pairing and usage records ([ADR 0018](../adr/0018-sqlite-and-semantic-recall.md), [ADR 0019](../adr/0019-private-ai-reports.md)).
 
 ```mermaid
 flowchart TD
@@ -21,45 +21,46 @@ flowchart TD
     Sleep["AutoSleep or Apple Watch"] --> HK["HealthKit"]
     HK --> Clean["Select sources, merge intervals and flag gaps"]
     Clean --> Context["Sleep, HRV, resting heart rate and workouts"]
-    Morning["Optional morning check-in"] --> Notes["Check-ins and notes"]
     HK --> Sessions["Zero or more workouts per day"]
+    Morning["Optional morning check-in"] --> Notes["Check-ins and notes in Keychain"]
     Sessions -.-> Feedback["Optional feedback per workout ID"]
     Feedback --> Notes
-    Evening["Optional evening check-in"] --> Notes
-    Events["Race dates and training breaks"]
-  end
-
-  Context --> Gate{"Approved for sync?"}
-  Events --> Gate
-  Notes -.-> Gate
-  Gate -->|No| Local["Keep records on device"]
-  Gate -->|Yes| Sync["Send approved fields over authenticated HTTPS"]
-
-  subgraph Core["Bun BFF · Personal history"]
-    Sync --> History[("Athlete records with dates and sources")]
-    History --> Windows["Build daily and weekly summaries against personal baselines"]
-    Windows --> Match["Rank past situations using only data available at the time"]
+    Evening["Optional evening check-in"] -.-> Notes
+    Events["Race dates and training breaks"] -.-> Context
+    Context --> Match["Rank past situations using only data available at the time"]
+    Notes --> Match
     Match --> Check{"Enough comparable cases?"}
-    Check -->|No| Quiet["Skip the insight"]
+    Check -->|No| Sparse["Offer a dated example or say what is missing"]
     Check -->|Yes| Freeze["Fix the match set before looking at outcomes"]
     Freeze --> Follow["Group by recorded action and inspect days +1, +3 and +7"]
-    History --> Follow
     Follow --> Stats["Calculate counts, changes and missing observations in code"]
-    Stats --> Cards["Return structured results with source references"]
+    Stats --> Local["Local summary"]
+    Stats --> Gate{"AI reports permitted?"}
+    Notes -.->|Separate note permission| Gate
+    History[("iPhone SQLite · report versions, feedback and sync state")]
   end
 
-  subgraph Optional["Optional semantic search · Separate opt-in"]
-    History -.-> Queue["iPhone SQLite · Track approved changes and deletions"]
-    Queue -.->|New or edited notes| Embed["Embed approved notes with OpenAI"]
-    Queue -.->|Remove deleted records| Index
-    Embed -.-> Index[("Qdrant · Filter by athlete and date")]
-    Index -.-> Agent["Suggest similar experiences by record ID"]
+  subgraph Mac["Bun BFF · Mac first, cloud later"]
+    Gate -->|Yes · HTTPS with device token| Writer["Check evidence, reserve budget and call Sol"]
+    Writer -->|Usage without content| Usage[("Mac SQLite · pairing and usage")]
+    Writer --> Supported{"Every sentence supported?"}
   end
-  Agent -.-> Recall["Resolve original records separately from ranked matches"]
-  Recall -.-> Detail
+  Gate -->|No| Local
+  Supported -->|No| Local
+  Supported -->|Yes| Narrative["AI narrative with View local summary"]
+  Narrative -.-> History
+
+  subgraph Optional["Semantic recall · Separate opt-in"]
+    History -.->|Approved changes and deletions| Embed["Embed approved notes through the BFF"]
+    Embed -.-> Index[("Qdrant · Déjà Vu collection filtered by date")]
+    Index -.-> Similar["Similar experiences by record ID"]
+  end
+  Similar -.-> Resolve["Resolve original records on the phone, separate from physiological matches"]
+  Resolve -.-> Gate
 
   subgraph UI["React Native · Explore the evidence"]
-    Cards --> Report["You've been here before"]
+    Local --> Report["You've been here before"]
+    Narrative --> Report
     Report --> Why["Why these matches?"]
     Report --> Next["What happened next?"]
     Why --> Detail["Inspect original dates, measurements and notes"]

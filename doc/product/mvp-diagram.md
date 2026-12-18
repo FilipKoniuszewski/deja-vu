@@ -228,7 +228,7 @@ flowchart TD
   JointDaily --> InternalDaily[Keep change and baseline counts separately on device]
   InternalDaily --> Eligibility[Assess report eligibility locally on demand]
   InternalDaily -->|Eligible shared change and rested pairs| RecoveryText
-  Eligibility -.-> LocalContext[Assemble versioned context locally in tests only]
+  Eligibility --> LocalContext[Assemble versioned context for the gated Daily report]
   RestedDaily --> Eligibility
   FeedbackFact --> Eligibility
   FactDaily --> RecoveryText
@@ -412,7 +412,7 @@ flowchart LR
   Trial --> Mock[Verify six inputs offline]
 ```
 
-The [note trial](../experiments/ai/note-trial.md) ran separately from Daily. Live requests require explicit approval.
+The [note trial](../experiments/ai/note-trial.md) ran separately from Daily. Paid fictional trials follow the [allowance](../../AGENTS.md#engineering).
 
 ## v6.0.3 · Mac pairing
 
@@ -432,31 +432,35 @@ flowchart LR
 
 [Private pairing](../../README.md#private-bff-pairing-on-the-mac) runs separately from the demo. This flow carries no health records or report inputs.
 
-## v6.0.4 · Private reports under test
+## v6.0.4 · Private report endpoint
 
 ```mermaid
 flowchart TD
-  Test[Fictional client] -->|HTTPS POST /v1/reports| Auth{Enabled and paired?}
-  Auth -->|Yes| Scope{V2, consent and evidence valid?}
-  Scope -->|Yes| Limit{Current day, unused ID and budget?}
+  Client[Paired iPhone] -->|HTTPS POST /v1/reports| Enabled{Provider configured on the Mac?}
+  Enabled -->|No| NotFound[404]
+  Enabled -->|Yes| Auth{Valid device token?}
+  Auth -->|No| Unauthorized[401]
+  Auth -->|Yes| Scope{V2 schema, consent and today's evidence valid?}
+  Scope -->|No| Invalid[422]
+  Scope -->|Yes| Limit{Mac's current day, unused ID and budget?}
+  Limit -->|Daily slot or monthly budget used| Quota[429]
+  Limit -->|Request ID reused| Duplicate[409]
   Limit -->|Yes| Reserve[Reserve slot and estimated cost in SQLite]
-  Reserve --> Writer[Send cited evidence to simulated Sol]
-  Writer --> Usage[Settle known usage or keep reservation]
-  Usage --> Validate{Still paired and all sentences supported by checks?}
-  Validate -->|Yes| Report[Return two paragraphs with source keys]
-  Auth -->|No| Local[Keep local summary]
-  Scope -->|No| Local
-  Limit -->|No| Local
-  Validate -->|No| Local
+  Reserve --> Writer[Send cited evidence to Sol with response storage off]
+  Writer -->|Provider error or missing usage| Unavailable[503 · keep reservation]
+  Writer -->|Usage reported| Settle[Record tokens, cost, latency and prompt version]
+  Settle --> Validate{Still paired and every sentence supported?}
+  Validate -->|Yes| Report[200 · two paragraphs with source keys]
+  Validate -->|No| Rejected[502 · discard the draft]
 ```
 
-[The endpoint](../../README.md#private-report-endpoint) is off by default. The default mobile configuration keeps reports local. The diagram shows the offline integration test with temporary storage.
+[The endpoint](../../README.md#private-report-endpoint) is off by default. `PRIVATE_REPORTS_ENABLED=true` with a server-side OpenAI key enables paid calls. A rejected draft still records its usage. SQLite never stores report content, prompts, notes or health data. Tests use temporary storage and a simulated provider.
 
 ## v6.0.5 · Local report permissions
 
 ```mermaid
 flowchart TD
-  Panel[Paired Mac connection] -->|Read local preference| Choice{Keychain value for this origin}
+  Panel[Settings · Mac connection · AI report privacy] -->|Read local preference| Choice{Keychain value for this origin}
   Choice -->|Missing or unknown| Off[Both off]
   Choice -->|Read error| Block[Block changes and offer retry]
   Choice -->|Summaries| Numbers[Numerical summaries only]
@@ -469,27 +473,31 @@ flowchart TD
   Reset[Forget, revocation or new pairing] --> Off
 ```
 
-[Privacy settings](../../README.md#ai-report-privacy-on-iphone) write only to device Keychain. No report request is sent. A failed write shows a retry action because the previous choice can remain stored.
+[Privacy settings](../../README.md#ai-report-privacy-on-iphone) write only to device Keychain. Changing them sends no request. A failed write shows a retry action because the previous choice can remain stored.
 
 ## v6.0.6 · Gated Daily report
 
 ```mermaid
 flowchart TD
   Daily[Today in foreground] --> Local[Show local observations and controls]
-  Daily --> Allowed{Live mode, paired Mac and report permission?}
+  Daily --> Allowed{Live build, paired Mac and report permission?}
   Allowed -->|No| Local
   Allowed -->|Yes| Ready{Saved or skipped and same snapshot ready?}
   Ready -->|No| Local
   Ready -->|Yes| Context[Cached Daily groups, complete weekly load if available and permitted experiences]
-  Context --> Cache{Same verified report in memory?}
-  Cache -->|Yes| Show[Show narrative with optional local disclosure]
-  Cache -->|No| Attempt{Automatic attempt allowed or manual request?}
-  Attempt -->|No| Local
-  Attempt -->|Yes| Private[HTTPS POST /v1/reports]
-  Private --> Current{BFF validation, request ID, counts, snapshot and permissions still valid?}
-  Current -->|No| Local
-  Current -->|Yes| Show
-  Show -->|Check-in edited| Local
+  Context --> Cache{Outcome for this snapshot in memory?}
+  Cache -->|Yes| Remembered[Reuse the narrative, rejection or limit notice]
+  Cache -->|No| Attempt{Today's automatic attempt unanswered or manual request?}
+  Attempt -->|No| Changed[Offer manual regeneration]
+  Attempt -->|Yes| Marker[Save day, request ID and status in Keychain]
+  Marker --> Private[HTTPS POST /v1/reports]
+  Private -->|200 with current request ID, counts and permissions| Show[Show narrative with View local summary]
+  Private -->|429| Limit[Limit notice above the local summary]
+  Private -->|Other status or failed checks| Rejected[Verification notice above the local summary]
+  Private -->|No response| Offline[Offline notice · retry with the same ID on the next open today]
+  Private -->|401| Forget[Remove token and permissions · keep local summary]
+  Show -->|Check-in edited| Changed
+  Changed -->|Regenerate| Marker
 ```
 
-The [session](../../deja-vu-app/src/recall/reportSession.ts) sends only the request envelope and V2 context. The default configuration leaves transfers disabled. The loopback test uses fictional data and a simulated provider.
+The [session](../../deja-vu-app/src/recall/reportSession.ts) sends only the request envelope and V2 context. Live requests need `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED`, a private BFF address and an iOS build. Any BFF response ends automatic attempts for that day. Outcomes stay in memory for the same day, evidence and permissions. The loopback test uses fictional data and a simulated provider.
