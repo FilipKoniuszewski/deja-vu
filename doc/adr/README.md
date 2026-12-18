@@ -18,6 +18,7 @@ Status is **Accepted**, **Provisional** (thresholds still evaluated on device), 
 | [0012 · HRV against a fixed prior average](0012-hrv-recovery-context.md) | Compare both readings against the same earlier average. Keep the number of eligible pairs visible. |
 | [0014 · Versioned report context](0014-report-context.md) | Give the writer eligible observations and source tokens. Resolve dates locally. |
 | [0015 · Choosing the report writer](0015-report-writing.md) | Use GPT-6.2 Sol with prompt C for supported examples. Keep a local fallback for insufficient evidence. |
+| [0020 · Sentence verification](0020-structured-report-verification.md) | **Provisional** · Let Sol write independent sentences and use a separate verifier to retain supported observations. |
 | [0019 · Private AI reports](0019-private-ai-reports.md) | **Planned** · Replace only the Daily narrative with a validated AI report and keep the local summary available on demand. |
 | [0016 · Report feedback and training examples](0016-report-feedback.md) | **Planned** · Collect optional ratings per report. Review useful examples before considering training. |
 
