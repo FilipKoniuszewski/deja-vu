@@ -2,6 +2,7 @@
 // report calculations so stories show real thresholds and wording.
 import type { Scores } from "../../checkin/morning";
 import { shiftDay } from "../../health/dayNavigation";
+import type { Session } from "../../health/workouts";
 import { loadBefore } from "../../health/recentLoad";
 import { compareMornings } from "../compare";
 import { hrvByLoad } from "../dailyReport";
@@ -31,7 +32,8 @@ const history = mornings.map(({ date, hrv, partial, count }, i) => ({
   resting: 50 + ((i * 3) % 5),
 }));
 
-export const matches = compareMornings(mornings.at(-1)!, mornings)!.matches;
+export const search = compareMornings(mornings.at(-1)!, mornings)!;
+export const matches = search.matches;
 
 const base: Scores = { energy: 3, motivation: 4, soreness: 2, rested: 3 };
 export const scores = new Map<number, Scores>([[reference, base]]);
@@ -101,3 +103,35 @@ export function loadGroups() {
   );
   return hrvByLoad(report(), summaries, loads) ?? [];
 }
+
+// Fictional workouts. Heart rate samples load only when the sheet opens.
+export const workouts = [
+  {
+    id: "fictional-ride",
+    sport: 13 as Session["sport"],
+    averageHR: 142,
+    maximumHR: 176,
+    readHeartSeries: () => new Promise(() => {}),
+    start: matches[0].date + 7 * 3600000,
+    activity: "Cycling",
+    source: "Fictional Watch",
+    seconds: 5400,
+    meters: 48200,
+    cycling: true,
+    watts: 196,
+  },
+  {
+    id: "fictional-run",
+    sport: 37 as Session["sport"],
+    averageHR: null,
+    maximumHR: null,
+    readHeartSeries: () => new Promise(() => {}),
+    start: matches[0].date + 18 * 3600000,
+    activity: "Running",
+    source: "Fictional Watch",
+    seconds: 1800,
+    meters: 5400,
+    cycling: false,
+    watts: null,
+  },
+] as Session[];

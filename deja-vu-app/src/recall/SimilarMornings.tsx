@@ -65,6 +65,7 @@ import { compareMornings, historyDays, type Morning } from "./compare";
 import {
   morningDate as dateLabel,
   morningDifferences,
+  type Match,
 } from "./morningDifferences";
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 const duration = (m: number) => Math.floor(m / 60) + " h " + (m % 60) + " min";
@@ -105,13 +106,29 @@ function MatchedWorkouts({
       active = false;
     };
   }, [date, cache, attempt]);
+  return (
+    <MatchedWorkoutList
+      sessions={sessions}
+      failed={failed}
+      onRetry={() => retry(attempt + 1)}
+    />
+  );
+}
+
+/** Workouts recorded on a matched date, each with its heart rate button. */
+export function MatchedWorkoutList({
+  sessions,
+  failed,
+  onRetry,
+}: {
+  /** `null` while loading. */
+  sessions: Session[] | null;
+  failed: boolean;
+  onRetry: () => void;
+}) {
   if (failed)
     return (
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => retry(attempt + 1)}
-        style={s.session}
-      >
+      <Pressable accessibilityRole="button" onPress={onRetry} style={s.session}>
         <Text style={s.note}>Workouts unavailable. Tap to retry.</Text>
       </Pressable>
     );
@@ -426,15 +443,7 @@ export function SimilarMornings({
   const ai = useDailyAI(snapshot);
 
   if (day.partial || !day.hrv || !day.minutes)
-    return (
-      <Text style={s.note}>
-        {day.partial
-          ? today && day.refreshedAt.getHours() < 12
-            ? "Refresh after sleep ends to compare mornings."
-            : "This sleep window is incomplete."
-          : "Matching needs sleep and overnight HRV."}
-      </Text>
-    );
+    return <SearchUnavailable day={day} today={today} />;
   function search() {
     rankingLocked.current = false;
     setExpanded(null);
@@ -450,22 +459,7 @@ export function SimilarMornings({
   function renderDay(match: Result["matches"][number]) {
     return (
       <>
-        <View style={s.comparison}>
-          <Text style={s.comparisonTitle}>
-            Compared with {dateLabel.format(day.date)}
-          </Text>
-          {morningDifferences(match).map(({ label, value }) => (
-            <View
-              key={label}
-              accessible
-              accessibilityLabel={label + ", " + value}
-              style={s.line}
-            >
-              <Text style={s.body}>{label}</Text>
-              <Text style={s.diff}>{value}</Text>
-            </View>
-          ))}
-        </View>
+        <DayComparison reference={day.date} match={match} />
         <MatchedWorkouts
           key={match.date}
           date={match.date}
@@ -474,50 +468,23 @@ export function SimilarMornings({
       </>
     );
   }
-  const searchAction = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ busy }}
-      accessibilityHint={
-        !today
-          ? `Searches the previous ${historyDays} days on this device`
-          : failed
-            ? "Retries the search and opens the report"
-            : "Opens the report and matching dates"
-      }
-      onPress={search}
-      style={({ pressed }) => [
-        today ? s.reportAction : s.historyAction,
-        pressed && { opacity: 0.65 },
-      ]}
-    >
-      <Text style={[s.sectionTitle, { flex: 1 }]}>
-        {today ? "Explore similar mornings" : "Find similar mornings"}
-      </Text>
-      <Chevron direction="right" />
-    </Pressable>
-  );
   return (
     <>
       {today ? (
-        <View style={s.daily}>
-          <Text accessibilityRole="header" style={s.tag}>
-            MORNING REPORT
-          </Text>
-          <DailySummary preview={preview} failed={failed} ai={ai} />
-          {preview?.byLoad ? (
-            <HrvByLoad groups={preview.byLoad} />
-          ) : (
-            !failed &&
-            loadsPending &&
-            (nextDay?.hrv.count ?? 0) >= 2 * minimumPairedDays && (
-              <HrvByLoadSkeleton />
-            )
-          )}
-          {searchAction}
-        </View>
+        <MorningReportCard
+          {...{ preview, failed, ai, busy }}
+          byLoadPending={
+            loadsPending && (nextDay?.hrv.count ?? 0) >= 2 * minimumPairedDays
+          }
+          onSearch={search}
+        />
       ) : (
-        searchAction
+        <SearchAction
+          today={false}
+          busy={busy}
+          failed={failed}
+          onPress={search}
+        />
       )}
       {open && (
         <Modal
@@ -547,157 +514,59 @@ export function SimilarMornings({
               keyExtractor={(item) => String(item.date)}
               contentContainerStyle={s.content}
               ListHeaderComponent={
-                <View style={{ gap: 14 }}>
-                  <Text style={s.title}>Similar mornings</Text>
-                  <View style={s.card}>
-                    <Text style={s.tag}>{dateLabel.format(day.date)}</Text>
-                    <Text style={s.value}>
-                      HRV {day.hrv} ms · Sleep {duration(day.minutes)}
-                    </Text>
-                    {result?.referenceChange != null && (
-                      <Text style={s.note}>
-                        HRV {signed(Math.round(result.referenceChange))}% vs 28D
-                        avg
-                      </Text>
-                    )}
-                  </View>
-                  <Skeleton
-                    loading={busy || (!result && !failed)}
-                    variant="search"
-                    label="Finding similar mornings"
-                  >
-                    <>
-                      {failed && (
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={search}
-                          style={s.button}
-                        >
-                          <Text style={s.link}>
-                            Couldn’t load history. Tap to retry.
-                          </Text>
-                        </Pressable>
-                      )}
-                      {result && !result.matches.length && (
-                        <Text style={s.value}>
-                          {result.available
-                            ? "No close matches"
-                            : "No comparable mornings"}
-                        </Text>
-                      )}
-                      {!!result?.matches.length && (
-                        <View style={s.card}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={{ expanded: showOutcomes }}
-                            style={[
-                              s.line,
-                              { flexWrap: "nowrap", minHeight: 44 },
-                            ]}
-                            onPress={() => {
-                              rankingLocked.current = true;
-                              if (!showOutcomes) {
-                                setHorizon(1);
-                                void loadRates();
-                              }
-                              setShowOutcomes(!showOutcomes);
-                            }}
-                          >
-                            <Text style={[s.value, { flexShrink: 1 }]}>
-                              What happened next?
-                            </Text>
-                            <Chevron expanded={showOutcomes} />
-                          </Pressable>
-                          {!!summary && (
-                            <Text style={s.summary}>{summary}</Text>
-                          )}
-                          {report && (
-                            <>
-                              <HorizonTabs
-                                horizon={horizon}
-                                onSelect={setHorizon}
-                              />
-                              <TrainingOutcomes
-                                nextDay={nextDay!}
-                                renderDay={renderDay}
-                                reference={day.date}
-                                matches={result.matches}
-                                report={report}
-                                rates={rates}
-                                onRetry={loadRates}
-                              />
-                            </>
-                          )}
-                        </View>
-                      )}
-                      {!!result?.matches.length && (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityState={{ expanded: showMornings }}
-                          style={({ pressed }) => [
-                            s.line,
-                            s.browse,
-                            pressed && { opacity: 0.65 },
-                          ]}
-                          onPress={() => {
-                            setExpanded(null);
-                            rankingLocked.current = true;
-                            setShowMornings(!showMornings);
-                          }}
-                        >
-                          <Text style={[s.link, { flexShrink: 1 }]}>
-                            {showMornings ? "Hide" : "View"}{" "}
-                            {result.matches.length}{" "}
-                            {result.matches.length === 1
-                              ? "morning"
-                              : "mornings"}
-                          </Text>
-                        </Pressable>
-                      )}
-                    </>
-                  </Skeleton>
-                </View>
+                <SearchSummary
+                  day={{ date: day.date, hrv: day.hrv, minutes: day.minutes }}
+                  result={result}
+                  loading={busy || (!result && !failed)}
+                  failed={failed}
+                  onRetry={search}
+                  showOutcomes={showOutcomes}
+                  onOutcomes={() => {
+                    rankingLocked.current = true;
+                    if (!showOutcomes) {
+                      setHorizon(1);
+                      void loadRates();
+                    }
+                    setShowOutcomes(!showOutcomes);
+                  }}
+                  summary={summary}
+                  outcomes={
+                    report &&
+                    result && (
+                      <>
+                        <HorizonTabs horizon={horizon} onSelect={setHorizon} />
+                        <TrainingOutcomes
+                          nextDay={nextDay!}
+                          renderDay={renderDay}
+                          reference={day.date}
+                          matches={result.matches}
+                          report={report}
+                          rates={rates}
+                          onRetry={loadRates}
+                        />
+                      </>
+                    )
+                  }
+                  showMornings={showMornings}
+                  onMornings={() => {
+                    setExpanded(null);
+                    rankingLocked.current = true;
+                    setShowMornings(!showMornings);
+                  }}
+                />
               }
               extraData={{ expanded, summaries, report }}
               renderItem={({ item: match, index }) => {
                 const shown = expanded === match.date;
-                const sessions = summaries?.get(match.date);
                 return (
-                  <View style={s.match}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: shown }}
-                      onPress={() => setExpanded(shown ? null : match.date)}
-                      style={{ gap: 7 }}
-                    >
-                      <View style={s.line}>
-                        <Text style={s.value}>
-                          {dateLabel.format(match.date)}
-                        </Text>
-                      </View>
-                      <Text style={s.body}>
-                        HRV {match.hrv} ms
-                        {match.personalized && match.hrvChange !== null
-                          ? " (" +
-                            signed(Math.round(match.hrvChange)) +
-                            "% vs avg)"
-                          : ""}{" "}
-                        · Sleep {duration(match.minutes)}
-                      </Text>
-                      <View style={s.line}>
-                        <Text style={[s.link, { flex: 1 }]} numberOfLines={1}>
-                          {!summaries
-                            ? "Workout details"
-                            : !sessions
-                              ? "No workouts found"
-                              : sessions[0].label +
-                                (sessions.length > 1
-                                  ? "  +" + (sessions.length - 1)
-                                  : "")}
-                        </Text>
-                        <Chevron expanded={shown} />
-                      </View>
-                    </Pressable>
+                  <MatchRow
+                    match={match}
+                    workouts={
+                      summaries ? (summaries.get(match.date) ?? []) : undefined
+                    }
+                    shown={shown}
+                    onToggle={() => setExpanded(shown ? null : match.date)}
+                  >
                     {shown && renderDay(match)}
                     {shown && report && (
                       <OutcomeDetail
@@ -706,7 +575,7 @@ export function SimilarMornings({
                         horizon={horizon}
                       />
                     )}
-                  </View>
+                  </MatchRow>
                 );
               }}
             />
@@ -716,6 +585,272 @@ export function SimilarMornings({
     </>
   );
 }
+/** Why a morning cannot be matched yet. */
+export function SearchUnavailable({
+  day,
+  today,
+}: {
+  day: Pick<Morning, "partial"> & { refreshedAt: Date };
+  today: boolean;
+}) {
+  return (
+    <Text style={s.note}>
+      {day.partial
+        ? today && day.refreshedAt.getHours() < 12
+          ? "Refresh after sleep ends to compare mornings."
+          : "This sleep window is incomplete."
+        : "Matching needs sleep and overnight HRV."}
+    </Text>
+  );
+}
+
+/** Opens the similar mornings sheet. Today it closes the morning report; earlier dates show it alone. */
+export function SearchAction({
+  today,
+  busy,
+  failed,
+  onPress,
+}: {
+  today: boolean;
+  busy: boolean;
+  failed: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy }}
+      accessibilityHint={
+        !today
+          ? `Searches the previous ${historyDays} days on this device`
+          : failed
+            ? "Retries the search and opens the report"
+            : "Opens the report and matching dates"
+      }
+      onPress={onPress}
+      style={({ pressed }) => [
+        today ? s.reportAction : s.historyAction,
+        pressed && { opacity: 0.65 },
+      ]}
+    >
+      <Text style={[s.sectionTitle, { flex: 1 }]}>
+        {today ? "Explore similar mornings" : "Find similar mornings"}
+      </Text>
+      <Chevron direction="right" />
+    </Pressable>
+  );
+}
+
+/** Today's morning report card: summary, HRV by load and the search action. */
+export function MorningReportCard({
+  preview,
+  failed,
+  ai,
+  busy,
+  byLoadPending,
+  onSearch,
+}: Parameters<typeof DailySummary>[0] & {
+  busy: boolean;
+  /** Workout loads are still loading and enough pairs exist to group HRV by load. */
+  byLoadPending: boolean;
+  onSearch: () => void;
+}) {
+  return (
+    <View style={s.daily}>
+      <Text accessibilityRole="header" style={s.tag}>
+        MORNING REPORT
+      </Text>
+      <DailySummary preview={preview} failed={failed} ai={ai} />
+      {preview?.byLoad ? (
+        <HrvByLoad groups={preview.byLoad} />
+      ) : (
+        !failed && byLoadPending && <HrvByLoadSkeleton />
+      )}
+      <SearchAction today busy={busy} failed={failed} onPress={onSearch} />
+    </View>
+  );
+}
+
+/** Top of the similar mornings sheet: the reference morning, search state, outcomes and the list toggle. */
+export function SearchSummary({
+  day,
+  result,
+  loading,
+  failed,
+  onRetry,
+  showOutcomes,
+  onOutcomes,
+  summary,
+  outcomes,
+  showMornings,
+  onMornings,
+}: {
+  day: { date: number; hrv: number; minutes: number };
+  result: Result | null;
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  showOutcomes: boolean;
+  onOutcomes: () => void;
+  /** Count summary of what followed the matched mornings. */
+  summary: string;
+  /** Horizon tabs and the report, shown while outcomes are expanded. */
+  outcomes?: React.ReactNode;
+  showMornings: boolean;
+  onMornings: () => void;
+}) {
+  return (
+    <View style={{ gap: 14 }}>
+      <Text style={s.title}>Similar mornings</Text>
+      <View style={s.card}>
+        <Text style={s.tag}>{dateLabel.format(day.date)}</Text>
+        <Text style={s.value}>
+          HRV {day.hrv} ms · Sleep {duration(day.minutes)}
+        </Text>
+        {result?.referenceChange != null && (
+          <Text style={s.note}>
+            HRV {signed(Math.round(result.referenceChange))}% vs 28D avg
+          </Text>
+        )}
+      </View>
+      <Skeleton
+        loading={loading}
+        variant="search"
+        label="Finding similar mornings"
+      >
+        <>
+          {failed && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onRetry}
+              style={s.button}
+            >
+              <Text style={s.link}>Couldn’t load history. Tap to retry.</Text>
+            </Pressable>
+          )}
+          {result && !result.matches.length && (
+            <Text style={s.value}>
+              {result.available ? "No close matches" : "No comparable mornings"}
+            </Text>
+          )}
+          {!!result?.matches.length && (
+            <View style={s.card}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showOutcomes }}
+                style={[s.line, { flexWrap: "nowrap", minHeight: 44 }]}
+                onPress={onOutcomes}
+              >
+                <Text style={[s.value, { flexShrink: 1 }]}>
+                  What happened next?
+                </Text>
+                <Chevron expanded={showOutcomes} />
+              </Pressable>
+              {!!summary && <Text style={s.summary}>{summary}</Text>}
+              {outcomes}
+            </View>
+          )}
+          {!!result?.matches.length && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showMornings }}
+              style={({ pressed }) => [
+                s.line,
+                s.browse,
+                pressed && { opacity: 0.65 },
+              ]}
+              onPress={onMornings}
+            >
+              <Text style={[s.link, { flexShrink: 1 }]}>
+                {showMornings ? "Hide" : "View"} {result.matches.length}{" "}
+                {result.matches.length === 1 ? "morning" : "mornings"}
+              </Text>
+            </Pressable>
+          )}
+        </>
+      </Skeleton>
+    </View>
+  );
+}
+
+/** One matched morning in the sheet list. Expands to the day's details. */
+export function MatchRow({
+  match,
+  workouts,
+  shown,
+  onToggle,
+  children,
+}: {
+  match: Match;
+  /** Workout labels for the date, `undefined` until summaries load. */
+  workouts: { label: string }[] | undefined;
+  shown: boolean;
+  onToggle: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <View style={s.match}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: shown }}
+        onPress={onToggle}
+        style={{ gap: 7 }}
+      >
+        <View style={s.line}>
+          <Text style={s.value}>{dateLabel.format(match.date)}</Text>
+        </View>
+        <Text style={s.body}>
+          HRV {match.hrv} ms
+          {match.personalized && match.hrvChange !== null
+            ? " (" + signed(Math.round(match.hrvChange)) + "% vs avg)"
+            : ""}{" "}
+          · Sleep {duration(match.minutes)}
+        </Text>
+        <View style={s.line}>
+          <Text style={[s.link, { flex: 1 }]} numberOfLines={1}>
+            {!workouts
+              ? "Workout details"
+              : !workouts.length
+                ? "No workouts found"
+                : workouts[0].label +
+                  (workouts.length > 1 ? "  +" + (workouts.length - 1) : "")}
+          </Text>
+          <Chevron expanded={shown} />
+        </View>
+      </Pressable>
+      {children}
+    </View>
+  );
+}
+
+/** Differences between a matched morning and the selected one. */
+export function DayComparison({
+  reference,
+  match,
+}: {
+  reference: number;
+  match: Match;
+}) {
+  return (
+    <View style={s.comparison}>
+      <Text style={s.comparisonTitle}>
+        Compared with {dateLabel.format(reference)}
+      </Text>
+      {morningDifferences(match).map(({ label, value }) => (
+        <View
+          key={label}
+          accessible
+          accessibilityLabel={label + ", " + value}
+          style={s.line}
+        >
+          <Text style={s.body}>{label}</Text>
+          <Text style={s.diff}>{value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   daily: {
     marginTop: 10,
