@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomBytes } from "node:crypto";
 
+import { reserve, type Attempt, type Limits } from "./limits";
+
 const day = 86_400_000;
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -21,6 +23,7 @@ export function openStore(path: string, clock = Date.now) {
   const sweep = () => {
     const now = clock();
     db.run("DELETE FROM usage WHERE recorded_at <= ?", [now - 90 * day]);
+    db.run("DELETE FROM attempts WHERE started_at <= ?", [now - 90 * day]);
     db.run("DELETE FROM pairing WHERE expires_at <= ?", [now]);
   };
   try {
@@ -52,7 +55,18 @@ export function openStore(path: string, clock = Date.now) {
           CREATE INDEX usage_time ON usage(recorded_at);
           PRAGMA user_version = 1;
         `);
-      } else if (row.user_version !== 1) {
+      }
+      if (row.user_version === 0 || row.user_version === 1) {
+        db.exec(`
+          CREATE TABLE attempts (
+            request_hash TEXT PRIMARY KEY NOT NULL,
+            started_at INTEGER NOT NULL,
+            mode TEXT NOT NULL CHECK(mode IN ('automatic','manual')),
+            reserved INTEGER NOT NULL CHECK(reserved >= 0)
+          );
+          PRAGMA user_version = 2;
+        `);
+      } else if (row.user_version !== 2) {
         throw new Error("Unsupported private database version");
       }
       sweep();
@@ -60,6 +74,27 @@ export function openStore(path: string, clock = Date.now) {
   } catch (error) {
     db.close();
     throw error;
+  }
+
+  function recordUsage(row: Usage, recordedAt = clock()) {
+    const counts = [
+      row.inputTokens,
+      row.cachedTokens,
+      row.outputTokens,
+      row.costNanoUsd,
+      row.latencyMs,
+    ];
+    if (
+      !counts.every((n) => Number.isSafeInteger(n) && n >= 0) ||
+      row.cachedTokens > row.inputTokens
+    )
+      throw new Error("Invalid usage");
+    db.run("INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+      recordedAt,
+      row.model,
+      row.promptVersion,
+      ...counts,
+    ]);
   }
 
   return {
@@ -99,25 +134,22 @@ export function openStore(path: string, clock = Date.now) {
         db.run("DELETE FROM devices");
       }).immediate();
     },
-    recordUsage(row: Usage) {
-      const counts = [
-        row.inputTokens,
-        row.cachedTokens,
-        row.outputTokens,
-        row.costNanoUsd,
-        row.latencyMs,
-      ];
-      if (
-        !counts.every((n) => Number.isSafeInteger(n) && n >= 0) ||
-        row.cachedTokens > row.inputTokens
-      )
-        throw new Error("Invalid usage");
-      db.run("INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-        clock(),
-        row.model,
-        row.promptVersion,
-        ...counts,
-      ]);
+    recordUsage,
+    reserve(attempt: Attempt, limits: Limits, estimate: number) {
+      return db
+        .transaction(() => reserve(db, clock(), attempt, limits, estimate))
+        .immediate();
+    },
+    settle(hash: string, row: Usage) {
+      db.transaction(() => {
+        const entry = db
+          .query(
+            "UPDATE attempts SET reserved=0 WHERE request_hash=? AND reserved>0 RETURNING started_at",
+          )
+          .get(hash) as { started_at: number } | null;
+        if (!entry) throw Error("Unknown or settled attempt");
+        recordUsage(row, entry.started_at);
+      }).immediate();
     },
   };
 }

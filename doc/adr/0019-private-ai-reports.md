@@ -34,6 +34,12 @@ Keep [pairing records and usage](0018-sqlite-and-semantic-recall.md) separate. L
 
 Before enabling transfers, verify certificate trust and revocation, document provider retention and deletion, and test permission withdrawal and log expiry.
 
+### Spending and retries
+
+Use the Mac's local calendar for [limits](../plan/roadmap.md#v60--private-reports). Reject other dates. Before dispatch, atomically reserve one attempt and an estimated cost across all paired devices. Keep only the random request ID hash, start time, mode and outstanding amount for [90 days](0018-sqlite-and-semantic-recall.md). Reusing an ID returns a local fallback without calling the provider again.
+
+Reserve the input byte count plus framing overhead and the full output allowance at trial rates. This is an estimate, not a billing guarantee. Replace it with the usage-based estimate even for rejected drafts. Unknown usage leaves the reservation in place for that month. A dispatched attempt consumes a daily slot even if the response is lost.
+
 ## Consequences
 
 ### Easier
