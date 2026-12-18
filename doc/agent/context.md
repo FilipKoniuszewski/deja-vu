@@ -23,6 +23,6 @@ Consult [matching](../adr/0005-personalized-morning-similarity.md), [observation
 
 ## Collaboration
 
-Discuss trade-offs in Polish. Preserve the language of personal notes. Check only screenshots the owner identifies. Keep personal data out of examples. Use [saved fictional trials](../experiments/ai/openai-prompts.md) for writing work. Paid trials and personal uploads require separate authorization.
+Discuss trade-offs in Polish. Preserve the language of personal notes. Check only screenshots the owner identifies. Keep personal data out of examples. Use [saved fictional trials](../experiments/ai/openai-prompts.md) for writing work. Follow the [paid trial allowance](../../AGENTS.md#engineering) for fictional data. Personal uploads require the owner's consent.
 
 After a milestone, replace stale items in [current-state.md](current-state.md). Keep the next step, unresolved choices and verification status there. Put reusable device checks in the [iPhone checklist](../product/iphone-checks.md).
