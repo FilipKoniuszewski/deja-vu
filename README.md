@@ -12,7 +12,7 @@ When at least two groups have three or more HRV pairs each, tap **HRV by load** 
 
 For an earlier date under **Overview**, tap **Find similar mornings**. The app searches the preceding 365 calendar days locally. It shows up to 20 mornings scoring at least 75/100. The first results use morning measurements and available ratings. Each date includes its weekday. Scores determine order and stay hidden. Expand a card for differences and full workout details. **Compared with** shows the earlier value minus the selected morning’s value. Equal readings show zero and missing pairs are omitted. Opening Similar mornings starts checks for Sleeping HR and previous training in the background when available. Apply the refined ranking automatically until the report or morning list opens. After that, keep the current dates fixed and reuse a completed refinement on reopening. Expand a refined match to see its Sleeping HR difference from the reference when both nights have at least three readings. Above the 75-point cutoff, the score gives more credit to matches that also cover the selected morning’s available ratings and prior training. It measures similarity, not the probability of an outcome.
 
-Open **Data sources** below **Refresh data** in **Daily** to inspect the sleep intervals, individual HRV timestamps and values, Sleeping HR sample count, and sources for heart readings and workouts.
+Select a date in **Daily** and tap the gear beside the logo. Open **Settings → Data sources** to inspect the sleep intervals, individual HRV timestamps and values, Sleeping HR sample count, and sources for heart readings and workouts.
 
 In **Daily**, tap ⓘ beside the date to see the averages behind **vs usual**. Sleep uses minutes, HRV uses percent and resting heart rate uses bpm. Each comparison requires at least 14 eligible readings in the previous 28 days.
 
@@ -175,7 +175,7 @@ From `deja-vu-bff`, set `TLS_CERT_FILE` and `TLS_KEY_FILE` in the ignored local 
 
 1. Use a Mac interface reachable from the phone on a trusted network. Set `PRIVATE_HOST` to that interface address. The loopback default only works on the Mac. Start the listener with the command above.
 2. In `deja-vu-app/.env.local`, set `EXPO_PUBLIC_PRIVATE_BFF_URL=https://training-mac.local:3443` using your own hostname from the certificate. Use only an HTTPS origin. This value is public in the bundle. Keep codes, keys and tokens out of it. Without this setting the panel stays hidden.
-3. Restart Metro and reload the existing iOS development build with SecureStore. Open **Mac connection** at the bottom of the main screen. Confirm the displayed address before entering a fresh code from the Mac. Tap **Pair iPhone**, then **Check connection**. Expect “Your Mac accepted this iPhone.” Restart the app and check again to verify Keychain persistence.
+3. Restart Metro and reload the existing iOS development build with SecureStore. Tap the gear beside the logo and open **Settings → Mac connection**. Confirm the displayed address before entering a fresh code from the Mac. Tap **Pair iPhone**, then **Check connection**. Expect “Your Mac accepted this iPhone.” Restart the app and check again to verify Keychain persistence.
 4. Stop the listener and check again. Expect a connection error with the saved pairing intact. Confirm an untrusted certificate or hostname mismatch also fails. Restore the trusted listener and check again.
 5. On a test server, run `bun run private:bff revoke` (affects all devices). **Check connection** should now remove the rejected token and offer pairing again. The old code must fail. **Forget on this iPhone** only removes the local token for the configured address.
 
@@ -185,7 +185,7 @@ Bun creates `~/Library/Application Support/DejaVuBFF/private.sqlite` on first us
 
 ### AI report privacy on iPhone
 
-After pairing, open **Mac connection → AI report privacy**. Both switches start off. This preview stores preferences in Keychain on this iPhone. Changing a switch makes no network request. Daily continues to use the local summary.
+After pairing, open **Settings → Mac connection → AI report privacy**. Both switches start off. This preview stores preferences in Keychain on this iPhone. Changing a switch makes no network request. Daily continues to use the local summary.
 
 1. Enable **AI reports** to allow numerical summaries. **Include notes** becomes available and stays off.
 2. Enable notes, close the app and reopen the same panel to verify persistence.

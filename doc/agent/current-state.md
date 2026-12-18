@@ -22,9 +22,13 @@ Verify clipping, accessibility, rating edits and the distinct HRV count on an iP
 
 The 17 design questions are settled. Follow [ADR 0019](../adr/0019-private-ai-reports.md). A validated AI narrative replaces only the local prose, with View local summary on demand. Keep the active pairing intact during negative tests.
 
+## Settings
+
+The [gear beside the logo](../../deja-vu-app/src/settings/Settings.tsx) opens Data sources for the selected Daily date and Mac connection for pairing and AI privacy. The latter requires a configured iPhone origin. Storybook navigation, 282 app tests, typecheck and iOS export passed. Check [native sheet behavior](../product/iphone-checks.md) on iPhone. No rebuild needed.
+
 ## Component documentation
 
-[Storybook](../adr/0017-storybook-component-docs.md) has 188 stories. The seven components that read HealthKit or SecureStore now delegate rendering to presentational views with stories: check-in cards and forms, HeartButton and HeartDetails, TrendsView, TrainingOutcomesView, the SimilarMornings views and the Overview day views. The containers keep reads, modals and the native day pager. **Pages → App** runs the whole app on a fictional athlete through HealthKit and SecureStore mocks. The containers' behavior is unchanged, but check the check-in sheets, zone sheet, trends and Similar mornings on an iPhone. Web Storybook skips `onTextLayout`, so workout notes show no Read more. The [Chromatic workflow](../../.github/workflows/chromatic.yml) waits for Filip's account and the `CHROMATIC_PROJECT_TOKEN` repository secret. The free plan includes 5,000 snapshots per month. TurboSnap snapshots only changed stories. A full build uses 183 because page stories skip snapshots.
+[Storybook](../adr/0017-storybook-component-docs.md) has 197 stories. The seven components that read HealthKit or SecureStore now delegate rendering to presentational views with stories: check-in cards and forms, HeartButton and HeartDetails, TrendsView, TrainingOutcomesView, the SimilarMornings views and the Overview day views. The containers keep reads, modals and the native day pager. **Pages → App** runs the whole app on a fictional athlete through HealthKit and SecureStore mocks. The containers' behavior is unchanged, but check the check-in sheets, zone sheet, trends and Similar mornings on an iPhone. Web Storybook skips `onTextLayout`, so workout notes show no Read more. The [Chromatic workflow](../../.github/workflows/chromatic.yml) waits for Filip's account and the `CHROMATIC_PROJECT_TOKEN` repository secret. The free plan includes 5,000 snapshots per month. TurboSnap snapshots only changed stories. The six Pages stories skip snapshots.
 
 ## Boundaries
 

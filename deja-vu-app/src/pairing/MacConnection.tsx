@@ -1,7 +1,8 @@
 import { fetch } from "expo/fetch";
-import {vault} from "./vault";
+import { vault } from "./vault";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Text } from "react-native";
+import { Skeleton } from "../Skeleton";
 import { colors } from "../colors";
 import { type Action, type State, connect, privateOrigin } from "./client";
 import { PairingPanel } from "./PairingPanel";
@@ -15,14 +16,19 @@ import {
 } from "./privacy";
 
 export function MacConnection({ address }: { address: string }) {
-  const [open, setOpen] = useState(false);
-  const [state, setState] = useState<State>("empty");
+  const [state, setState] = useState<State>();
   const [paired, setPaired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [privacy, setPrivacy] = useState<PrivacyState>({ value: off });
   const pending = useRef<Consent | null>(null);
   const active = useRef<AbortController | null>(null);
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    void run("load");
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [address]);
   const origin = privateOrigin(address);
   if (!origin)
     return (
@@ -62,6 +68,7 @@ export function MacConnection({ address }: { address: string }) {
       controller.signal,
       code,
     );
+    if (controller.signal.aborted) return;
     if (
       result === "empty" ||
       result === "revoked" ||
@@ -79,37 +86,25 @@ export function MacConnection({ address }: { address: string }) {
     setState(result);
     setBusy(false);
   }
+  if (!state)
+    return (
+      <Skeleton loading label="Reading saved pairing" variant="cards">
+        {null}
+      </Skeleton>
+    );
   return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        disabled={busy}
-        style={{ paddingVertical: 14 }}
-        onPress={() => {
-          if (!open) void run("load");
-          setOpen(!open);
-        }}
-      >
-        <Text style={{ color: colors.easier, fontSize: 16, fontWeight: "600" }}>
-          {open ? "Hide Mac connection" : "Mac connection"}
-        </Text>
-      </Pressable>
-      {open && (
-        <PairingPanel
-          {...{ origin, state, paired, busy, run }}
-          privacy={
-            <ReportPrivacy
-              {...privacy}
-              busy={busy}
-              change={(field, enabled) =>
-                void update(changeConsent(privacy.value, field, enabled))
-              }
-              retry={() => void update(pending.current ?? undefined)}
-            />
+    <PairingPanel
+      {...{ origin, state, paired, busy, run }}
+      privacy={
+        <ReportPrivacy
+          {...privacy}
+          busy={busy}
+          change={(field, enabled) =>
+            void update(changeConsent(privacy.value, field, enabled))
           }
+          retry={() => void update(pending.current ?? undefined)}
         />
-      )}
-    </>
+      }
+    />
   );
 }

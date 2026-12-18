@@ -1,5 +1,4 @@
 import { Skeleton } from "../Skeleton";
-import { Chevron } from "../Chevron";
 import {
   dailyEnabled,
   enableDaily,
@@ -415,81 +414,6 @@ function Comparison({
   );
 }
 
-/** Sources and samples behind the selected day, collapsed by default. */
-export function DataSources({
-  day,
-}: {
-  day: Pick<
-    Day,
-    | "source"
-    | "hrvSource"
-    | "count"
-    | "restingSource"
-    | "workouts"
-    | "intervals"
-    | "sleepingSource"
-    | "sleepingCount"
-    | "hrvReadings"
-  >;
-}) {
-  const [open, setOpen] = useState(false);
-  const { source, hrvSource, count, restingSource, workouts } = day;
-  const lines = [
-    source && "Sleep · " + source,
-    ...day.intervals.map(
-      ({ start, end }) => clock.format(start) + " – " + clock.format(end),
-    ),
-    day.sleepingSource &&
-      "Sleeping HR · " +
-        day.sleepingSource +
-        " · " +
-        day.sleepingCount +
-        (day.sleepingCount === 1 ? " sample" : " samples"),
-    hrvSource &&
-      "HRV · " +
-        hrvSource +
-        " · " +
-        count +
-        (count === 1 ? " sample" : " samples"),
-    ...day.hrvReadings.map(
-      ({ time, ms }) =>
-        clock.format(time) + " · " + Number(ms.toFixed(2)) + " ms",
-    ),
-    restingSource && "Resting HR · " + restingSource,
-    ...(workouts ?? []).map(
-      (item) =>
-        item.source &&
-        clock.format(item.start) + " " + item.activity + " · " + item.source,
-    ),
-  ].filter(Boolean);
-  if (!lines.length) return null;
-  return (
-    <View style={{ gap: 4 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={{
-          minHeight: 44,
-          flexDirection: "row",
-          gap: 6,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <Text style={[s.note, { flexShrink: 1 }]}>Data sources</Text>
-        <Chevron expanded={open} />
-      </Pressable>
-      {open &&
-        lines.map((line, i) => (
-          <Text key={i} style={s.note}>
-            {line}
-          </Text>
-        ))}
-    </View>
-  );
-}
-
 /** Sleep, HRV and resting HR for one day, with the previous averages on demand. */
 export function DayMetrics({
   day,
@@ -675,7 +599,13 @@ const DayRow = memo(function DayRow({
     </View>
   );
 });
-export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
+export function HealthPanel({
+  onTabChange,
+  header,
+}: {
+  onTabChange: () => void;
+  header: (day: Day | undefined) => React.ReactNode;
+}) {
   const [revision, setRevision] = useState(0);
   const [data, setData] =
     useState<Awaited<ReturnType<typeof readHealth>>>(null);
@@ -769,64 +699,64 @@ export function HealthPanel({ onTabChange }: { onTabChange: () => void }) {
     }
   }
   return (
-    <View style={s.panel}>
-      <View style={s.line}>
-        <Text style={s.title}>Overview</Text>
-        {!!rows.length && selected !== new Date().setHours(0, 0, 0, 0) && (
-          <Pressable
-            disabled={loading}
-            accessibilityRole="button"
-            hitSlop={10}
-            onPress={() => load()}
-          >
-            <Text style={[s.label, { color: colors.accentText }]}>Today</Text>
-          </Pressable>
-        )}
-      </View>
-      {data && rows.length ? (
-        <Week
-          mode={mode}
-          setMode={setMode}
-          history={data.history}
-          revision={revision}
-          busy={loading}
-          onJump={(end, day) => load(end, day)}
-          onTabChange={onTabChange}
-          rows={rows}
-          selected={selected}
-          onSelect={setSelected}
-        />
-      ) : loading ? (
-        <Skeleton loading variant="overview" label="Reading Apple Health">
-          {null}
-        </Skeleton>
-      ) : (
-        <Text style={s.note}>
-          {supported
-            ? "Sleep, heart metrics, workouts and cycling power stay on your iPhone."
-            : "Open the iOS development build on your iPhone to read Apple Health."}
-        </Text>
-      )}
-      {!rows.length && !starting && !loading && <MorningCheckIn />}
-      {!!message && (
-        <Text accessibilityLiveRegion="polite" style={s.note}>
-          {message}
-        </Text>
-      )}
-      {supported &&
-        (rows.length && loadedAt ? (
-          <RefreshRow
-            label={refreshLabel(loadedAt, today, !!data?.failed.length)}
-            loading={loading}
-            onRefresh={() => load(rows[0].date, selected ?? undefined)}
+    <>
+      {header(dailyRow)}
+      <View style={s.panel}>
+        <View style={s.line}>
+          <Text style={s.title}>Overview</Text>
+          {!!rows.length && selected !== new Date().setHours(0, 0, 0, 0) && (
+            <Pressable
+              disabled={loading}
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => load()}
+            >
+              <Text style={[s.label, { color: colors.accentText }]}>Today</Text>
+            </Pressable>
+          )}
+        </View>
+        {data && rows.length ? (
+          <Week
+            mode={mode}
+            setMode={setMode}
+            history={data.history}
+            revision={revision}
+            busy={loading}
+            onJump={(end, day) => load(end, day)}
+            onTabChange={onTabChange}
+            rows={rows}
+            selected={selected}
+            onSelect={setSelected}
           />
+        ) : loading ? (
+          <Skeleton loading variant="overview" label="Reading Apple Health">
+            {null}
+          </Skeleton>
         ) : (
-          <ReadHealthButton loading={loading} onPress={() => load()} />
-        ))}
-      {mode === "Daily" && dailyRow && (
-        <DataSources key={dailyRow.date} day={dailyRow} />
-      )}
-    </View>
+          <Text style={s.note}>
+            {supported
+              ? "Sleep, heart metrics, workouts and cycling power stay on your iPhone."
+              : "Open the iOS development build on your iPhone to read Apple Health."}
+          </Text>
+        )}
+        {!rows.length && !starting && !loading && <MorningCheckIn />}
+        {!!message && (
+          <Text accessibilityLiveRegion="polite" style={s.note}>
+            {message}
+          </Text>
+        )}
+        {supported &&
+          (rows.length && loadedAt ? (
+            <RefreshRow
+              label={refreshLabel(loadedAt, today, !!data?.failed.length)}
+              loading={loading}
+              onRefresh={() => load(rows[0].date, selected ?? undefined)}
+            />
+          ) : (
+            <ReadHealthButton loading={loading} onPress={() => load()} />
+          ))}
+      </View>
+    </>
   );
 }
 const s = StyleSheet.create({

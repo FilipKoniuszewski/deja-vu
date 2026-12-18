@@ -61,3 +61,20 @@ export const Trends: Story = {
     );
   },
 };
+
+export const SettingsNavigation: Story = {
+  beforeEach: () => resetStore(),
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Settings" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Data sources" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Back to settings" }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+    await screen.findByRole("button", { name: "Settings" });
+  },
+};

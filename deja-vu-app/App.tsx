@@ -1,4 +1,4 @@
-import { MacConnection } from "./src/pairing/MacConnection";
+import { SettingsButton } from "./src/settings/Settings";
 import { Skeleton } from "./src/Skeleton";
 import { colors } from "./src/colors";
 import { HealthPanel } from "./src/health/HealthPanel";
@@ -70,8 +70,6 @@ export default function App() {
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
-      automaticallyAdjustKeyboardInsets={!!privateAddress}
-      keyboardShouldPersistTaps={privateAddress ? "handled" : "never"}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[s.content, { minHeight }]}
       scrollEventThrottle={16}
@@ -81,15 +79,25 @@ export default function App() {
       onScrollToTop={() => setMinHeight(0)}
     >
       <StatusBar style="light" />
-      <Image
-        source={require("./assets/deja-vu.png")}
-        style={s.logo}
-        resizeMode="contain"
-        accessible
-        accessibilityRole="header"
-        accessibilityLabel="Déjà Vu"
+      <HealthPanel
+        onTabChange={() => setMinHeight(bottom.current)}
+        header={(day) => (
+          <View style={s.row}>
+            <Image
+              source={require("./assets/deja-vu.png")}
+              style={s.logo}
+              resizeMode="contain"
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel="Déjà Vu"
+            />
+            <SettingsButton
+              day={day}
+              address={Platform.OS === "ios" ? privateAddress : undefined}
+            />
+          </View>
+        )}
       />
-      <HealthPanel onTabChange={() => setMinHeight(bottom.current)} />
       {showDemo && (
         <>
           <Text style={s.tag}>DEMO / MORNING REPORT</Text>
@@ -181,9 +189,6 @@ export default function App() {
           )}
         </>
       )}
-      {Platform.OS === "ios" && privateAddress ? (
-        <MacConnection address={privateAddress} />
-      ) : null}
     </ScrollView>
   );
 }
