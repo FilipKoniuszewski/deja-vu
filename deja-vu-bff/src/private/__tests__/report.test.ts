@@ -196,7 +196,7 @@ test("a single attempt pays for both stages and retains no draft, note or creden
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       id: f.id,
-      writer: { model: "gpt-6.2-sol", promptVersion: "C-prose-2" },
+      writer: { model: "gpt-6.2-sol", promptVersion: "C-prose-3" },
       similarMornings: 8,
       today: prose.today,
       history: [prose.history[0]],
@@ -310,4 +310,35 @@ test("no partial verdict maps, verifier outages, extra spending or revoked repor
       store.close();
     }
   }
+});
+
+test("recalled facts require a current morning note and cannot alter match counts or leak IDs", async () => {
+  const { pair } = await import("../../trial/embeddings/pairedReports");
+  const base = fixture();
+  const parse = (context: unknown) =>
+    requestSchema.safeParse({ ...base, context });
+  const validated = requestSchema.parse({ ...base, context: pair(0, true) });
+  const facts = evidence(validated.context);
+  const ordinary = evidence(
+    requestSchema.parse({ ...base, context: pair(0, false) }).context,
+  );
+  expect([...facts].filter(([key]) => !key.startsWith("memory"))).toEqual([
+    ...ordinary,
+  ]);
+  expect(facts.get("memory.next")?.fact).toContain("energy 4/5");
+  expect(facts.get("memory.workout0")?.fact).toContain("Walking");
+  const c = pair(1, true);
+  expect(
+    parse({ ...c, reference: { ...c.reference, note: undefined } }).success,
+  ).toBe(false);
+  expect(
+    parse({ ...c, recalled: { ...c.recalled, date: "2026-01-02" } }).success,
+  ).toBe(false);
+  expect(
+    requestSchema.safeParse({
+      ...base,
+      context: c,
+      consent: { ...base.consent, notes: false },
+    }).success,
+  ).toBe(false);
 });

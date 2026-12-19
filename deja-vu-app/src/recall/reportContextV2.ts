@@ -176,4 +176,4 @@ export function extendContext(
 
 export type ReportContextV2 = NonNullable<
   ReturnType<typeof reportContextV2>
->["context"];
+>["context"] & { recalled?: import("./experience").Experience };

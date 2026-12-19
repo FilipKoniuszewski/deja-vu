@@ -28,6 +28,10 @@ Reuse the indexed reference vector by ID. The phone supplies up to 700 recent el
 
 Check eligibility and revisions on the phone. Send the reference note and up to five eligible original notes to GPT-5.4 mini under temporary labels. Take the highest-ranked confirmed match. Abstain on uncertainty, invalid output or missing permission. Keep the existing report path available. [Sentence verification](0020-structured-report-verification.md) remains separate.
 
+### Report evidence
+
+After verification the phone may attach one separate recalled day to [V2](0014-report-context.md). Include the original note and ratings, available sleep duration, HRV, resting pulse, activities and optional ratings for up to eight workouts, and scores from the exact following morning strictly before the reference date. Do not send dates, native IDs or additional free text for this extension. Apply the same [report transport, consent, retention and deletion](0019-private-ai-reports.md#transport-and-storage). Store no new evidence fields in history. A single day cannot change any physiological denominator.
+
 ### Consent and transport
 
 Require the [shared AI choice](0019-private-ai-reports.md#consent-and-scope) for ongoing synchronization and report use. It covers historical notes, edits, search, verification and vector storage. A separately requested one-time historical import does not enable ongoing sharing.

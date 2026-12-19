@@ -219,5 +219,41 @@ export function evidence(c: Context) {
       );
     }
   }
+  const memory = c.recalled;
+  if (memory) {
+    const ratings = (scores: typeof memory.scores) =>
+      Object.entries(scores)
+        .map(([field, value]) => field + " " + value + "/5")
+        .join(", ");
+    const readings = [
+      memory.sleepMinutes != null &&
+        Math.round(memory.sleepMinutes) + " min sleep",
+      memory.hrvMs != null && Math.round(memory.hrvMs) + " ms HRV",
+      memory.restingBpm != null &&
+        Math.round(memory.restingBpm) + " bpm resting heart rate",
+    ].filter(Boolean);
+    past(
+      "memory",
+      "One earlier morning recalled by note, separate from group counts. " +
+        [ratings(memory.scores), ...readings].join(", "),
+      undefined,
+      memory.note,
+    );
+    memory.workouts.forEach((w, i) =>
+      past(
+        "memory.workout" + i,
+        "On that recalled day you recorded " +
+          w.activity +
+          (w.difficulty
+            ? " (" + w.difficulty + ", " + w.satisfaction + ")"
+            : ""),
+      ),
+    );
+    if (memory.nextScores)
+      past(
+        "memory.next",
+        "Morning after that recalled day: " + ratings(memory.nextScores),
+      );
+  }
   return sources;
 }

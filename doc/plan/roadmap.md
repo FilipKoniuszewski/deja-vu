@@ -18,7 +18,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
 | **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | v6.2.7 verified offline |
 | **v6.3** | Semantic search and enrichment of AI report context | Search verified, report integration in v6.5 |
-| **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
+| **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Paired check complete |
 | **v6.5** | Connect verified day evidence to Daily AI reports | Planned |
 
 ### v6.0 · Private reports
@@ -105,6 +105,8 @@ Retrieve relevant experiences from approved notes for the selected athlete and r
 Compare reports on the same held-out scenarios with retrieval enabled and disabled. Hold the model, writing instructions and base evidence fixed. Review factual support and usefulness separately. Record latency and cost.
 
 **Done when** a reproducible comparison documents gains, regressions and the decision about whether to enable retrieval by default.
+
+[Paired evaluation](../experiments/ai/paired-recall.md) on 19 December 2026 found more relevant history in both cases without unsupported claims. Enable optional recall with the shared AI choice.
 
 ## Open research
 

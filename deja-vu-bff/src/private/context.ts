@@ -125,6 +125,38 @@ const rating = z
       .optional(),
   })
   .strict();
+const recalled = z
+  .object({
+    note: z.string().trim().min(1).max(240),
+    scores,
+    sleepMinutes: reading,
+    hrvMs: reading,
+    restingBpm: reading,
+    recordedSessions: count.nullable(),
+    workouts: z
+      .array(
+        z
+          .object({
+            activity: z.string().regex(/^[A-Za-z][A-Za-z ]{0,63}$/),
+            difficulty: z
+              .enum([
+                "Easier than expected",
+                "As expected",
+                "Harder than expected",
+              ])
+              .optional(),
+            satisfaction: z
+              .enum(["Satisfied", "Neutral", "Disappointed"])
+              .optional(),
+          })
+          .strict()
+          .refine((w) => !!w.difficulty === !!w.satisfaction),
+      )
+      .max(8),
+    nextScores: scores.optional(),
+  })
+  .strict()
+  .refine((r) => r.workouts.length <= (r.recordedSessions ?? 0));
 const context = z
   .object({
     version: z.literal(2),
@@ -191,6 +223,7 @@ const context = z
       .array(z.string().max(250))
       .max(10)
       .transform(() => undefined),
+    recalled: recalled.optional(),
     experiences: z.array(experience).max(20),
   })
   .strict();
@@ -202,6 +235,7 @@ const unique = (values: string[]) => new Set(values).size === values.length;
 
 function consistent(c: Context, notes: boolean) {
   const { training: t, nextMorning: n, reference: r, experiences: items } = c;
+  if (c.recalled && (!notes || !r.note)) return false;
   // Zod can run refinements even after a numeric range check fails.
   if (
     !Number.isInteger(c.similarMornings) ||
