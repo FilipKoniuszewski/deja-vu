@@ -352,6 +352,15 @@ test("load history deduplicates workout UUIDs and keeps unscored sports", async 
     new AbortController().signal,
   );
   expect(records.map((r) => r.points)).toEqual([2, null]);
+  // The scored ride keeps its time in zones for the Overview bar.
+  expect(records[0].zones?.map((ms) => ms > 0)).toEqual([
+    false,
+    true,
+    false,
+    false,
+    false,
+  ]);
+  expect(records[1].zones).toBeUndefined();
   expect(ride.getStatistic).not.toHaveBeenCalled();
 });
 

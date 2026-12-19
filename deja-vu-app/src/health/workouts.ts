@@ -207,6 +207,8 @@ type ScoredWorkout = LoadRecord & {
   activity: string;
   issue?: MissingIntensity;
   coverage?: number;
+  /** Milliseconds in Z1–Z5 for scored workouts. */
+  zones?: number[];
 };
 let scores = new Map<string, ScoredWorkout>();
 export function resetLoadCache() {
@@ -276,6 +278,7 @@ export async function readLoadRecords(
       mean: estimate.mean,
       estimated: estimate.confidence === "Estimated",
       points: estimate.load.points,
+      zones: totals,
     };
     if (!signal.aborted) cache.set(key, scored);
     return scored;

@@ -22,6 +22,33 @@ export const zoneColors = [
 ] as const;
 
 /** Time in each heart rate zone for one workout, with intensity and load. Below the policy's minimum coverage it shows the coverage instead of zones. Percentages use covered time as the denominator. */
+/** Compact time-in-zones bar for a workout card. Hidden without zone time. */
+export function ZoneBar({ totals }: { totals: readonly number[] | undefined }) {
+  const total = totals?.reduce((a, b) => a + b, 0) ?? 0;
+  if (!totals || total <= 0) return null;
+  const label =
+    "Time in heart rate zones: " +
+    totals
+      .flatMap((ms, i) =>
+        ms > 0
+          ? ["zone " + (i + 1) + ", " + workoutDuration(Math.round(ms / 1000))]
+          : [],
+      )
+      .join("; ");
+  return (
+    <View accessible accessibilityLabel={label} style={s.compactBar}>
+      {totals.map((ms, i) =>
+        ms > 0 ? (
+          <View
+            key={i}
+            style={{ flex: ms / total, backgroundColor: zoneColors[i] }}
+          />
+        ) : null,
+      )}
+    </View>
+  );
+}
+
 export function ZoneDistribution({
   seconds,
   policy,
@@ -176,6 +203,14 @@ function formatPoints(points: number) {
 }
 
 const s = StyleSheet.create({
+  compactBar: {
+    flexDirection: "row",
+    height: 6,
+    gap: 2,
+    borderRadius: 3,
+    overflow: "hidden",
+    marginVertical: 4,
+  },
   load: {
     borderTopColor: c.tileEdge,
     borderTopWidth: 1,
