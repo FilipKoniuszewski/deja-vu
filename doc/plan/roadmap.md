@@ -77,6 +77,8 @@ Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedic
 - **v6.2.3b** · [Local semantic verification](../experiments/ai/semantic-verification.md) tested on 19 December 2026. A disposable cloud collection returned 12/16 targets in five candidates. Five verdicts and single choice returned false memories on 3/8 and 7/8 absent cases respectively. Neither passed.
 - **v6.2.3c** · [GPT-5.4 mini comparison](../experiments/ai/semantic-mini.md) completed 19 December 2026 on the same fictional queries. Mini selected 12/16 with local instructed Qwen3 4B and 16/16 with OpenAI large. Both declined 8/8 controls. Selected [OpenAI embeddings and mini verification](../adr/0021-morning-note-embeddings.md). Validate on unseen cases before personal use. No personal transfers authorized.
 
+The [persistent collection](../../README.md#check-qdrant-cloud-on-the-mac) was created and rechecked on 19 December 2026. Qdrant returned green, zero points, 3072 dimensions and cosine distance. Offline tests cover repeated setup and refusal to overwrite incompatible settings.
+
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 
 ### v6.3 · Semantic recall

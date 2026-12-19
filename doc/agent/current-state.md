@@ -6,7 +6,7 @@ Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [releas
 
 **v6.2.3 decision** · [ADR 0021](../adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini. The [paired trial](../experiments/ai/semantic-mini.md) recovered 16/16 known targets and declined 8/8 controls. The experimental local runners and three model downloads were removed. The future report sentence verifier is a separate idea.
 
-**Next** · Prepare the dedicated collection and implement v6.2.4 persistent sync state on iPhone. Validate on unseen fictional cases and verify provider retention before personal use. No personal sync or new transfers are authorized. Keep earlier iPhone checks open.
+**Next** · Implement v6.2.4 persistent sync state on iPhone. The dedicated collection was created empty and [verified on a second run](../../README.md#check-qdrant-cloud-on-the-mac). Validate on unseen fictional cases and verify provider retention before personal use. No personal sync or new transfers are authorized. Keep earlier iPhone checks open.
 
 ## What Filip means by “Something familiar”
 

@@ -159,6 +159,8 @@ The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. 
 
 Set `QDRANT_URL` to the HTTPS cluster endpoint and `QDRANT_API_KEY` to a Database API key with collection management access in `deja-vu-bff/.env`. Run `bun run check:qdrant` in `deja-vu-bff`. The check creates a unique `deja_vu_probe_` collection, writes two synthetic vectors, checks the nearest match and removes the collection. After an interrupted check, inspect the cluster for leftover probes. No embedding service or phone is involved. Neither BFF startup nor offline tests run this check.
 
+Run `bun run prepare:qdrant` in the BFF to provision the persistent `deja_vu_morning_notes_v1` collection. It creates the collection only when absent, then checks the 3072-dimensional cosine configuration. It never writes notes, replaces a collection or calls OpenAI. Keep management access limited to provisioning and use a collection-scoped key for future synchronization.
+
 ## Component documentation
 
 Run `bun run storybook` in `deja-vu-app` and open http://localhost:6006. Keep stories in a `__stories__` directory inside the feature, like tests. For example, `src/health/__stories__/ZoneDistribution.stories.tsx` covers `src/health/ZoneDistribution.tsx`. Modules directly under `src` use `src/__stories__`. Stories use fictional data only. Storybook renders through react-native-web, so check visual changes on an iPhone as well. See [ADR 0017](doc/adr/0017-storybook-component-docs.md).

@@ -12,7 +12,7 @@ export function cloudClient(endpoint: string | undefined, key: string | undefine
   url.port = "6333";
   const origin = url.origin;
 
-  return async (method: "PUT" | "POST" | "DELETE", path: string, body?: unknown) => {
+  return async (method: "GET" | "PUT" | "POST" | "DELETE", path: string, body?: unknown) => {
     let response: Response;
     try {
       response = await send(origin + "/collections/" + path, {

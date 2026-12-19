@@ -7,6 +7,7 @@
   "scripts": {
     "private:bff": "bun src/private/index.ts",
     "check:qdrant": "bun src/qdrant/cloud.ts",
+    "prepare:qdrant": "bun src/qdrant/prepare.ts",
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "typecheck": "tsc --noEmit",
