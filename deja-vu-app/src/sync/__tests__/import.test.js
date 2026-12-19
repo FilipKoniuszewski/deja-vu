@@ -390,3 +390,57 @@ test("semantic search gates by local clock, current revisions and permission bef
     db.close();
   }
 });
+
+test("resolve the verified candidate in search order and reject a stale revision", async () => {
+  const { findMemory } = await import("../recall");
+  const { db, vault, notes, sync, run, read, options } = await fixture();
+  try {
+    notes.clear();
+    for (const [day, note] of [
+      ["2026-12-20", "Już nie boję się jeziora."],
+      ["2026-12-24", "Boję się ciemnej wody."],
+      ["2026-12-30", "Stresuję się pływaniem w ciemnym jeziorze."],
+    ]) {
+      notes.set(day, { ...saved(day), note });
+    }
+    await run("approve");
+    await saveConsent(address, vault, aiConsent(true));
+    const [today, match, conflict] = await sync.indexed(localDay(now));
+    const ask = (second) =>
+      findMemory(
+        sync,
+        read,
+        vault,
+        address,
+        +now,
+        now,
+        notes.get(today.day).note,
+        async (body) => {
+          if (body.operation === "search") {
+            expect(body.candidates.map((c) => c.id)).toEqual([
+              match.id,
+              conflict.id,
+            ]);
+            return { candidates: [conflict, second] };
+          }
+          verified++;
+          expect(body.candidates).toEqual([
+            notes.get(conflict.day).note,
+            notes.get(match.day).note,
+          ]);
+          return { index: 1 };
+        },
+        options.signal,
+      );
+    let verified = 0;
+    const source = await ask(match);
+    expect(localDay(new Date(source.date))).toBe(match.day);
+    expect(source.note).toBe(notes.get(match.day).note);
+    expect(
+      await ask({ ...match, revision: match.revision + 1 }),
+    ).toBeUndefined();
+    expect(verified).toBe(1);
+  } finally {
+    db.close();
+  }
+});

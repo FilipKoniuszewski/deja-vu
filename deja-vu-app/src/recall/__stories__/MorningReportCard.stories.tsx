@@ -120,3 +120,23 @@ export const Unavailable: Story = {
     unavailable: "Refresh after sleep ends to compare mornings.",
   },
 };
+
+/** A failed update keeps the earlier narrative and the independent local counts. */
+export const OfflineWithSavedMemory: Story = {
+  args: {
+    ai: {
+      status: "offline",
+      restoredAt: +new Date(2026, 5, 12, 8, 35),
+      text: "You described heavy legs this morning.\n\nOn one earlier morning you also noted heavy legs. You rated that day’s ride harder than expected and were satisfied with it.",
+      regenerate: () => {},
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "View local summary" }),
+    );
+    await canvas.findByRole("button", { name: "Hide local summary" });
+    await canvas.findByText(/On one earlier morning/);
+  },
+};
