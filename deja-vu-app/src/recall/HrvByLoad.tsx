@@ -164,8 +164,14 @@ export function HrvByLoadSkeleton() {
   );
 }
 
-export function HrvByLoad({ groups }: { groups: Groups }) {
-  const [open, toggle] = useState(false);
+export function HrvByLoad({
+  groups,
+  initiallyOpen = false,
+}: {
+  groups: Groups;
+  initiallyOpen?: boolean;
+}) {
+  const [open, toggle] = useState(initiallyOpen);
   const [info, showInfo] = useState(false);
   const [selected, select] = useState<Group["name"]>();
   const [width, setWidth] = useState(0);

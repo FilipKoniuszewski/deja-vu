@@ -51,7 +51,7 @@ export function RecentLoadRow({
   return (
     <View style={s.row}>
       <View style={s.heading}>
-        <Text style={s.label}>LOAD · PREVIOUS 7 DAYS</Text>
+        <Text style={s.label}>Load · Previous 7 days</Text>
         {!!summary?.score && <Text style={s.value}>{summary.score}</Text>}
       </View>
       {!summary ? (
@@ -85,17 +85,16 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     gap: 6,
   },
-  detail: { color: c.muted, fontSize: 13, lineHeight: 18 },
+  detail: { color: c.muted, fontSize: 12, lineHeight: 17 },
   label: {
-    color: c.muted,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-  },
-  value: {
     color: c.text,
     fontSize: 15,
     fontWeight: "600",
+  },
+  value: {
+    color: c.text,
+    fontSize: 18,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
 });

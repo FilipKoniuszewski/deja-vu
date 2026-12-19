@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { MorningReportCard } from "../SimilarMornings";
-import { loadGroups } from "./fixtures";
 
 const preview = {
   headline: "8 similar mornings",
@@ -21,7 +20,7 @@ const meta = {
     preview,
     failed: false,
     busy: false,
-    byLoadPending: false,
+
     onSearch: () => {},
   },
 } satisfies Meta<typeof MorningReportCard>;
@@ -30,11 +29,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
-export const WithHrvByLoad: Story = {
-  args: { preview: { ...preview, byLoad: loadGroups() } },
+export const Saved: Story = {
+  args: {
+    ai: {
+      status: "changed",
+      restoredAt: +new Date(2026, 5, 12, 8, 35),
+      text: "You slept 6 h 5 min. Your energy was low despite strong motivation.\n\nOn a similar morning, you went for an easy ride and felt more rested the next day.",
+      regenerate: () => {},
+    },
+  },
 };
-/** Loads are still being read and enough pairs exist to group HRV by load. */
-export const LoadingHrvByLoad: Story = { args: { byLoadPending: true } };
 export const Searching: Story = { args: { preview: undefined, busy: true } };
 export const SearchFailed: Story = {
   args: { preview: undefined, failed: true },

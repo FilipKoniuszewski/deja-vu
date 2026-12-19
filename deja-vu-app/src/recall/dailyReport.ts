@@ -449,6 +449,13 @@ export function hrvByLoad(
     if (!summaries.get(date)?.length)
       groups.set(date, { name: "No workouts found", estimated: false });
   }
+  return loadComparison(next, groups);
+}
+
+export function loadComparison(
+  next: ReturnType<typeof outcomes>,
+  groups: Loads,
+) {
   const comparison = trainingHrvComparison(
     dailyLoadSummary(next, groups).groups,
     1,

@@ -3,8 +3,7 @@ import { Chevron } from "../Chevron";
 import { useDailyAI } from "./useDailyAI";
 import type { Snapshot } from "./dailySnapshot";
 import { DailySummary } from "./DailySummary";
-import { minimumPairedDays } from "./trainingSummary";
-import { HrvByLoad, HrvByLoadSkeleton } from "./HrvByLoad";
+
 import { useToday } from "../useToday";
 import { localDay } from "../checkin/morning";
 import { comparableSleepingHR } from "../health/metrics";
@@ -181,7 +180,7 @@ export function SimilarMornings({
   const open = sheetVersion !== null;
   const version = sheetVersion ?? revision;
   const today = useToday() === localDay(new Date(day.date));
-  const [loadsPending, setLoadsPending] = useState(false);
+
   const [settled, setSettled] = useState<Omit<Snapshot, "week">>();
   const [preview, setPreview] = useState<DailyPreview>();
   const [attempt, retry] = useState(0);
@@ -313,7 +312,6 @@ export function SimilarMornings({
         setPreview(dailyPreview(entry, day.date));
         setPhase(entry.final ? "applied" : "idle");
         if (!entry.summaries && entry.search.result?.available) {
-          setLoadsPending(true);
           void dailyWorkouts(entry, signal, async (signal) => {
             const { workoutSummaries } = await import("../health/workouts");
             return workoutSummaries(
@@ -324,7 +322,6 @@ export function SimilarMornings({
           }).then(() => {
             if (signal.aborted) return;
             if (!entry.summaries) {
-              setLoadsPending(false);
               return;
             }
             setSummaries(entry.summaries);
@@ -367,7 +364,7 @@ export function SimilarMornings({
       if (!signal.aborted) setPreview(dailyPreview(entry, day.date));
     };
     update();
-    if (summaries) setLoadsPending(entry.loads?.result !== result);
+
     const recovery = dailyRecovery(entry, day.date, signal).then(update);
     const training = summaries
       ? dailyTraining(entry, day.date, signal).then(update)
@@ -393,10 +390,7 @@ export function SimilarMornings({
               : { day, entry, result, feedback },
           );
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!signal.aborted && summaries) setLoadsPending(false);
-      });
+      .catch(() => {});
     return () => controller.abort();
   }, [
     active,
@@ -473,9 +467,6 @@ export function SimilarMornings({
       {today ? (
         <MorningReportCard
           {...{ preview, failed, ai, busy }}
-          byLoadPending={
-            loadsPending && (nextDay?.hrv.count ?? 0) >= 2 * minimumPairedDays
-          }
           onSearch={search}
         />
       ) : (
@@ -633,7 +624,7 @@ export function SearchAction({
         pressed && { opacity: 0.65 },
       ]}
     >
-      <Text style={[s.sectionTitle, { flex: 1 }]}>
+      <Text style={[s.sectionTitle, { flex: 1 }, today && { color: c.easier }]}>
         {today ? "Explore similar mornings" : "Find similar mornings"}
       </Text>
       <Chevron direction="right" />
@@ -641,31 +632,29 @@ export function SearchAction({
   );
 }
 
-/** Today's morning report card: summary, HRV by load and the search action. */
+/** Today's morning report card: summary and the search action. */
 export function MorningReportCard({
   preview,
   failed,
   ai,
   busy,
-  byLoadPending,
   onSearch,
 }: Parameters<typeof DailySummary>[0] & {
   busy: boolean;
-  /** Workout loads are still loading and enough pairs exist to group HRV by load. */
-  byLoadPending: boolean;
   onSearch: () => void;
 }) {
   return (
     <View style={s.daily}>
-      <Text accessibilityRole="header" style={s.tag}>
-        MORNING REPORT
-      </Text>
+      <View style={s.line}>
+        <Text
+          accessibilityRole="header"
+          style={{ fontWeight: "700", fontSize: 20, color: c.text }}
+        >
+          Morning report
+        </Text>
+        {!!ai?.text && <Text style={s.tag}>AI</Text>}
+      </View>
       <DailySummary preview={preview} failed={failed} ai={ai} />
-      {preview?.byLoad ? (
-        <HrvByLoad groups={preview.byLoad} />
-      ) : (
-        !failed && byLoadPending && <HrvByLoadSkeleton />
-      )}
       <SearchAction today busy={busy} failed={failed} onPress={onSearch} />
     </View>
   );

@@ -1,3 +1,5 @@
+import { loadComparison } from "./dailyReport";
+import { HrvByLoad } from "./HrvByLoad";
 import { FamiliarMornings } from "./FamiliarMornings";
 import type { Match } from "./morningDifferences";
 import { OutcomePanel, type RatesState } from "./OutcomePanel";
@@ -160,6 +162,10 @@ export function TrainingOutcomesView({
   const byIntensity = mode === "By intensity";
   const groups = analysis && sessions ? trainingSummary(report, sessions) : [];
   const loadSummary = byLoad && loads ? dailyLoadSummary(report, loads) : null;
+  const chart =
+    byLoad && loads && horizon === 1
+      ? loadComparison(report, loads)
+      : undefined;
   const counts = byLoad
     ? (loadSummary?.groups ?? [])
     : analysis && sessions
@@ -292,7 +298,9 @@ export function TrainingOutcomesView({
               </Pressable>
             ) : sessions ? (
               <>
-                {comparison ? (
+                {chart ? (
+                  <HrvByLoad groups={chart} initiallyOpen />
+                ) : comparison ? (
                   <Text
                     style={comparison.bars.length ? s.title : s.observation}
                   >
@@ -303,7 +311,7 @@ export function TrainingOutcomesView({
                     Not enough data to compare HRV by {grouping} yet.
                   </Text>
                 )}
-                {!!comparison?.bars.length && (
+                {!chart && !!comparison?.bars.length && (
                   <View style={s.comparison}>
                     {comparison.bars.map(
                       ({ name, label, value, paired, extent, delta }) => {
@@ -343,7 +351,7 @@ export function TrainingOutcomesView({
                     )}
                   </View>
                 )}
-                {loadSummary && loadSummary.estimated > 0 && (
+                {!chart && loadSummary && loadSummary.estimated > 0 && (
                   <Text style={s.note}>Includes estimated swim loads.</Text>
                 )}
                 {byLoad && (

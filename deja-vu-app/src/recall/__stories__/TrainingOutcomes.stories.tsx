@@ -81,3 +81,7 @@ export const WorkoutsFailed: Story = {
 export const SevenDaysLater: Story = {
   args: { report: report(7), analysis: true },
 };
+
+export const LaterByLoad: Story = {
+  args: { analysis: true, mode: "By load", loads, report: report(3) },
+};

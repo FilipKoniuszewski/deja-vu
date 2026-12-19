@@ -22,3 +22,18 @@ export const NoWorkouts: Story = {
     },
   },
 };
+
+export const PartialEstimate: Story = {
+  args: {
+    load: {
+      ...recentLoad,
+      week: {
+        ...recentLoad.week,
+        sessions: 7,
+        measured: 6,
+        complete: false,
+        estimated: true,
+      },
+    },
+  },
+};
