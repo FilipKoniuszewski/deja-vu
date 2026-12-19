@@ -26,7 +26,17 @@ export const Preview: Story = {
     state: { mode: "off", count: 3, empty: 1, late: 2, skipped: 1 },
   },
 };
-export const Confirm: Story = { args: { state: { mode: "off", count: 12 } } };
+export const Confirm: Story = {
+  args: {
+    state: {
+      mode: "off",
+      count: 4,
+      includedEdits: ["2026-12-18"],
+      late: 1,
+      excludedLate: ["2026-12-17"],
+    },
+  },
+};
 export const Empty: Story = { args: { state: { mode: "off", count: 0 } } };
 export const Counting: Story = {
   args: { state: { mode: "off", task: "count" } },

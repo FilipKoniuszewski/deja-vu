@@ -1,6 +1,38 @@
 import { eligibleMorning, localDay, type Entry } from "../checkin/morning";
 import type { SQL } from "../history/store";
 
+// One historical backfill only. Never use late edits for morning matching.
+export function historicalEdit(
+  entry: Entry | null,
+  day: string,
+  limit: number,
+): boolean {
+  if (entry?.status !== "saved" || day < "2026-12-12" || day > "2026-12-18")
+    return false;
+  const noon = +new Date(day + "T12:00:00");
+  const saved = Date.parse(entry.recordedAt);
+  const edited = Date.parse(entry.updatedAt);
+  return (
+    saved >= +new Date(day + "T00:00:00") &&
+    saved <= noon &&
+    edited > noon &&
+    edited <= limit &&
+    localDay(new Date(edited)) === day
+  );
+}
+
+function indexable(
+  entry: Entry | null,
+  day: string,
+  limit: number,
+  backfill: boolean,
+): entry is Extract<Entry, { status: "saved" }> {
+  return (
+    (backfill && historicalEdit(entry, day, limit)) ||
+    eligibleMorning(entry, +new Date(day + "T00:00:00"), limit)
+  );
+}
+
 // A null day represents a pending deletion. Only its ID and revision survive.
 const retire = `day=NULL, recordedAt=NULL, updatedAt=NULL,
   indexedRevision=NULL, revision=revision+1`;
@@ -46,13 +78,13 @@ export function morningSync(
 
   return {
     // The caller must establish consent before scheduling any reconciliation.
-    reconcile(day: string, limit = Infinity) {
+    reconcile(day: string, limit = Infinity, backfill = false) {
       return serialize(async () => {
         const date = new Date(day + "T00:00:00");
         if (!Number.isFinite(+date) || localDay(date) !== day)
           throw Error("Invalid local day");
         const entry = await read(day);
-        if (!eligibleMorning(entry, +date, limit) || !entry.note.trim()) {
+        if (!indexable(entry, day, limit, backfill) || !entry.note.trim()) {
           await db.runAsync(
             `UPDATE morning_sync SET ${retire} WHERE day=?`,
             day,
@@ -108,7 +140,7 @@ export function morningSync(
             );
       return result.changes === 1;
     },
-    async noteFor(change: Change) {
+    async noteFor(change: Change, backfill = false) {
       await tail;
       const [row] = await db.getAllAsync<{
         day: string;
@@ -123,7 +155,7 @@ export function morningSync(
       if (!row || change.operation !== "upsert") return null;
       const entry = await read(row.day);
       if (
-        !eligibleMorning(entry, +new Date(row.day + "T00:00:00"), Infinity) ||
+        !indexable(entry, row.day, Infinity, backfill) ||
         entry.recordedAt !== row.recordedAt ||
         entry.updatedAt !== row.updatedAt
       )
@@ -137,13 +169,19 @@ export function morningSync(
       purpose: "match" | "upload" = "match",
     ) {
       await tail;
-      const [row] = await db.getAllAsync<{ day: string }>(
-        `SELECT day FROM morning_sync WHERE id=? AND revision=? AND day IS NOT NULL
+      const [row] = await db.getAllAsync<{ day: string; updatedAt: string }>(
+        `SELECT day,updatedAt FROM morning_sync WHERE id=? AND revision=? AND day IS NOT NULL
          AND (indexedRevision<revision)=?`,
         id,
         revision,
         Number(purpose === "upload"),
       );
+      if (
+        row &&
+        purpose === "match" &&
+        Date.parse(row.updatedAt) > +new Date(row.day + "T12:00:00")
+      )
+        return undefined;
       return row?.day;
     },
   };

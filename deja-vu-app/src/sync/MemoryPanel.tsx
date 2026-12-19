@@ -8,6 +8,8 @@ export type MemoryState = {
   late?: number;
   skipped?: number;
   invalid?: number;
+  includedEdits?: string[];
+  excludedLate?: string[];
   confirmed?: number;
   error?: boolean;
   task?: "count" | "approve" | "resume" | "withdraw";
@@ -107,8 +109,8 @@ export function MemoryPanel({
           ) : count === undefined ? (
             <>
               <Text style={s.muted}>
-                Off · Count morning notes saved and last edited by noon. No
-                notes are sent while counting.
+                Off · Count morning notes first saved by noon. No notes are sent
+                while counting.
               </Text>
               {button("Count eligible notes", "count")}
             </>
@@ -118,11 +120,21 @@ export function MemoryPanel({
                 {count} eligible {count === 1 ? "note" : "notes"}
               </Text>
               <Text style={s.muted}>
-                Morning check-ins only · No text {state.empty ?? 0} · Saved or
-                edited after noon {state.late ?? 0} · Skipped{" "}
-                {state.skipped ?? 0}
+                Excluded · No text {state.empty ?? 0} · Saved or edited after
+                noon {state.late ?? 0} · Skipped {state.skipped ?? 0}
                 {state.invalid ? ` · Other time issues ${state.invalid}` : ""}
               </Text>
+              {!!state.includedEdits?.length && (
+                <Text style={s.body}>
+                  Included for this historical import · Edited after noon on{" "}
+                  {state.includedEdits.join(", ")}
+                </Text>
+              )}
+              {!!state.excludedLate?.length && (
+                <Text style={s.muted}>
+                  Excluded after noon · {state.excludedLate.join(", ")}
+                </Text>
+              )}
               {count > 0 && live && (
                 <>
                   <Text style={s.muted}>

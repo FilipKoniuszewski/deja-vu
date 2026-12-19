@@ -3,7 +3,12 @@ import type { Vault } from "../pairing/client";
 // One local queue belongs to one HTTPS origin at a time. Keep its random
 // namespace until all outstanding removals have been acknowledged.
 const key = "semanticMemory.openai.v1";
-type Choice = { owner: string; scope: string; mode: "on" | "removing" };
+type Choice = {
+  owner: string;
+  scope: string;
+  backfill?: boolean;
+  mode: "on" | "removing";
+};
 
 export async function memoryChoice(vault: Vault): Promise<Choice | null> {
   const raw = await vault.read(key);

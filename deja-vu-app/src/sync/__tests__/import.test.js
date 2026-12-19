@@ -84,6 +84,8 @@ test("scan every possible local day through both clock changes without an annual
     skipped: 1,
     empty: 1,
     invalid: 0,
+    includedEdits: [],
+    excludedLate: ["2027-10-31"],
   });
   expect(new Set(keys).size).toBe(keys.length);
   expect(keys).toContain("2027-10-31");
@@ -222,6 +224,43 @@ test("revoked pairing stops upload and only permits cleanup after pairing again"
       "delete",
     ]);
     expect(await memoryChoice(vault)).toBeNull();
+  } finally {
+    db.close();
+  }
+});
+
+test("historical morning edits survive retry without changing future mornings or matching", async () => {
+  const { db, options, run, read, notes, calls, sync } = await fixture();
+  try {
+    notes.clear();
+    for (const day of ["2026-12-18", "2026-12-19"]) {
+      notes.set(day, {
+        ...saved(day),
+        updatedAt: new Date(day + "T17:00:00").toISOString(),
+      });
+    }
+    notes.set("2026-12-17", saved("2026-12-17", "12:00:01"));
+    notes.set("2026-12-16", {
+      ...saved("2026-12-16"),
+      updatedAt: new Date("2026-12-17T01:00:00").toISOString(),
+    });
+    expect(await countNotes(read, options.signal, now)).toMatchObject({
+      count: 1,
+      includedEdits: ["2026-12-18"],
+      excludedLate: ["2026-12-19", "2026-12-17", "2026-12-16"],
+    });
+    const send = options.send;
+    options.send = async () => ({ status: 503 });
+    await expect(run("approve")).rejects.toThrow();
+    options.send = send;
+    expect(await run("resume")).toBe(1);
+    expect(await run("resume")).toBe(0);
+    expect(calls).toHaveLength(1);
+    const [{ id, revision }] = calls[0].body.items;
+    expect(await sync.dayFor(id, revision)).toBeUndefined();
+    notes.clear();
+    await run("resume");
+    expect(calls[1].body.operation).toBe("delete");
   } finally {
     db.close();
   }

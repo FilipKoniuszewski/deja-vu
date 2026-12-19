@@ -3,7 +3,7 @@ import { eligibleMorning, localDay, type Entry } from "../checkin/morning";
 import type { Vault } from "../pairing/client";
 import { privateOrigin, tokenKey } from "../pairing/origin";
 import { memoryChoice, saveMemoryChoice, revokeMemory } from "./permission";
-import type { morningSync } from "./store";
+import { historicalEdit, type morningSync } from "./store";
 
 type Read = (day: string) => Promise<Entry | null>;
 type Queue = ReturnType<typeof morningSync>;
@@ -36,15 +36,27 @@ export async function countNotes(
   signal: AbortSignal,
   now = new Date(),
 ) {
-  const summary = { count: 0, empty: 0, skipped: 0, late: 0, invalid: 0 };
+  const summary = {
+    count: 0,
+    empty: 0,
+    skipped: 0,
+    late: 0,
+    invalid: 0,
+    includedEdits: [] as string[],
+    excludedLate: [] as string[],
+  };
   await days(now, signal, async (day, date) => {
     const entry = await read(day);
     if (!entry) return;
     if (entry.status === "skipped") summary.skipped++;
     else if (!entry.note.trim()) summary.empty++;
-    else if (Date.parse(entry.updatedAt) > new Date(date).setHours(12))
+    else if (historicalEdit(entry, day, +now)) {
+      summary.count++;
+      summary.includedEdits.push(day);
+    } else if (Date.parse(entry.updatedAt) > new Date(date).setHours(12)) {
       summary.late++;
-    else if (eligibleMorning(entry, date, +now)) summary.count++;
+      summary.excludedLate.push(day);
+    } else if (eligibleMorning(entry, date, +now)) summary.count++;
     else summary.invalid++;
   });
   return summary;
@@ -93,7 +105,12 @@ export async function importNotes(
     )
       throw Error("Existing choice or changed pairing");
     check(signal);
-    await saveMemoryChoice(vault, { owner, scope: uuid(), mode: "on" });
+    await saveMemoryChoice(vault, {
+      owner,
+      scope: uuid(),
+      mode: "on",
+      backfill: true,
+    });
   }
   const choice = await memoryChoice(vault);
   if (
@@ -105,7 +122,10 @@ export async function importNotes(
   const removing = choice.mode === "removing";
   if (action === "approve" && removing) throw Error("Removal pending");
   if (removing) await sync.withdraw();
-  else await days(now, signal, (day) => sync.reconcile(day, +now));
+  else
+    await days(now, signal, (day) =>
+      sync.reconcile(day, +now, choice.backfill === true),
+    );
 
   let confirmed = 0;
   while (true) {
@@ -121,7 +141,7 @@ export async function importNotes(
       const { id, revision } = change;
       if (operation === "delete") items.push({ id, revision });
       else {
-        const note = await sync.noteFor(change);
+        const note = await sync.noteFor(change, choice.backfill === true);
         if (!note) throw Error("Source changed");
         items.push({ id, revision, note });
       }
