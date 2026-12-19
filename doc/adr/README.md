@@ -42,4 +42,4 @@ Status is **Accepted**, **Provisional** (thresholds still evaluated on device), 
 | [0001 · Bun and the TypeScript toolchain](0001-bun-as-the-runtime-and-toolchain.md) | Use Bun 1.4.5 in both packages. Metro bundles the app and Hermes runs it on iOS. |
 | [0017 · Storybook for component documentation](0017-storybook-component-docs.md) | Document presentational components in a web Storybook rendered through react-native-web, using fictional data only. |
 | [0018 · SQLite and semantic recall](0018-sqlite-and-semantic-recall.md) | **Planned** · Use separate SQLite databases on the Mac and iPhone for structured records and reserve Qdrant for semantic search. |
-| [0021 · Morning note embeddings](0021-morning-note-embeddings.md) | **Planned** · Use OpenAI embeddings, Qdrant Cloud and GPT-5.4 mini to retrieve and verify approved morning notes. |
+| [0021 · Morning note embeddings](0021-morning-note-embeddings.md) | **Accepted** · Use OpenAI embeddings, Qdrant Cloud and GPT-5.4 mini to retrieve and verify approved morning notes. |

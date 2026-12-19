@@ -576,3 +576,19 @@ flowchart TD
   Judge -->|First confirmed match| Source[Recheck original on device]
   Judge -->|No match or unavailable| Base[Keep base evidence]
 ```
+
+## v6.5 · Daily integration
+
+```mermaid
+flowchart TD
+  Gate[Approved new Daily request after cache and attempt checks] --> Note{Current morning note?}
+  Note -->|No| Base[Base report context]
+  Note -->|Yes| Recall[Wait for sync and search within 10 seconds]
+  Recall -->|No verified source or timeout| Base
+  Recall -->|Verified source| Day[Read that day on iPhone and eligible next-morning ratings]
+  Day --> Memory[One optional experience outside group totals]
+  Memory --> Report[Existing writer and sentence verifier]
+  Base --> Report
+  Report -->|Verified| Daily[Daily and local report history]
+  Report -->|Failure| Local[Local summary]
+```

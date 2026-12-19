@@ -241,6 +241,28 @@ subjectAltName=IP:127.0.0.1
       ...bind,
       cert,
       key: readFileSync(join(dir, "key.pem"), "utf8"),
+      memory: {
+        key: "fixture",
+        limits: reportLimits({}),
+        cloud: async (_, path, body: any) => {
+          const hit = (id: string) => ({ id, payload: { revision: 1 } });
+          return path.endsWith("/query")
+            ? { points: [hit(body.filter.must[0].has_id[0])] }
+            : [hit(body.ids[0])];
+        },
+        send: async (_, init) =>
+          Response.json({
+            status: "completed",
+            model: JSON.parse(String(init.body)).model,
+            usage: { input_tokens: 20, output_tokens: 5 },
+            output: [
+              {
+                type: "message",
+                content: [{ type: "output_text", text: '{"A":"match"}' }],
+              },
+            ],
+          }),
+      },
       provider: {
         key: "fixture",
         limits: reportLimits({}),
@@ -291,8 +313,8 @@ subjectAltName=IP:127.0.0.1
         id,
         mode: "automatic",
         day: localDay(new Date()),
-        consent: { reports: true, notes: false, verification: true },
-        context: noteTrialContext("twoSessions", false),
+        consent: { reports: true, notes: true, verification: true },
+        context: noteTrialContext("twoSessions", true),
       };
       const post = (token: string) =>
         fetch("https://127.0.0.1:" + reports.port + "/v1/reports", {
@@ -337,6 +359,35 @@ subjectAltName=IP:127.0.0.1
           signal: new AbortController().signal,
           current: () => true,
           loading: () => {},
+          recall: async (note, exchange) => {
+            const row = () => ({ id: crypto.randomUUID(), revision: 1 });
+            const candidate = row();
+            expect(
+              await exchange({
+                operation: "search",
+                scope: crypto.randomUUID(),
+                current: row(),
+                candidates: [candidate],
+              }),
+            ).toEqual({ candidates: [candidate] });
+            const previous = "Znów trudno było zacząć po pracy.";
+            expect(
+              await exchange({
+                operation: "verify",
+                current: note,
+                candidates: [previous],
+              }),
+            ).toEqual({ index: 0 });
+            return {
+              note: previous,
+              scores: { rested: 3, energy: 2, motivation: 1, soreness: 2 },
+              sleepMinutes: null,
+              hrvMs: null,
+              restingBpm: null,
+              workouts: [],
+              recordedSessions: null,
+            };
+          },
           build: async () => ({
             identity: "fixture",
             context: payload.context,
@@ -345,7 +396,8 @@ subjectAltName=IP:127.0.0.1
       const first = await run();
       expect(first?.status).toBe("ready");
       expect(first?.text).toContain("5 of 8 rated hard workouts");
-      expect(cacheControl).toEqual(["no-store"]);
+      expect(cacheControl).toEqual(["no-store", "no-store", "no-store"]);
+      expect(String(outbound?.body)).toContain("Znów trudno");
       expect(await run()).toEqual(first);
       expect((await post(token)).status).toBe(409);
       store.revokeAll();

@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Planned | 2026-12-19 | Filip Koniuszewski |
+| Accepted | 2026-12-19 | Filip Koniuszewski |
 
 > **Decision** · Use OpenAI embeddings, Qdrant Cloud and GPT-5.4 mini to retrieve and verify approved morning notes.
 
@@ -22,7 +22,7 @@ For retrieval, require earlier dates and apply the [reference morning ratings cu
 
 ### Retrieval
 
-Use OpenAI `text-embedding-3-large` for notes and queries. Search [3072-dimensional vectors with cosine similarity](../../deja-vu-bff/src/qdrant/morningIndex.ts). On [known fictional cases](../experiments/ai/semantic-mini.md), the first five contained 16/16 targets versus 12/16 with local embeddings. Validate on unseen cases before personal use.
+Use OpenAI `text-embedding-3-large` for notes and queries. Search [3072-dimensional vectors with cosine similarity](../../deja-vu-bff/src/qdrant/morningIndex.ts). On [known fictional cases](../experiments/ai/semantic-mini.md), the first five contained 16/16 targets versus 12/16 with local embeddings. See the [held-out check](../experiments/ai/paired-recall.md) for limitations.
 
 Reuse the indexed reference vector by ID. The phone supplies up to 700 recent eligible earlier IDs and revisions per search to fit the private request limit. The Mac restricts Qdrant to this installation’s derived IDs. No dates, outcomes or vectors cross the phone boundary during search. Missing reference vectors and stale hits cannot produce evidence.
 

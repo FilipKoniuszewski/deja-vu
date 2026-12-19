@@ -31,6 +31,12 @@ function transfer(
   );
 }
 
+// Let a new morning reach the index before searching by its point ID.
+let currentSync = Promise.resolve();
+export function pendingSync() {
+  return currentSync;
+}
+
 export function watchNotes(address?: string) {
   const origin = address && privateOrigin(address);
   if (!origin || !live || Platform.OS !== "ios") return;
@@ -42,7 +48,7 @@ export function watchNotes(address?: string) {
       return;
     const controller = new AbortController();
     active = controller;
-    tail = tail
+    currentSync = tail = tail
       .then(async () => {
         if (controller.signal.aborted) return;
         const choice = await memoryChoice(vault);

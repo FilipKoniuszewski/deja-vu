@@ -19,7 +19,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | v6.2.7 verified offline |
 | **v6.3** | Semantic search and enrichment of AI report context | Search verified, report integration in v6.5 |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Paired check complete |
-| **v6.5** | Connect verified day evidence to Daily AI reports | Planned |
+| **v6.5** | Connect verified day evidence to Daily AI reports | Integrated · iPhone check pending |
 
 ### v6.0 · Private reports
 
@@ -107,6 +107,10 @@ Compare reports on the same held-out scenarios with retrieval enabled and disabl
 **Done when** a reproducible comparison documents gains, regressions and the decision about whether to enable retrieval by default.
 
 [Paired evaluation](../experiments/ai/paired-recall.md) on 19 December 2026 found more relevant history in both cases without unsupported claims. Enable optional recall with the shared AI choice.
+
+### v6.5 · Optional recall in Daily
+
+[Daily](../../deja-vu-app/src/recall/useDailyAI.ts) requests one verified experience after the report cache and consent checks. The local summary remains available. No new setting or native dependency. On 19 December 2026, 304 app tests, 45 BFF tests, both typechecks and iOS export passed. The loopback HTTPS test confirmed retrieval, verification and report delivery with simulated providers. The app tests cover fallback and cancellation. Personal report and physical offline checks remain pending.
 
 ## Open research
 

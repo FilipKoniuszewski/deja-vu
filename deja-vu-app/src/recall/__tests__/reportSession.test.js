@@ -256,3 +256,49 @@ test("only verified current reports enter history once and storage failure keeps
   });
   expect(calls).toHaveLength(3);
 });
+
+test("recall runs only after consent and the automatic cache gate, with a safe fallback", async () => {
+  for (const mode of [
+    "ready",
+    "offline",
+    "revoked",
+    "cancel",
+    "declined",
+    "no permission",
+  ]) {
+    const { run, vault, calls, config, clear } = await setup();
+    if (mode !== "no permission")
+      await saveConsent(address, vault, { reports: true, notes: true });
+    let lookups = 0;
+    const recall = async (note, exchange, signal) => {
+      lookups++;
+      expect(note).toBeTruthy();
+      if (mode === "offline") throw Error("Index offline");
+      if (mode === "cancel") {
+        clear();
+        expect(signal.aborted).toBe(true);
+        return;
+      }
+      if (mode === "revoked") {
+        config.status = 401;
+        await exchange({ operation: "search" });
+        return;
+      }
+      if (mode === "declined") return;
+      return { note: "Fikcyjne wspomnienie" };
+    };
+    const result = await run({ recall });
+    if (mode === "cancel" || mode === "revoked") {
+      expect(result).toBeUndefined();
+      expect(calls.filter((c) => c.url.endsWith("/reports"))).toHaveLength(0);
+      continue;
+    }
+    expect(result.status).toBe("ready");
+    expect(await run({ recall })).toEqual(result);
+    expect(calls).toHaveLength(1);
+    expect(lookups).toBe(mode === "no permission" ? 0 : 1);
+    expect(calls[0].payload.context.recalled?.note).toBe(
+      mode === "ready" ? "Fikcyjne wspomnienie" : undefined,
+    );
+  }
+});

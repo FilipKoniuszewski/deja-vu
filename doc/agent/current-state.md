@@ -1,6 +1,6 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2.6 shared AI choice
+## Start here · v6.5 Daily recall
 
 Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
@@ -10,7 +10,7 @@ Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [releas
 
 **v6.2.6** · Owner-requested one-time import confirmed on iPhone and Qdrant. No pending changes. Ongoing AI access remains off. [Share data with AI](../../README.md#ai-report-privacy-on-iphone) covers reports and synchronization. Both local service flags are enabled. Older choices do not carry over.
 
-**Next** · v6.2.7 offline and retry checks. Do not repeat the one-time transfer or enable ongoing sharing for the owner.
+**Next** · Verify Daily recall on iPhone when the owner enables AI. Do not repeat the one-time transfer or enable ongoing sharing for the owner.
 
 ## What Filip means by “Something familiar”
 
@@ -36,16 +36,16 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 | 6.2.4 | Local SQLite queue complete and tested offline. |
 | 6.2.5 | Historical import confirmed on device. |
 | 6.2.6 | Foreground and check-in synchronization implemented. |
-| 6.2.7 | Verify idempotent retries, revision ordering, deletion and offline operation. Daily and history must remain usable without Qdrant. |
+| 6.2.7 | Offline regression passed. Physical outage check pending. |
 
 [ADR 0018](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) already covers opaque source UUIDs, durable revisions, pending changes, deletion acknowledgement and recovery. The [check-in store](../../deja-vu-app/src/checkin/store.ts) uses SecureStore and in-memory revision counters. The [history database](../../deja-vu-app/src/history/store.ts) exposes a separate [sync queue](../../deja-vu-app/src/sync/store.ts) through the iPhone adapter. Keep original records on the phone. No migration of check-ins or workout feedback has been agreed.
 
-**v6.3** retrieves relevant experiences and enriches the writer input. Inspect [Daily snapshot](../../deja-vu-app/src/recall/dailySnapshot.ts), [context V2](../../deja-vu-app/src/recall/reportContextV2.ts) and [BFF evidence](../../deja-vu-bff/src/private/writer.ts). Keep local lookup maps out of provider requests. **v6.4** compares reports with and without retrieval on held-out scenarios, holding the writer and base evidence fixed. Score factual support and usefulness separately and record cost and latency.
+**v6.3–v6.5** · [Scoped retrieval](../../deja-vu-app/src/sync/recall.ts) and [day context](../../deja-vu-app/src/recall/recallDay.ts) run after consent, cache and daily attempt checks. [Paired evaluation](../experiments/ai/paired-recall.md) supported adding one verified experience when available. No history schema or native build change.
 
 ## What is running and what is authorized
 
 - The signed v6.1 development build with SQLCipher was installed over the existing iPhone app and launched with Metro. The later icon change only needs a JS refresh. Preserve pairing, Keychain entries and existing history. See [Mac setup](../../README.md#private-bff-pairing-on-the-mac).
-- On 19 December Metro was listening on 8081. The temporary HTTPS listener on 3443 was gone. Its app flag had remained on, so it was restored to `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED=false` in the ignored local environment. Reload to apply. Recheck live state before testing.
+- The Mac listener was restarted with /v1/recall on 3443. All three private POST routes rejected unauthenticated requests. Recheck live state after a reboot.
 - All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). The shared AI choice grants no permission for training or unrelated exports.
 - The BFF local environment has entries for `OPENAI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`. Keep values server-side. No personal Qdrant sync or training has been implemented.
 

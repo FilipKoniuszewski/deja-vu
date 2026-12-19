@@ -151,9 +151,11 @@ The app connects to http://127.0.0.1:3017 by default. To use an iPhone on a trus
 
 The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Use a separate Déjà Vu cluster for Qdrant.
 
-## Planned semantic recall
+## Semantic recall in Daily
 
 [ADR 0021](doc/adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini for candidate verification. The Mac needs no local model for this pipeline. Pairing alone grants no indexing permission.
+
+With **Share data with AI** enabled, a new Daily AI report can recall one earlier morning from a current indexed note. Search uses the earlier eligible revisions available at the same local time, up to 700. Up to five original notes go to the verifier. A confirmed match can contribute readings, workouts, feedback and next-morning ratings. It never changes physiological counts. Missing data, an unavailable index or a 10-second recall timeout leave the ordinary report path available. Reopening a cached report does not run retrieval again.
 
 ### Morning note import
 

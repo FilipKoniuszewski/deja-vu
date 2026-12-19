@@ -15,6 +15,7 @@ import {
   accessRevision,
   subscribeAccess,
 } from "../pairing/access";
+import { recallDay } from "./recallDay";
 import { dailySnapshot, currentSnapshot, type Snapshot } from "./dailySnapshot";
 import { createReportSession, type ReportView } from "./reportSession";
 
@@ -83,6 +84,11 @@ export function useDailyAI(snapshot: Snapshot | null) {
           signal: controller.signal,
           build: (consent) =>
             dailySnapshot(snapshot, consent, controller.signal),
+          recall:
+            address && process.env.EXPO_PUBLIC_PRIVATE_MEMORY_ENABLED === "true"
+              ? (note, exchange, signal) =>
+                  recallDay(address, snapshot, note, exchange, signal)
+              : undefined,
           loading: () => update({ status: "loading" }),
         })
         .then(update);

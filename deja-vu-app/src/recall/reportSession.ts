@@ -31,6 +31,11 @@ type Run = {
   signal: AbortSignal;
   current: () => boolean;
   build: (consent: Consent) => Promise<Input | null>;
+  recall?: (
+    note: string,
+    exchange: (body: object) => Promise<unknown>,
+    signal: AbortSignal,
+  ) => Promise<ReportContextV2["recalled"]>;
   loading: () => void;
 };
 
@@ -90,6 +95,7 @@ export function createReportSession(
     current,
     build,
     loading,
+    recall,
   }: Run): Promise<ReportView | undefined> {
     const day = localDay(new Date(date));
     const stale = () =>
@@ -135,6 +141,55 @@ export function createReportSession(
       cache = undefined;
       dispatched = { day, identity };
       loading();
+      const note = data.context.reference.note;
+      let context = data.context;
+      if (recall && consent.notes && note) {
+        const child = new AbortController();
+        const abort = () => child.abort();
+        controller.signal.addEventListener("abort", abort);
+        const timeout = setTimeout(abort, 10000);
+        const exchange = async (body: object) => {
+          if (stale() || child.signal.aborted) throw Error("Stale recall");
+          const result = await send(origin + "/v1/recall", {
+            method: "POST",
+            redirect: "error",
+            credentials: "omit",
+            signal: child.signal,
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + token,
+            },
+            body: JSON.stringify({ ...body, consent: "openai-v1" }),
+          });
+          if (result.status === 401 && !child.signal.aborted) {
+            controller.abort();
+            if ((await vault.read(key)) === token) await forget(vault, key);
+          }
+          if (result.status !== 200 || stale() || child.signal.aborted)
+            throw Error("Recall unavailable");
+          return result.json();
+        };
+        try {
+          const interrupted = new Promise<undefined>((resolve) =>
+            child.signal.addEventListener("abort", () => resolve(undefined), {
+              once: true,
+            }),
+          );
+          const recalled = await Promise.race([
+            recall(note, exchange, child.signal),
+            interrupted,
+          ]);
+          if (recalled && !child.signal.aborted)
+            context = { ...data.context, recalled };
+        } catch {
+          /* The ordinary report remains available without the index. */
+        } finally {
+          clearTimeout(timeout);
+          controller.signal.removeEventListener("abort", abort);
+          child.abort();
+        }
+        if (stale() || controller.signal.aborted) return;
+      }
       timer = setTimeout(cancel, 65000);
       const response = await send(origin + "/v1/reports", {
         method: "POST",
@@ -150,7 +205,7 @@ export function createReportSession(
           day,
           mode,
           consent: { ...consent, verification: true },
-          context: data.context,
+          context,
         }),
       });
       if (stale()) return;
