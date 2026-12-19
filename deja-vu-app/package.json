@@ -7,6 +7,7 @@
     "start": "expo start",
     "typecheck": "tsc --noEmit",
     "run:ios": "expo run:ios --device",
+    "ios:renew": "python3 -B scripts/ios_signing.py",
     "test": "bun test",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o storybook-static",

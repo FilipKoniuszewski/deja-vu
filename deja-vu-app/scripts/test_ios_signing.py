@@ -1,0 +1,99 @@
+import datetime as dt
+import plistlib
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import ios_signing as sign
+
+
+class RenewalTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        app = Path(tmp.name)
+        (app / "embedded.mobileprovision").touch()
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": sign.BUNDLE}))
+        self.now = dt.datetime.now(sign.UTC)
+        self.target = dict(app=str(app), team="team", device="phone",
+                           expires=(self.now + dt.timedelta(hours=8)).isoformat())
+        self.profile_data = {
+            "Entitlements": {"application-identifier": "team." + sign.BUNDLE,
+                             "com.apple.developer.healthkit": True, "get-task-allow": True},
+            "UUID": "profile", "TimeToLive": 7, "TeamIdentifier": ["team"], "ProvisionedDevices": ["phone"],
+            "ExpirationDate": (self.now + dt.timedelta(days=7)).replace(tzinfo=None),
+        }
+        for name in ("run", "build", "save", "profile", "device"):
+            mocked = patch.object(sign, name)
+            setattr(self, name, mocked.start())
+            self.addCleanup(mocked.stop)
+        self.profile.return_value = self.profile_data
+        self.run.return_value = b"main"
+        self.device.side_effect = [
+            {"apps": [{"bundleIdentifier": sign.BUNDLE, "builtByDeveloper": True}]},
+            {"passcodeRequired": False},
+            {"installedApplications": [{"bundleIdentifier": sign.BUNDLE}]},
+        ]
+
+    def test_only_exact_profile_is_held_and_restored_on_failure(self):
+        app = Path(self.target["app"])
+        folder = app / "profiles"
+        folder.mkdir()
+        cached = folder / "profile.mobileprovision"
+        cached.touch()
+        self.profile_data["ExpirationDate"] = sign.expiry(self.target).replace(tzinfo=None)
+        with patch.object(sign, "PROFILES", folder), patch.object(sign, "STATE", app):
+            with self.assertRaises(RuntimeError):
+                with sign.refresh_profile(self.target, app):
+                    self.assertFalse(cached.exists())
+                    raise RuntimeError()
+            self.assertTrue(cached.exists())
+            cached.write_bytes(b"other")
+            with sign.refresh_profile(self.target, app):
+                self.assertEqual(cached.read_bytes(), b"other")
+
+    def test_not_due(self):
+        self.target["expires"] = (self.now + dt.timedelta(days=2)).isoformat()
+        sign.renew(self.target, True)
+        self.device.assert_not_called()
+        self.build.assert_not_called()
+
+    def test_unchanged_expiry(self):
+        self.profile_data["ExpirationDate"] = sign.expiry(self.target).replace(tzinfo=None)
+        with self.assertRaisesRegex(sign.Pending, "did not extend"):
+            sign.renew(self.target, True)
+        self.build.assert_called_once()
+        self.assertEqual(self.device.call_count, 1)
+        self.assertNotIn("installed", self.target)
+
+    def test_wrong_device_or_team(self):
+        for key in ["team", "device"]:
+            with self.assertRaisesRegex(sign.Pending, "mismatch"):
+                sign.validate(self.profile_data, {**self.target, key: "other"})
+
+    def test_locked(self):
+        self.device.side_effect = [
+            {"apps": [{"bundleIdentifier": sign.BUNDLE, "builtByDeveloper": True}]},
+            {"passcodeRequired": True},
+        ]
+        with self.assertRaisesRegex(sign.Pending, "Unlock"):
+            sign.renew(self.target, True)
+        self.save.assert_not_called()
+
+    def test_missing_installation(self):
+        self.device.side_effect = [{"apps": []}]
+        with self.assertRaisesRegex(sign.Pending, "Refusing"):
+            sign.renew(self.target, True)
+        self.save.assert_not_called()
+
+    def test_reuse_ready_candidate(self):
+        sign.renew(self.target, False)
+        self.assertTrue(self.target["installed"])
+        self.assertEqual(sign.expiry(self.target), self.now + dt.timedelta(days=7))
+        self.build.assert_not_called()
+        self.assertEqual(self.device.call_args.args[1:3], ("install", "app"))
+
+
+if __name__ == "__main__":
+    unittest.main()
