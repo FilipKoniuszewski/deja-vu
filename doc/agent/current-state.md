@@ -1,64 +1,30 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.5 Daily recall
+## Start here
 
-Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
+- Follow the **local** [AGENTS.md](../../AGENTS.md). Discuss the project in Polish. Keep code, copy and docs in English.
+- All work through the sparkle icon, diagram updates and dead code cleanup is committed and pushed to `origin/main`.
+- The [agreed roadmap](../plan/roadmap.md#release-plan) reaches **v6.5**. No v6.6–v7.0 sequence was agreed. No new feature is queued. Follow Filip’s next request. If asked what comes next, recommend checking the existing flow on iPhone first.
 
-**v6.2.3 decision** · [ADR 0021](../adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini. The [paired trial](../experiments/ai/semantic-mini.md) recovered 16/16 known targets and declined 8/8 controls. The experimental local runners and three model downloads were removed. The future report sentence verifier is a separate idea.
+## Latest changes to check on iPhone
 
-**v6.2.4 verified offline** · [Schema 2](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) preserves history and adds an empty sync table. No automatic check-in hooks or network dispatch. The Mac SQLCipher check used a synthetic database. Physical iPhone upgrade remains unverified.
+1. **Daily report restoration** · `d0cf2cc`. Previously a completed-attempt marker survived restart while the narrative cache disappeared. With sharing enabled and a completed attempt today, [reportSession](../../deja-vu-app/src/recall/reportSession.ts) now reads the latest surviving version for that local day from encrypted history. It shows the save time because measurements or notes may have changed. Reopening should cost nothing. **Update AI report** explicitly requests a new version. Check reopening after relaunch and after an edit without generating another report.
+2. **Overview** · `b5ba378`. Weekly load and points now outrank the smaller coverage and estimate text. Morning report separates today from **Looking back** and puts supporting counts below. The detailed HRV chart moved to **Explore similar mornings → What happened next? → Explore comparisons → By load** at one day. It compares next-morning HRV with prior 28-day averages when coverage permits, otherwise changes in ms. Three- and seven-day views retain their own comparisons.
+3. **Local polish** · The AI text badge became a small orange sparkle icon with VoiceOver label “AI-generated report” only when an AI narrative is visible. PNG conversion and diff check passed. Visual confirmation pending. Reload JavaScript in the existing signed SQLCipher development build. No native rebuild needed for these changes.
 
-**v6.2.6** · Owner-requested one-time import confirmed on iPhone and Qdrant. No pending changes. Ongoing AI access remains off. [Share data with AI](../../README.md#ai-report-privacy-on-iphone) covers reports and synchronization. Both local service flags are enabled. Older choices do not carry over.
+Before the icon change, 305 app tests, 45 BFF tests, typechecks, iOS export, Storybook build and focused browser checks passed. Physical checks still open include the [history checklist](../product/iphone-checks.md#report-history), Useful filtering after relaunch, offline recovery and a verified recalled day in Daily. Do not delete personal history or disconnect the phone for testing.
 
-**Next** · Verify Daily recall on iPhone when the owner enables AI. Do not repeat the one-time transfer or enable ongoing sharing for the owner.
+## How it works
 
-## What Filip means by “Something familiar”
+The product question is “Have I felt like this before? What did I do, and how did it go?” Favor a concrete past experience over repeating measurements. See [context](context.md) and the [target report](../product/morning-report.md) when needed. Keep Daily easy to scan. Explore holds technical detail and source dates.
 
-Read the [original fictional report](../product/morning-report.md). The central question is “Have I felt like this before? What did I do, and how did it go?” Filip explicitly wants an experience in its day context. A text match alone would be incomplete. Give history more space than measurements already visible on Daily.
+- **v6.0–6.1** · GPT-6.2 Sol writes the report. GPT-5.4 mini checks sentences against the same evidence. The app keeps a local summary available. [SQLCipher history](../../deja-vu-app/src/history/store.ts) stores versions and per-version votes. Useful retains a limited snapshot. Not useful and Dismiss discard it. Deleting reports leaves original check-ins, workout feedback, HealthKit and vectors intact. Original notes stay in SecureStore. A future fine-tuned local sentence verifier is an idea only. No local embedding model, LM Studio or training pipeline is required.
+- **v6.2** · The owner-requested one-time import completed. The phone acknowledged six notes, zero pending. Qdrant returned six distinct normalized 3072-dimensional vectors with revision-only payloads. These are historical observations, not live counts. Do not repeat the import. The one-time historical exception includes late saves through 18 December. Entries saved or edited after local noon remain ineligible for morning matching. [Sync](../../deja-vu-app/src/sync/device.ts) runs on foreground, consent changes and check-in changes. Offline retries and lost acknowledgements passed regression tests.
+- **v6.3–6.5** · [Semantic retrieval](../../deja-vu-app/src/sync/recall.ts) reuses the current indexed OpenAI text-embedding-3-large vector. Qdrant searches up to 700 eligible earlier revisions. Mini verifies up to five original notes. [Day context](../../deja-vu-app/src/recall/recallDay.ts) adds readings, workouts, feedback and eligible next-morning ratings only after selection. One verified experience can enrich Daily. Missing data, abstention or a 10-second recall timeout leave the base report path available. [Paired evaluation](../experiments/ai/paired-recall.md) covered two positive cases and one absent control. Personal end-to-end recall remains unconfirmed.
+- **Similar mornings** uses physiological matching and optional ratings. **Something familiar** selects local cards from those matches. Semantic recall is separate and never changes group counts. Keep later outcomes out of ranking. Hybrid ranking and embedding the entire day were not approved.
 
-- Example from the discussion, entirely fictional. A note about staying up late working on a project can recall a differently worded note about coding late. Compare the eligible morning context, such as sleep, HRV relative to baseline, sleeping heart rate, previous load and subjective ratings. Show the relevant workout, how it felt and what was observed the next morning when available.
-- **Selection comes first.** Only use evidence available by the relevant morning cutoff. Never let a later edit, that day's training, post-workout feedback or recovery select or rerank a similar morning. Resolve outcomes after choosing the match, within the selected reference date. Preserve missingness and distinguish days, sessions, ratings and paired readings.
-- Keep [physiological matches](../adr/0005-personalized-morning-similarity.md) and semantic recall distinct. Their counts must not mix. A single memory is one experience. Resolve dates and source records on the phone. A generated report cannot establish an event. Avoid advice, prediction and causal claims.
-- The previous chat discussed presenting physiological overlap, semantic overlap or both. Hybrid ranking and embedding an entire day were **not approved**. Context for display and evidence used to retrieve a morning are separate decisions.
+## Runtime and authorization
 
-## Roadmap and implementation anchors
-
-The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap.md#release-plan) governs scope and ordering. These substeps are working labels.
-
-| Step | Work |
-| --- | --- |
-| 6.2.1 | Design agreed in ADR 0021. |
-| 6.2.2 | Mac BFF cloud connection and isolated collection verified. |
-| 6.2.3 | Original benchmark complete. |
-| 6.2.3a | Larger local model tested on fictional inputs. |
-| 6.2.3b | Local verification trial complete. Neither variant passed. |
-| 6.2.3c | Paired verification complete. OpenAI selected for embedding and semantic verification. |
-| 6.2.4 | Local SQLite queue complete and tested offline. |
-| 6.2.5 | Historical import confirmed on device. |
-| 6.2.6 | Foreground and check-in synchronization implemented. |
-| 6.2.7 | Offline regression passed. Physical outage check pending. |
-
-[ADR 0018](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) already covers opaque source UUIDs, durable revisions, pending changes, deletion acknowledgement and recovery. The [check-in store](../../deja-vu-app/src/checkin/store.ts) uses SecureStore and in-memory revision counters. The [history database](../../deja-vu-app/src/history/store.ts) exposes a separate [sync queue](../../deja-vu-app/src/sync/store.ts) through the iPhone adapter. Keep original records on the phone. No migration of check-ins or workout feedback has been agreed.
-
-**v6.3–v6.5** · [Scoped retrieval](../../deja-vu-app/src/sync/recall.ts) and [day context](../../deja-vu-app/src/recall/recallDay.ts) run after consent, cache and daily attempt checks. [Paired evaluation](../experiments/ai/paired-recall.md) supported adding one verified experience when available. No history schema or native build change.
-
-## What is running and what is authorized
-
-- The signed v6.1 development build with SQLCipher was installed over the existing iPhone app and launched with Metro. The later icon change only needs a JS refresh. Preserve pairing, Keychain entries and existing history. See [Mac setup](../../README.md#private-bff-pairing-on-the-mac).
-- The Mac listener was restarted with /v1/recall on 3443. All three private POST routes rejected unauthenticated requests. Recheck live state after a reboot.
-- All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). The shared AI choice grants no permission for training or unrelated exports.
-- The BFF local environment has entries for `OPENAI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`. Keep values server-side. No personal Qdrant sync or training has been implemented.
-
-## Delivered and still to verify
-
-**v6.0** · [Sol and GPT-5.4 mini](../adr/0020-structured-report-verification.md) both use strict Structured Outputs. Sol writes independent sentences. Mini verifies each against the same approved evidence. TypeScript checks explicit quantities and filters rejected sentences. Both sections must survive. Keep local fallback and View local summary. See the [24 fictional calls](../experiments/ai/verification.md) before changing the pipeline. One automatic and four manual report attempts per local day are the defaults. Each report can use two provider calls.
-
-Filip confirmed a report with notes and successful regeneration after editing. The iPhone showed View local summary. Explicit confirmation of opening that disclosure and of a notes-off run remains outstanding. Do not assume either from provider success.
-
-**v6.1** · [Settings → Report history](../../deja-vu-app/src/history/ReportHistory.tsx) reopens saved versions offline. Daily and history use subtle thumbs and a dismiss icon, each with a 44-point target. One choice per version. Dismiss is unrated. Editing or deleting a source leaves earlier report text intact. Confirm deletion of one version or all history separately. No backfill for older reports.
-
-Filip asked whether Useful reports retain context. [ADR 0016](../adr/0016-report-feedback.md) and the store retain the displayed text, writer and prompt version, plus a limited snapshot of ratings, summarized measures and aggregates while unanswered or Useful. Negative votes and dismissal discard the snapshot. Prose may paraphrase notes. Original notes, individual experiences, full provider inputs, prompt text and sentence verdicts are absent. Full replay, model training and a future local verifier are ideas requiring separate review. See the [evaluation plan](../plan/report-feedback.md).
-
-Checks passed on 18 December with 285 app tests, 24 BFF tests, both typechecks, iOS export and Xcode builds. A signed simulator reopened two fictional versions, preserved distinct votes and cleared history. Storybook built successfully on retry with a higher file limit. All three icons passed interaction checks. **Pending on physical iPhone** · confirm the [history checklist](../product/iphone-checks.md#report-history), especially Useful filtering after relaunch. Use disposable fictional records for destructive checks. Keep v6.1 open until verified.
-
-Relevant commits on main are `4052751` (history), `8e49218` (device deployment) and `a34dd1d` (feedback icons). [Storybook](../adr/0017-storybook-component-docs.md) includes Report → History → Feedback and Pages → App with fictional data. Keep unrelated Chromatic work separate.
+- [Settings → Mac connection → AI privacy → Share data with AI](../../README.md#ai-report-privacy-on-iphone) is the single switch. No separate Semantic memory panel. Turning sharing off queues vector removal. The one-time import granted no ongoing permission. Filip later reported generating reports, so do not assume the current switch state. Leave it under his control.
+- Metro used port 8081. The Mac private HTTPS listener last ran on 3443 with reports and memory enabled on both sides. The paired routes are POST /v1/memory, /v1/recall and /v1/reports. Recheck live state before relying on it. [Setup](../../README.md#private-bff-pairing-on-the-mac). Preserve pairing, Keychain and ignored environment files. Keep provider keys server-side.
+- No standing authorization for agent-initiated personal trials, paid experiments, exports or training. Never regenerate just to verify the UI. See [report privacy](../adr/0019-private-ai-reports.md) and [semantic recall](../adr/0021-morning-note-embeddings.md).
