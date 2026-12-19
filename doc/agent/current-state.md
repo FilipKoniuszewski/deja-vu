@@ -1,23 +1,57 @@
-# Déjà Vu handoff
+# Déjà Vu handoff · 19 December 2026
 
-## Active work · v6.1 · Local history and feedback
+## Start here · v6.2 planning
 
-Filip moved to [v6.1](../plan/roadmap.md#release-plan) after confirming report regeneration on iPhone. The three v6.0 personal reports used all six approved calls. Live mode is off. Preserve pairing. Confirm the notes-off case and local disclosure when convenient. Review report direction against the [original example](../product/morning-report.md).
+Filip asked to continue in a new chat. Start with `git status -sb`, [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [agreed release table](../plan/roadmap.md#release-plan). Discuss in Polish. Keep updates short and tool output focused because Filip is watching his Codex allowance. Commit and push verified independent tasks separately. Check for concurrent edits.
 
-[Settings → Report history](../../deja-vu-app/src/history/ReportHistory.tsx) lists saved versions and Useful reports offline. See [feedback](../adr/0016-report-feedback.md) and [storage](../adr/0018-sqlite-and-semantic-recall.md#report-history). The new native SQLCipher build and updated BFF are required. No backfill. Verify [device behavior](../product/iphone-checks.md#report-history) before closing v6.1. The signed build was installed over the existing iPhone app and launched with Metro. Confirm Report history on the device.
+**Next conversation** · Start the v6.2 design with [grill-me](../../.agents/skills/grill-me/SKILL.md) after checking existing code and decisions. Ask one unresolved question at a time with a recommendation and the estimated number remaining. Accept plain chat replies. Do not repeat the v6.0 interview. Keep the remaining iPhone checks below open without blocking design.
 
-On 18 December, 285 app tests, 24 BFF tests, both typechecks, iOS export and Xcode builds passed. A signed simulator reopened two fictional versions with distinct vote states and cleared history. Storybook built and history interactions passed. Component doc generation hit a file watcher limit.
+**Suggested first question** · What should become an embedding for finding a similar morning? Recommend one approved, time-eligible morning note per source, with the original day context resolved locally. Consider separate workout-note retrieval for other questions. Confirm the boundary before implementing. The exact embedding input, model, vector metadata and eventual ranking are open.
 
-Filip approved the compact layout. [Daily](../../deja-vu-app/src/recall/DailySummary.tsx) keeps a short count summary with sparse data. [Joint observations](../adr/0011-daily-report.md#training-and-the-next-morning) can now describe HRV direction and feeling rested together. Review Report → DailySummary → Shared Comparisons in Storybook. The fictional example has six shared pairs and seven HRV pairs.
+## What Filip means by “Something familiar”
 
-## Settings
+Read the [original fictional report](../product/morning-report.md). The central question is “Have I felt like this before? What did I do, and how did it go?” Filip explicitly wants an experience in its day context. A text match alone would be incomplete. Give history more space than measurements already visible on Daily.
 
-The [gear beside the logo](../../deja-vu-app/src/settings/Settings.tsx) opens Data sources for the selected Daily date and Mac connection for pairing and AI privacy. The latter requires a configured iPhone origin. Storybook navigation, 285 app tests, typecheck and iOS export passed. Check [native sheet behavior](../product/iphone-checks.md) on iPhone. Rebuild for SQLCipher.
+- Example from the discussion, entirely fictional. A note about staying up late working on a project can recall a differently worded note about coding late. Compare the eligible morning context, such as sleep, HRV relative to baseline, sleeping heart rate, previous load and subjective ratings. Show the relevant workout, how it felt and what was observed the next morning when available.
+- **Selection comes first.** Only use evidence available by the relevant morning cutoff. Never let a later edit, that day's training, post-workout feedback or recovery select or rerank a similar morning. Resolve outcomes after choosing the match, within the selected reference date. Preserve missingness and distinguish days, sessions, ratings and paired readings.
+- Keep [physiological matches](../adr/0005-personalized-morning-similarity.md) and semantic recall distinct. Their counts must not mix. A single memory is one experience. Resolve dates and source records on the phone. A generated report cannot establish an event. Avoid advice, prediction and causal claims.
+- The previous chat discussed presenting physiological overlap, semantic overlap or both. Hybrid ranking and embedding an entire day were **not approved**. Context for display and evidence used to retrieve a morning are separate decisions.
 
-## Component documentation
+## Roadmap and implementation anchors
 
-[Storybook](../adr/0017-storybook-component-docs.md) has 201 stories. The seven components that read HealthKit or SecureStore now delegate rendering to presentational views with stories: check-in cards and forms, HeartButton and HeartDetails, TrendsView, TrainingOutcomesView, the SimilarMornings views and the Overview day views. The containers keep reads, modals and the native day pager. **Pages → App** runs the whole app on a fictional athlete through HealthKit and SecureStore mocks. The containers' behavior is unchanged, but check the check-in sheets, zone sheet, trends and Similar mornings on an iPhone. Web Storybook skips `onTextLayout`, so workout notes show no Read more. The [Chromatic workflow](../../.github/workflows/chromatic.yml) waits for Filip's account and the `CHROMATIC_PROJECT_TOKEN` repository secret. The free plan includes 5,000 snapshots per month. TurboSnap snapshots only changed stories. The six Pages stories skip snapshots.
+The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap.md#release-plan) governs scope and ordering. These substeps are working labels.
 
-## Boundaries
+| Step | Work |
+| --- | --- |
+| 6.2.1 | Agree on sources, timing, embedding model, privacy and retention. Use [create-adr](../../.agents/skills/create-adr/SKILL.md) for settled decisions. |
+| 6.2.2 | Connect the Mac BFF to a dedicated Déjà Vu Qdrant collection. Inspect sibling `../triathlon-coach/triathlon-coach-bff/src/lib/qdrant.ts` as prior art. Keep the projects isolated. |
+| 6.2.3 | Generate embeddings for approved inputs. Test Polish paraphrases and sparse evidence with fictional data. |
+| 6.2.4 | Add persistent synchronization state to iPhone SQLite. |
+| 6.2.5 | Import approved historical entries. |
+| 6.2.6 | Propagate creations, edits and deletions. |
+| 6.2.7 | Verify idempotent retries, revision ordering, deletion and offline operation. Daily and history must remain usable without Qdrant. |
 
-The private report route is opt-in. The trial fallback for incomplete weekly load is separate from Daily. Semantic uploads and training are not enabled.
+[ADR 0018](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) already covers opaque source UUIDs, durable revisions, pending changes, deletion acknowledgement and recovery. The [check-in store](../../deja-vu-app/src/checkin/store.ts) uses SecureStore and in-memory revision counters. The [history database](../../deja-vu-app/src/history/store.ts) currently contains report versions only. Keep original records on the phone. No migration of check-ins or workout feedback has been agreed.
+
+**v6.3** retrieves relevant experiences and enriches the writer input. Inspect [Daily snapshot](../../deja-vu-app/src/recall/dailySnapshot.ts), [context V2](../../deja-vu-app/src/recall/reportContextV2.ts) and [BFF evidence](../../deja-vu-bff/src/private/writer.ts). Keep local lookup maps out of provider requests. **v6.4** compares reports with and without retrieval on held-out scenarios, holding the writer and base evidence fixed. Score factual support and usefulness separately and record cost and latency.
+
+## What is running and what is authorized
+
+- The signed v6.1 development build with SQLCipher was installed over the existing iPhone app and launched with Metro. The later icon change only needs a JS refresh. Preserve pairing, Keychain entries and existing history. See [Mac setup](../../README.md#private-bff-pairing-on-the-mac).
+- On 19 December Metro was listening on 8081. The temporary HTTPS listener on 3443 was gone. Its app flag had remained on, so it was restored to `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED=false` in the ignored local environment. Reload to apply. Recheck live state before testing.
+- All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). A report permission does not grant permission to embed, index, export or train on personal data. Agree separate synchronization consent, authentication, TLS, logging, retention, withdrawal and deletion before sending anything new.
+- The BFF local environment has entries for `OPENAI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`. Availability of entries does not establish connectivity. Keep values server-side. No personal Qdrant sync or training has been implemented.
+
+## Delivered and still to verify
+
+**v6.0** · [Sol and GPT-5.4 mini](../adr/0020-structured-report-verification.md) both use strict Structured Outputs. Sol writes independent sentences. Mini verifies each against the same approved evidence. TypeScript checks explicit quantities and filters rejected sentences. Both sections must survive. Keep local fallback and View local summary. See the [24 fictional calls](../experiments/ai/verification.md) before changing the pipeline. One automatic and four manual report attempts per local day are the defaults. Each report can use two provider calls.
+
+Filip confirmed a report with notes and successful regeneration after editing. The iPhone showed View local summary. Explicit confirmation of opening that disclosure and of a notes-off run remains outstanding. Do not assume either from provider success.
+
+**v6.1** · [Settings → Report history](../../deja-vu-app/src/history/ReportHistory.tsx) reopens saved versions offline. Daily and history use subtle thumbs and a dismiss icon, each with a 44-point target. One choice per version. Dismiss is unrated. Editing or deleting a source leaves earlier report text intact. Confirm deletion of one version or all history separately. No backfill for older reports.
+
+Filip asked whether Useful reports retain context. [ADR 0016](../adr/0016-report-feedback.md) and the store retain the displayed text, writer and prompt version, plus a limited snapshot of ratings, summarized measures and aggregates while unanswered or Useful. Negative votes and dismissal discard the snapshot. Prose may paraphrase notes. Original notes, individual experiences, full provider inputs, prompt text and sentence verdicts are absent. Full replay, model training and a future local verifier are ideas requiring separate review. See the [evaluation plan](../plan/report-feedback.md).
+
+Checks passed on 18 December with 285 app tests, 24 BFF tests, both typechecks, iOS export and Xcode builds. A signed simulator reopened two fictional versions, preserved distinct votes and cleared history. Storybook built successfully on retry with a higher file limit. All three icons passed interaction checks. **Pending on physical iPhone** · confirm the [history checklist](../product/iphone-checks.md#report-history), especially Useful filtering after relaunch. Use disposable fictional records for destructive checks. Keep v6.1 open until verified.
+
+Relevant commits on main are `4052751` (history), `8e49218` (device deployment) and `a34dd1d` (feedback icons). [Storybook](../adr/0017-storybook-component-docs.md) includes Report → History → Feedback and Pages → App with fictional data. Keep unrelated Chromatic work separate.
