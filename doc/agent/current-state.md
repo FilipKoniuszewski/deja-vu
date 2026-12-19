@@ -1,12 +1,12 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2.2
+## Start here · v6.2.3
 
 Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
 **v6.2.1 design agreed** · [ADR 0021](../adr/0021-morning-note-embeddings.md) covers the full eligible morning note history, separate consent, cloud deletion and rebuilding. Prefer local Ollama on the Mac. Final model selection follows the fictional benchmark. No personal sync is authorized.
 
-**Next** · Filip deleted the old cluster. Confirm replacement credentials before testing the new dedicated Qdrant Cloud cluster with fictional data. Verify provider logging, retention and deletion before personal use. Keep the remaining iPhone checks open.
+**v6.2.2 verified** · The [Mac probe](../../README.md#check-qdrant-cloud-on-the-mac) passed against the replacement cloud cluster and left it empty. Next run the v6.2.3 fictional benchmark before creating a persistent collection. Verify provider logging, retention and deletion before personal use. Keep the remaining iPhone checks open.
 
 ## What Filip means by “Something familiar”
 
@@ -24,7 +24,7 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 | Step | Work |
 | --- | --- |
 | 6.2.1 | Design agreed in ADR 0021. |
-| 6.2.2 | Connect the Mac BFF to a dedicated Déjà Vu Qdrant collection. Inspect sibling `../triathlon-coach/triathlon-coach-bff/src/lib/qdrant.ts` as prior art. Keep the projects isolated. |
+| 6.2.2 | Mac BFF cloud connection and isolated collection verified. |
 | 6.2.3 | Benchmark Ollama `qwen3-embedding:0.6b` against OpenAI `text-embedding-3-large` on fictional Polish notes. |
 | 6.2.4 | Add persistent synchronization state to iPhone SQLite. |
 | 6.2.5 | Import approved historical entries. |
@@ -40,7 +40,7 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 - The signed v6.1 development build with SQLCipher was installed over the existing iPhone app and launched with Metro. The later icon change only needs a JS refresh. Preserve pairing, Keychain entries and existing history. See [Mac setup](../../README.md#private-bff-pairing-on-the-mac).
 - On 19 December Metro was listening on 8081. The temporary HTTPS listener on 3443 was gone. Its app flag had remained on, so it was restored to `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED=false` in the ignored local environment. Reload to apply. Recheck live state before testing.
 - All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). A report permission does not grant permission to embed, index, export or train on personal data. Implement and verify ADR 0021 before enabling personal synchronization.
-- The BFF local environment has entries for `OPENAI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`. Availability of entries does not establish connectivity. Keep values server-side. No personal Qdrant sync or training has been implemented.
+- The BFF local environment has entries for `OPENAI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`. Keep values server-side. No personal Qdrant sync or training has been implemented.
 
 ## Delivered and still to verify
 

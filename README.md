@@ -149,7 +149,11 @@ cd deja-vu-app && bun install && bun run start --ios
 
 The app connects to http://127.0.0.1:3017 by default. To use an iPhone on a trusted Wi-Fi network, start the BFF with `HOST=0.0.0.0 bun run dev`. Set `EXPO_PUBLIC_BFF_BASE_URL=http://YOUR_MAC_LAN_IP:3017` in `deja-vu-app/.env`, replacing the placeholder with your Mac’s local IP address. Restart Expo. Anyone on the network can read the fictional demo data.
 
-The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Create a dedicated Déjà Vu collection before writing to Qdrant.
+The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Use a separate Déjà Vu cluster for Qdrant.
+
+## Check Qdrant Cloud on the Mac
+
+Set `QDRANT_URL` to the HTTPS cluster endpoint and `QDRANT_API_KEY` to a Database API key with collection management access in `deja-vu-bff/.env`. Run `bun run check:qdrant` in `deja-vu-bff`. The check creates a unique `deja_vu_probe_` collection, writes two synthetic vectors, checks the nearest match and removes the collection. After an interrupted check, inspect the cluster for leftover probes. No embedding service or phone is involved. Neither BFF startup nor offline tests run this check.
 
 ## Component documentation
 
