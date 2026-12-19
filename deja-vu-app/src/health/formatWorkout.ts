@@ -17,12 +17,15 @@ export function workoutDuration(seconds: number) {
     .join(" ");
 }
 
+export function workoutDistance(meters: number) {
+  return meters < 1000
+    ? Math.round(meters) + " m"
+    : (meters / 1000).toFixed(2) + " km";
+}
+
 export function workoutDetails(item: Session, includeSource = true) {
   return [
-    item.meters != null &&
-      (item.meters < 1000
-        ? Math.round(item.meters) + " m"
-        : (item.meters / 1000).toFixed(2) + " km"),
+    item.meters != null && workoutDistance(item.meters),
     item.cycling &&
       (item.watts === null ? "Avg power unavailable" : item.watts + " W avg"),
     includeSource && item.source,

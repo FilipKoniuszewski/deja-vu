@@ -291,8 +291,9 @@ export function MorningCard({
   onSkip: () => void;
 }) {
   if (history && !entry && !error) return null;
+  const prompt = !entry && !error && !busy;
   return (
-    <View style={s.card}>
+    <View style={[s.card, prompt && s.promptCard]}>
       {entry?.status === "saved" ? (
         <SavedCheckIn
           entry={entry}
@@ -326,18 +327,22 @@ export function MorningCard({
       ) : (
         <>
           <Text style={s.value}>How did you wake up?</Text>
-          <View style={s.line}>
+          <View style={s.choices}>
             <Pressable
               accessibilityRole="button"
-              style={s.primary}
+              style={({ pressed }) => [
+                s.half,
+                s.secondary,
+                pressed && { opacity: 0.8 },
+              ]}
               onPress={onEdit}
             >
-              <Text style={s.dark}>Check in</Text>
+              <Text style={s.value}>Check in</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={onSkip}
-              style={s.action}
+              style={({ pressed }) => [s.half, pressed && { opacity: 0.65 }]}
             >
               <Text style={s.small}>Skip for today</Text>
             </Pressable>
@@ -397,83 +402,21 @@ export function CheckInPrompt({
   );
 }
 
-/** One line under today's report: the saved check-in, a skip or a read error. */
-export function CheckInLine({ checkIn }: { checkIn: MorningCheckInState }) {
-  const { entry, error, busy } = checkIn;
-  const label = error
-    ? error
-    : entry?.status === "saved"
-      ? `Your check-in ${time.format(Date.parse(entry.recordedAt))} · Energy ${entry.scores.energy} · Rested ${entry.scores.rested}`
-      : "Check-in skipped";
-  const action = error
-    ? "Retry"
-    : entry?.status === "saved"
-      ? "Edit"
-      : "Check in now";
+/** All four ratings of an earlier morning, two per row. */
+export function RatingGrid({ scores }: { scores: Scores }) {
   return (
-    <View style={s.checkInLine}>
-      <Text style={[s.small, { flex: 1 }]}>{label}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          error
-            ? "Retry reading your check-in"
-            : entry?.status === "saved"
-              ? "Edit today’s morning check-in"
-              : "Check in now"
-        }
-        disabled={busy}
-        hitSlop={10}
-        onPress={error ? checkIn.retry : checkIn.edit}
-        style={s.inlineAction}
-      >
-        <Text style={s.link}>{action}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-/** A past morning in the day story: ratings as chips and the note, read-only. */
-export function CheckInStory({ checkIn }: { checkIn: MorningCheckInState }) {
-  const { entry, error, busy } = checkIn;
-  if (error)
-    return (
-      <Pressable accessibilityRole="button" onPress={checkIn.retry}>
-        <Text style={s.small}>{error} Tap to retry.</Text>
-      </Pressable>
-    );
-  if (busy && !entry)
-    return (
-      <View style={s.placeholder}>
-        <Skeleton loading variant="line" label="Loading morning check-in">
-          {null}
-        </Skeleton>
-      </View>
-    );
-  if (entry?.status !== "saved")
-    return (
-      <Text style={s.small}>
-        {entry?.status === "skipped" ? "Check-in skipped" : "No check-in"}
-      </Text>
-    );
-  return (
-    <View style={{ gap: 8 }}>
-      <View style={s.chips}>
-        {fields.map(([id, label]) => (
-          <View
-            key={id}
-            style={s.chip}
-            accessible
-            accessibilityLabel={`${label}, ${entry.scores[id]} out of 5`}
-          >
-            <Text style={s.chipText}>
-              {shortLabels[id]}{" "}
-              <Text style={s.chipValue}>{entry.scores[id]}</Text>
-            </Text>
-          </View>
-        ))}
-      </View>
-      {!!entry.note && <Text style={s.storyNote}>“{entry.note}”</Text>}
+    <View style={s.chips}>
+      {fields.map(([id, label]) => (
+        <View
+          key={id}
+          style={s.chip}
+          accessible
+          accessibilityLabel={`${label}, ${scores[id]} out of 5`}
+        >
+          <Text style={s.chipText}>{shortLabels[id]}</Text>
+          <Text style={s.chipValue}>{scores[id]}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -591,6 +534,17 @@ export function MorningForm({
 }
 const s = StyleSheet.create({
   card: { ...dailyCard.card, justifyContent: "center" },
+  promptCard: { paddingVertical: 16, gap: 12 },
+  choices: { flexDirection: "row", gap: 8 },
+  half: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // Reading Apple Health is the one primary action before the first read.
+  secondary: { backgroundColor: c.secondaryAction },
   placeholder: { minHeight: 44, justifyContent: "center" },
   savedTitle: { color: c.text, fontSize: 15, fontWeight: "600", flexShrink: 1 },
   details: {
@@ -675,21 +629,17 @@ const s = StyleSheet.create({
   disabled: { opacity: 0.45 },
   promptTitle: { fontSize: 21, fontWeight: "700", color: c.text },
   promptBody: { fontSize: 16, lineHeight: 23, color: c.text },
-  checkInLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 32,
-  },
-  inlineAction: { minHeight: 32, justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: {
-    backgroundColor: c.background,
+    flexGrow: 1,
+    flexBasis: "45%",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    backgroundColor: c.panel,
     borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
   chipText: { color: c.muted, fontSize: 13 },
   chipValue: { color: c.text, fontWeight: "700" },
-  storyNote: { color: c.easier, fontSize: 15, lineHeight: 21 },
 });

@@ -57,6 +57,12 @@ import type { Session } from "./workouts";
 
 type Day = NonNullable<Awaited<ReturnType<typeof readHealth>>>["rows"][number];
 const supported = healthSupported;
+// Short weekday, so an earlier day's title shares one line with its link.
+const earlierDay = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "long",
+});
 const longDay = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
   day: "numeric",
@@ -140,7 +146,7 @@ export function DayWorkouts({
         <Text style={s.note}>{workoutIndicator(sessions?.length).label}</Text>
       )}
       {sessions?.map((item) => (
-        <View key={item.id} style={s.session}>
+        <View key={item.id} style={[s.session, heading === null && s.inset]}>
           <View style={s.line}>
             <Text style={s.label}>
               {clock.format(item.start)} · {item.activity}
@@ -347,7 +353,8 @@ function DayPager({
     const switched = lastPage.current !== current;
     lastPage.current = current;
     // Follow inline reveals directly instead of starting another animation per frame.
-    if (!measured || !switched || reduced) {
+    // Storybook freezes the clock, so a timed animation would never finish there.
+    if (!measured || !switched || reduced || Platform.OS === "web") {
       height.setValue(target);
       setMeasured(true);
       return;
@@ -489,7 +496,7 @@ function Vital({
   first,
 }: {
   label: string;
-  value: string | null;
+  value: React.ReactNode | null;
   unit: string;
   change: string | null;
   first?: boolean;
@@ -578,8 +585,17 @@ export function DayMetrics({
         <Vital
           first
           label="Sleep"
-          value={sleepValue}
-          unit="min"
+          // Small units keep long nights on one line in a third of the width.
+          value={
+            minutes === null ? null : (
+              <>
+                {Math.floor(minutes / 60)}
+                <Text style={s.unit}>{"\u2009h\u2009"}</Text>
+                {minutes % 60}
+              </>
+            )
+          }
+          unit="m"
           change={sleep?.difference ?? null}
         />
         <Vital
@@ -641,8 +657,13 @@ function DayHeader({
         onPress={() => onCalendar(date)}
         style={({ pressed }) => [s.dayTitle, pressed && { opacity: 0.65 }]}
       >
-        <Text accessibilityRole="header" style={s.dayTitleText}>
-          {today ? "Today" : longDay.format(date)}
+        <Text
+          accessibilityRole="header"
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          style={s.dayTitleText}
+        >
+          {today ? "Today" : earlierDay.format(date)}
         </Text>
         <Chevron expanded={false} />
       </Pressable>
@@ -713,13 +734,8 @@ export function ReadHealthButton({
       onPress={onPress}
       style={s.button}
     >
-      <Text
-        style={[
-          s.tag,
-          { color: colors.background, fontSize: 12, fontWeight: "800" },
-        ]}
-      >
-        {loading ? "READING…" : "READ HEALTH DATA"}
+      <Text style={s.buttonText}>
+        {loading ? "Reading…" : "Read health data"}
       </Text>
     </Pressable>
   );
@@ -780,13 +796,12 @@ const DayRow = memo(function DayRow({
           <DayStory
             day={day}
             checkIn={checkIn}
-            workouts={count}
             next={next}
-            training={
+            action={<SimilarMornings day={day} load={load} active={active} />}
+            details={
               <Workouts sessions={day.workouts} heading={null} zones={zones} />
             }
           />
-          <SimilarMornings day={day} load={load} active={active} />
         </>
       )}
       {checkIn.sheet}
@@ -955,7 +970,6 @@ export function HealthPanel({
               : "Open the iOS development build on your iPhone to read Apple Health."}
           </Text>
         )}
-        {!rows.length && !starting && !loading && <MorningCheckIn />}
         {!!message && (
           <Text accessibilityLiveRegion="polite" style={s.note}>
             {message}
@@ -971,6 +985,7 @@ export function HealthPanel({
           ) : (
             <ReadHealthButton loading={loading} onPress={() => load()} />
           ))}
+        {!rows.length && !starting && !loading && <MorningCheckIn />}
       </View>
     </>
   );
@@ -1027,6 +1042,8 @@ const s = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   storyTraining: { gap: 8 },
+  // Inside the earlier-day card, workouts step up to the panel color.
+  inset: { backgroundColor: colors.panel },
   selectedTab: { backgroundColor: colors.secondaryAction },
   panel: {
     backgroundColor: colors.panel,
@@ -1125,8 +1142,11 @@ const s = StyleSheet.create({
   refreshAction: { minHeight: 44, justifyContent: "center" },
   button: {
     alignItems: "center",
-    padding: 15,
-    borderRadius: 15,
+    justifyContent: "center",
+    minHeight: 50,
+    paddingHorizontal: 16,
+    borderRadius: 14,
     backgroundColor: colors.accent,
   },
+  buttonText: { color: colors.background, fontSize: 16, fontWeight: "700" },
 });

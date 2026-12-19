@@ -4,61 +4,46 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { colors as c } from "../colors";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  CheckInStory,
   checkInTime,
+  RatingGrid,
   type MorningCheckInState,
 } from "../checkin/MorningCheckIn";
 import { eligibleMorning, localDay, type Entry } from "../checkin/morning";
 import {
+  feedbackRevision,
   morningRevision,
+  readFeedback,
   readMorning,
+  subscribeFeedback,
   subscribeMorning,
 } from "../checkin/store";
+import type { Feedback } from "../checkin/workout";
+import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
+import { colors as c } from "../colors";
+import { dailyCard } from "../dailyCard";
+import { useReportMotion } from "../recall/ReportControls";
+import { ReportTools, type ReportTool } from "../recall/ReportTools";
+import { Skeleton } from "../Skeleton";
+import { StoryStep } from "../StoryStep";
 import { shiftDay } from "./dayNavigation";
+import {
+  dayTitle,
+  feedbackText,
+  morningText,
+  nextMorningText,
+  workoutText,
+} from "./dayText";
+import { clock } from "./formatWorkout";
 import type { TrendDay } from "./trends";
+import type { Session } from "./workouts";
 
 const shortDate = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
   month: "short",
 });
-const signed = (n: number) => (n > 0 ? "+" + n : n < 0 ? "−" + -n : "±0");
-
-/** One step of a past day: a colored node on the rail, a label and its content. */
-export function StoryStep({
-  label,
-  detail,
-  color,
-  last = false,
-  children,
-}: {
-  label: string;
-  detail?: string;
-  color: string;
-  last?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <View style={s.step}>
-      <View style={s.rail}>
-        <View style={[s.node, { borderColor: color }]} />
-        {!last && <View style={s.line} />}
-      </View>
-      <View style={[s.body, !last && { paddingBottom: 18 }]}>
-        <View style={s.head}>
-          <Text accessibilityRole="header" style={[s.label, { color }]}>
-            {label}
-          </Text>
-          {!!detail && <Text style={s.detail}>{detail}</Text>}
-        </View>
-        {children}
-      </View>
-    </View>
-  );
-}
 
 type NextNight = Pick<TrendDay, "date" | "hrv" | "partial">;
 
@@ -101,6 +86,122 @@ function useNextMorning(date: number, known: NextNight | null | undefined) {
   return { next, night, entry };
 }
 
+type Rating = Feedback | null | "unread";
+
+// Ratings for the day's sentences. They update after a check-in is saved.
+function useFeedback(sessions: readonly Session[] | null) {
+  const revision = useSyncExternalStore(subscribeFeedback, feedbackRevision);
+  const [ratings, setRatings] = useState<Map<string, Rating>>();
+  useEffect(() => {
+    if (!sessions?.length) return;
+    let active = true;
+    Promise.all(
+      sessions.map(
+        async ({ id }): Promise<[string, Rating]> => [
+          id,
+          await readFeedback(id).catch(() => "unread" as const),
+        ],
+      ),
+    ).then((rows) => {
+      if (active) setRatings(new Map(rows));
+    });
+    return () => {
+      active = false;
+    };
+  }, [sessions, revision]);
+  return ratings;
+}
+
+// Figures between asterisks are bold and stay on one line.
+function Prose({ children }: { children: string }) {
+  return (
+    <Text style={s.prose}>
+      {children.split(/\*(.+?)\*/g).map((part, i) =>
+        i % 2 ? (
+          <Text key={i} style={{ fontWeight: "700" }}>
+            {part.replace(/ /g, "\u00A0")}
+          </Text>
+        ) : (
+          part
+        ),
+      )}
+    </Text>
+  );
+}
+
+function Morning({ checkIn }: { checkIn: MorningCheckInState }) {
+  const { entry, error, busy, retry } = checkIn;
+  if (error)
+    return (
+      <Pressable accessibilityRole="button" onPress={retry}>
+        <Text style={s.small}>{error} Tap to retry.</Text>
+      </Pressable>
+    );
+  if (busy && !entry) return <Loading label="Loading morning check-in" />;
+  if (entry?.status !== "saved")
+    return (
+      <Prose>
+        {entry ? "You skipped the check-in." : "No check-in was saved."}
+      </Prose>
+    );
+  return (
+    <>
+      <Prose>{morningText(entry.scores)}</Prose>
+      {!!entry.note && (
+        <Text style={[s.note, { color: c.easier }]}>“{entry.note}”</Text>
+      )}
+    </>
+  );
+}
+
+function Loading({ label }: { label: string }) {
+  return (
+    <View style={{ minHeight: 24, justifyContent: "center" }}>
+      <Skeleton loading variant="line" label={label}>
+        {null}
+      </Skeleton>
+    </View>
+  );
+}
+
+function Training({
+  sessions,
+  ratings,
+  asking,
+}: {
+  sessions: readonly Session[] | null;
+  ratings: Map<string, Rating> | undefined;
+  /** Unrated workouts ask here unless their details are open below. */
+  asking: boolean;
+}) {
+  if (!sessions) return <Prose>Workouts couldn’t be read.</Prose>;
+  if (!sessions.length) return <Prose>No workouts were recorded.</Prose>;
+  return (
+    <View style={{ gap: 14 }}>
+      {sessions.map((session) => {
+        const rating = ratings?.get(session.id);
+        const feedback = rating === "unread" ? undefined : rating;
+        const note = feedback?.status === "saved" ? feedback.note : "";
+        return (
+          <View key={session.id} style={{ gap: 6 }}>
+            <Prose>
+              {[workoutText(session), feedbackText(feedback)]
+                .filter(Boolean)
+                .join(" ")}
+            </Prose>
+            {!!note && (
+              <Text style={[s.note, { color: c.accentText }]}>“{note}”</Text>
+            )}
+            {asking && (rating === null || rating === "unread") && (
+              <WorkoutCheckIn session={session} plain />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function NextMorning({
   day,
   checkIn,
@@ -116,134 +217,140 @@ function NextMorning({
   const rested = eligibleMorning(saved, next, shiftDay(next, 1))
     ? saved.scores.rested
     : null;
-  const late = entry?.status === "saved" && rested === null;
-  const before =
-    eligibleMorning(checkIn, day.date, shiftDay(day.date, 1)) &&
-    checkIn.scores.rested;
-  const hrv = night?.hrv ?? null;
-  const hrvChange =
-    hrv !== null && !night?.partial && day.hrv !== null && !day.partial
-      ? signed(hrv - day.hrv) + " ms"
-      : null;
   return (
     <StoryStep
-      label="NEXT MORNING"
+      label="Next morning"
       detail={shortDate.format(next)}
-      color={c.easier}
+      color={c.fitness}
       last
     >
-      <View style={s.next}>
-        <View
-          accessible
-          accessibilityLabel={
-            "HRV the next morning, " +
-            (hrv === null ? "no reading" : hrv + " milliseconds") +
-            (hrvChange ? ", " + hrvChange + " compared with this morning" : "")
-          }
-        >
-          <Text style={s.detail}>HRV{night?.partial ? " · partial" : ""}</Text>
-          <Text style={s.value}>
-            {night === undefined ? "…" : hrv === null ? "—" : hrv + " ms"}
-            {!!hrvChange && <Text style={s.change}> {hrvChange}</Text>}
-          </Text>
-        </View>
-        <View
-          accessible
-          accessibilityLabel={
-            "Feeling rested the next morning, " +
-            (rested === null ? "not recorded" : rested + " out of 5") +
-            (rested !== null && before
-              ? ", " + signed(rested - before) + " compared with this morning"
-              : "")
-          }
-        >
-          <Text style={s.detail}>Feeling rested</Text>
-          <Text style={s.value}>
-            {entry === undefined ? "…" : rested === null ? "—" : rested + "/5"}
-            {rested !== null && !!before && (
-              <Text style={s.change}> {signed(rested - before)}</Text>
-            )}
-          </Text>
-        </View>
-      </View>
-      {late && (
-        <Text style={s.detail}>That check-in was saved after noon.</Text>
+      {night === undefined || entry === undefined ? (
+        <Loading label="Loading the next morning" />
+      ) : (
+        <Prose>
+          {nextMorningText({
+            hrv: night?.hrv ?? null,
+            partial: !!night?.partial,
+            hrvBefore: day.partial ? null : day.hrv,
+            rested,
+            restedBefore: eligibleMorning(
+              checkIn,
+              day.date,
+              shiftDay(day.date, 1),
+            )
+              ? checkIn.scores.rested
+              : null,
+            late: entry?.status === "saved" && rested === null,
+          })}
+        </Prose>
       )}
     </StoryStep>
   );
 }
 
-/** A past day read as a story: the morning, the training and the next morning. */
+/** An earlier day written like today's report: sentences first, details on demand. */
 export function DayStory({
   day,
   checkIn,
-  training,
-  workouts,
   next,
+  details,
+  action,
 }: {
-  day: { date: number; hrv: number | null; partial: boolean };
+  day: {
+    date: number;
+    hrv: number | null;
+    partial: boolean;
+    workouts: Session[] | null;
+  };
   checkIn: MorningCheckInState;
-  /** Workout cards for the day. */
-  training: ReactNode;
-  workouts: number | undefined;
   /** The following night from loaded history; undefined when not loaded. */
   next: NextNight | null | undefined;
+  /** Workout cards with zones and feedback. */
+  details: ReactNode;
+  /** Search for similar mornings, directly below the story. */
+  action: ReactNode;
 }) {
+  const [open, setOpen] = useState<"workouts" | "ratings">();
+  const animate = useReportMotion();
+  const ratings = useFeedback(day.workouts);
+  const { entry } = checkIn;
+  const sessions = day.workouts ?? [];
   const today = new Date().setHours(0, 0, 0, 0);
   const showNext = shiftDay(day.date, 1) <= today;
+  const tool = (
+    id: "workouts" | "ratings",
+    text: Pick<ReportTool, "icon" | "label" | "wide">,
+  ): ReportTool => ({
+    ...text,
+    id,
+    spoken: text.wide,
+    expanded: open === id,
+    onPress: () => {
+      animate();
+      setOpen(open === id ? undefined : id);
+    },
+  });
+  const tools: ReportTool[] = [];
+  if (sessions.length)
+    tools.push(
+      tool("workouts", {
+        icon: require("../../assets/icons/heart.png"),
+        label: sessions.length === 1 ? "Workout" : "Workouts",
+        wide: "Workout details",
+      }),
+    );
+  if (entry?.status === "saved")
+    tools.push(
+      tool("ratings", {
+        icon: require("../../assets/icons/neutral.png"),
+        label: "Ratings",
+        wide: "Morning ratings",
+      }),
+    );
   return (
-    <View style={{ marginTop: 4 }}>
-      <StoryStep
-        label="MORNING"
-        detail={checkInTime(checkIn.entry)}
-        color={c.easier}
-      >
-        <CheckInStory checkIn={checkIn} />
-      </StoryStep>
-      <StoryStep
-        label="TRAINING"
-        detail={
-          workouts ? workouts + (workouts === 1 ? " workout" : " workouts") : ""
-        }
-        color={c.accentText}
-        last={!showNext}
-      >
-        {training}
-      </StoryStep>
-      {showNext && (
-        <NextMorning day={day} checkIn={checkIn.entry} known={next} />
+    <View style={[dailyCard.report, { borderTopColor: c.easier }]}>
+      <View style={{ gap: 4 }}>
+        <Text style={[dailyCard.kicker, { color: c.easier }]}>
+          DÉJÀ VU · THIS DAY
+        </Text>
+        <Text accessibilityRole="header" style={dailyCard.title}>
+          {dayTitle(day.workouts)}
+        </Text>
+      </View>
+      <View>
+        <StoryStep label="Morning" detail={checkInTime(entry)} color={c.easier}>
+          <Morning checkIn={checkIn} />
+        </StoryStep>
+        <StoryStep
+          label="Training"
+          detail={
+            sessions.length <= 3
+              ? sessions.map(({ start }) => clock.format(start)).join(" · ")
+              : undefined
+          }
+          color={c.accentText}
+          last={!showNext}
+        >
+          <Training
+            sessions={day.workouts}
+            ratings={ratings}
+            asking={open !== "workouts"}
+          />
+        </StoryStep>
+        {showNext && <NextMorning day={day} checkIn={entry} known={next} />}
+      </View>
+      {action}
+      {tools.length > 0 && <ReportTools tools={tools} />}
+      {open === "workouts" && details}
+      {open === "ratings" && entry?.status === "saved" && (
+        <RatingGrid scores={entry.scores} />
       )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  step: { flexDirection: "row", gap: 12 },
-  rail: { width: 14, alignItems: "center" },
-  node: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    marginTop: 3,
-    backgroundColor: c.panel,
-  },
-  line: { flex: 1, width: 2, marginTop: 2, backgroundColor: c.tileEdge },
-  body: { flex: 1, gap: 8 },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  label: { fontSize: 11, letterSpacing: 1.2, fontWeight: "700" },
-  detail: { color: c.muted, fontSize: 13, lineHeight: 18 },
-  next: { flexDirection: "row", flexWrap: "wrap", columnGap: 28, rowGap: 8 },
-  value: {
-    color: c.text,
-    fontSize: 18,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
-  },
-  change: { color: c.muted, fontSize: 13, fontWeight: "600" },
+  prose: { color: c.text, fontSize: 16, lineHeight: 24 },
+  note: { fontSize: 15, lineHeight: 21 },
+  small: { color: c.muted, fontSize: 13, lineHeight: 18 },
 });

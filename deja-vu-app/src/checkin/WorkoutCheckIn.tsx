@@ -91,7 +91,14 @@ function WorkoutNote({ note }: { note: string }) {
   );
 }
 
-export function WorkoutCheckIn({ session }: { session: Session }) {
+export function WorkoutCheckIn({
+  session,
+  plain,
+}: {
+  session: Session;
+  /** Without the divider, for use below a sentence instead of inside a card. */
+  plain?: boolean;
+}) {
   const [entry, setEntry] = useState<Feedback | null>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
@@ -148,6 +155,7 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
     <>
       <WorkoutFeedback
         session={session}
+        plain={plain}
         entry={entry}
         busy={busy}
         error={error}
@@ -225,6 +233,7 @@ type Workout = Pick<Session, "activity" | "start">;
 /** Feedback row under a workout: prompt, skipped, saved ratings and note. */
 export function WorkoutFeedback({
   session,
+  plain,
   entry,
   busy,
   error,
@@ -233,6 +242,7 @@ export function WorkoutFeedback({
   onSkip,
 }: {
   session: Workout;
+  plain?: boolean;
   /** `undefined` while loading, `null` when no feedback was saved. */
   entry: Feedback | null | undefined;
   busy: boolean;
@@ -250,7 +260,9 @@ export function WorkoutFeedback({
     );
   if (entry === undefined)
     return (
-      <View style={[s.wrap, { minHeight: 44, justifyContent: "center" }]}>
+      <View
+        style={[!plain && s.wrap, { minHeight: 44, justifyContent: "center" }]}
+      >
         <Skeleton loading variant="line" label="Loading workout feedback">
           {null}
         </Skeleton>
@@ -261,7 +273,7 @@ export function WorkoutFeedback({
   const legacy = saved && "feeling" in entry ? entry : rating?.legacy;
   const label = session.activity + " " + timestamp.format(session.start);
   return (
-    <View style={s.wrap}>
+    <View style={!plain && s.wrap}>
       {rating ? (
         <Pressable
           accessibilityRole="button"
@@ -325,8 +337,19 @@ export function WorkoutFeedback({
           </Pressable>
         </View>
       ) : (
-        <View style={s.row}>
-          <Text style={s.prompt}>How did it feel?</Text>
+        <View>
+          <View style={s.row}>
+            <Text style={s.prompt}>How did it feel?</Text>
+            <Pressable
+              disabled={busy}
+              style={s.skip}
+              accessibilityRole="button"
+              accessibilityLabel={"Skip check-in for " + label}
+              onPress={onSkip}
+            >
+              <Text style={s.muted}>Skip</Text>
+            </Pressable>
+          </View>
           <View style={s.quick}>
             {satisfactions.map((option) => (
               <Pressable
@@ -341,18 +364,9 @@ export function WorkoutFeedback({
                   pressed && { opacity: 0.6 },
                 ]}
               >
-                <Face rating={option} size={26} />
+                <Face rating={option} size={24} />
               </Pressable>
             ))}
-            <Pressable
-              disabled={busy}
-              style={s.action}
-              accessibilityRole="button"
-              accessibilityLabel={"Skip check-in for " + label}
-              onPress={onSkip}
-            >
-              <Text style={s.muted}>Skip</Text>
-            </Pressable>
           </View>
         </View>
       )}
@@ -555,12 +569,21 @@ const s = StyleSheet.create({
     rowGap: 4,
   },
   prompt: { fontSize: 15, fontWeight: "600", color: c.text },
-  quick: { flexDirection: "row", alignItems: "center", gap: 2 },
+  skip: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: "center",
+    alignItems: "flex-end",
+  },
+  quick: { flexDirection: "row", gap: 8, marginBottom: 4 },
   quickFace: {
-    width: 44,
+    flex: 1,
     height: 44,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: c.tileEdge,
   },
   row: {
     flexDirection: "row",
