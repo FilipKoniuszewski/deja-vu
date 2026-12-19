@@ -13,7 +13,7 @@ The morning view should answer “Have I felt like this before? What did I do, a
 
 ## From today's context to historical outcomes
 
-Solid arrows show the core flow, which is implemented up to the AI narrative. Dotted arrows show optional or planned features. Physiological matching and statistics stay on the phone. [Semantic recall](../adr/0021-morning-note-embeddings.md) requires separate consent. The BFF relays permitted evidence and stores only pairing and usage records ([ADR 0018](../adr/0018-sqlite-and-semantic-recall.md), [ADR 0019](../adr/0019-private-ai-reports.md)).
+Solid arrows show the core flow, which is implemented up to the AI narrative. Dotted arrows show optional or planned features. Semantic recall is implemented as an optional step. Physiological matching and statistics stay on the phone. [Semantic recall](../adr/0021-morning-note-embeddings.md) uses the same **Share data with AI** choice as reports. The BFF relays permitted evidence and stores only pairing and usage records ([ADR 0018](../adr/0018-sqlite-and-semantic-recall.md), [ADR 0019](../adr/0019-private-ai-reports.md)).
 
 ```mermaid
 flowchart TD
@@ -36,7 +36,7 @@ flowchart TD
     Follow --> Stats["Calculate counts, changes and missing observations in code"]
     Stats --> Local["Local summary"]
     Stats --> Gate{"AI reports permitted?"}
-    Notes -.->|Separate note permission| Gate
+    Notes -->|Included with AI sharing| Gate
     History[("iPhone SQLite · report versions, feedback and sync state")]
   end
 
@@ -52,7 +52,7 @@ flowchart TD
   Supported -->|Yes| Narrative["AI narrative with View local summary"]
   Narrative -.-> History
 
-  subgraph Optional["Semantic recall · Separate opt-in"]
+  subgraph Optional["Semantic recall · Covered by AI sharing"]
     Notes -.->|Eligible morning text only| Embed["BFF · OpenAI text-embedding-3-large"]
     History -.->|Pending revisions| Embed
     Embed -.->|Vectors and opaque IDs via BFF| Index[("Qdrant Cloud · Déjà Vu")]
@@ -102,7 +102,7 @@ After a short night, an athlete opens the morning report. The app finds comparab
 
 Each horizon displays its own sample count. Missing workout data cannot establish rest. Missing follow-up measurements stay visible as gaps. If coverage is too sparse, omit the comparison. These observations describe the athlete's history without attributing cause, predicting performance or prescribing a workout.
 
-## Planned storage and delivery
+## Storage and delivery
 
 Follow the [release plan](../plan/roadmap.md#release-plan) and [storage decision](../adr/0018-sqlite-and-semantic-recall.md).
 
@@ -112,6 +112,9 @@ flowchart LR
   BFF -->|Pairing and technical usage only| ServerDB[(Mac SQLite)]
   BFF --> Writer[OpenAI · Sol then GPT-5.4 mini]
   Writer --> BFF
+  BFF -->|Note text for embeddings| Embed[OpenAI · text-embedding-3-large]
+  Embed -->|Vectors with opaque IDs and revisions| Index[(Qdrant Cloud)]
+  Index -->|Candidate IDs| BFF
   Phone --> Local[Show local summary immediately]
   BFF --> Validate{Valid, current and permitted?}
   Validate -->|No| Local

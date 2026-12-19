@@ -210,12 +210,7 @@ flowchart TD
   Eligible -->|Yes| SessionsDaily[Score all workouts on paired training dates]
   SessionsDaily --> BaselineDaily[Compare each complete day with its previous 42 days]
   BaselineDaily -->|At least 12 complete training days| Context
-  BaselineDaily --> ByLoad[Group next-morning HRV pairs by load]
-  Counts -->|No recorded workouts| ByLoad
-  ByLoad -->|Two groups with at least three pairs each| CompareLoads[Use next-morning deviations if all groups have full coverage or ms for all groups]
-  CompareLoads -->|Tap group| PairedDates[Show mean change in ms, paired dates and readings]
   K --> Prior[Freeze each prior 28-day HRV mean with at least 14 valid nights]
-  Prior --> CompareLoads
   Prior --> RelativeDaily[Compare both readings against the same earlier mean]
   Pairs --> RelativeDaily
   RelativeDaily --> FactDaily[Collect eligible HRV readings, direction counts and baseline coverage]
@@ -292,7 +287,9 @@ flowchart TD
   Daily -->|No recorded workout| Separate[Keep a separate group]
   Separate --> LoadPairs[Pair HRV once per classified date]
   Relative --> LoadPairs
-  LoadPairs --> Chart
+  LoadPairs -->|+3 or +7 days| Chart
+  LoadPairs -->|Next day with two groups of at least three pairs| HrvByLoad[Compare next-morning HRV with prior 28-day means, or ms for all groups if any baseline is missing]
+  HrvByLoad -->|Tap group| PairedDates[Show mean change in ms, paired dates and readings]
   C --> L[Keep the first reason a session lacks intensity]
   L --> M[Keep diagnostic reasons internal]
   D --> E[Read saved satisfaction and difficulty by UUID]
@@ -412,7 +409,7 @@ flowchart LR
   Trial --> Mock[Verify six inputs offline]
 ```
 
-The [note trial](../experiments/ai/note-trial.md) ran separately from Daily. Paid fictional trials follow the [allowance](../../AGENTS.md#engineering).
+The [note trial](../experiments/ai/note-trial.md) ran separately from Daily.
 
 ## v6.0.3 · Mac pairing
 
@@ -585,7 +582,7 @@ flowchart TD
   Note -->|No| Base[Base report context]
   Note -->|Yes| Recall[Wait for sync and search within 10 seconds]
   Recall -->|No verified source or timeout| Base
-  Recall -->|Verified source| Day[Read that day on iPhone and eligible next-morning ratings]
+  Recall -->|Verified source| Day[Read that day's readings, workouts, feedback and eligible next-morning ratings on iPhone]
   Day --> Memory[One optional experience outside group totals]
   Memory --> Report[Existing writer and sentence verifier]
   Base --> Report
