@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { userEvent, within } from "storybook/test";
 import { DayMetrics } from "../HealthPanel";
@@ -28,9 +29,7 @@ export const Typical: Story = {};
 export const Averages: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(
-      canvas.getByRole("button", { name: /^Sleep / }),
-    );
+    await userEvent.click(canvas.getByRole("button", { name: /^Sleep / }));
   },
 };
 /** The sleep window is still open, so HRV is not compared yet. */
@@ -46,4 +45,12 @@ export const NoBaseline: Story = {
   args: {
     day: { ...day, baseline: { minutes: null, hrv: null, resting: null } },
   },
+};
+
+export const Narrow: Story = {
+  render: ({ day }) => (
+    <View style={{ width: 236 }}>
+      <DayMetrics day={{ ...day, minutes: 615, hrv: 101, resting: 54 }} />
+    </View>
+  ),
 };

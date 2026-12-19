@@ -1,3 +1,4 @@
+import { OpenReportDay } from "../ReportSourceLink";
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { userEvent, within } from "storybook/test";
 import type { MorningCheckInState } from "../../checkin/MorningCheckIn";
@@ -117,10 +118,57 @@ export const Sections: Story = {
       text: [
         "You slept less than usual and feel low on energy, but your motivation is high after a heavier week.",
         "Training\nOn days with two workouts, 5 of 7 rated sessions felt harder than expected. You were satisfied with 4 of those 5.",
-        "Recovery\nAfter days with two workouts, your HRV fell on 6 of 9 paired mornings and rose on 3 of 9.",
+        "Recovery\nAfter days with two workouts, your HRV fell on 4 of 6 paired mornings and rose on 2 of 6.",
         "Something familiar\nTue, 19 May 2026 · One experience\nYou noted heavy legs before a tempo run and rated it harder than expected. The next morning you felt more rested.",
       ].join("\n\n"),
       regenerate: () => {},
+    },
+  },
+};
+const paired = [
+  "2026-04-04",
+  "2026-04-11",
+  "2026-05-01",
+  "2026-05-08",
+  "2026-05-19",
+];
+export const FollowUps: Story = {
+  decorators: [
+    (Story) => (
+      <OpenReportDay.Provider value={() => {}}>
+        <Story />
+      </OpenReportDay.Provider>
+    ),
+  ],
+  args: {
+    ai: {
+      status: "ready",
+      text: [
+        "You felt low on energy after a shorter night.",
+        "Training\nYou rated 3 of 4 workouts harder than expected.",
+        "Recovery\n3 days later · HRV was higher on 4 of 5 single-workout days.\n7 days later · HRV was lower on 3 of 4 single-workout days.",
+        "Something familiar\nTue, 19 May 2026 · One experience\nYou mentioned tired legs before a short ride.",
+      ].join("\n\n"),
+      sources: {
+        Training: [
+          {
+            metric: "training",
+            days: ["2026-04-02", "2026-04-02", paired[1], paired[2]],
+          },
+        ],
+        Recovery: [
+          { metric: "hrv", horizon: 3, days: paired },
+          { metric: "hrv", horizon: 7, days: paired.slice(1) },
+        ],
+      },
+    },
+  },
+};
+export const MixedRecovery: Story = {
+  args: {
+    ai: {
+      status: "ready",
+      text: "You slept less than usual.\n\nRecovery\nYou felt more rested after 3 of 5 similar mornings.\n7 days later · Energy was lower on 2 of 4 multiple-workout days.",
     },
   },
 };

@@ -47,6 +47,7 @@ import {
   AppState,
   Platform,
   type ScrollView,
+  useWindowDimensions,
   Pressable,
   StyleSheet,
   Text,
@@ -499,7 +500,9 @@ function Vital({
   unit,
   change,
   first,
+  stacked,
 }: {
+  stacked: boolean;
   label: string;
   value: React.ReactNode | null;
   unit: string;
@@ -507,11 +510,11 @@ function Vital({
   first?: boolean;
 }) {
   return (
-    <View style={[s.vital, !first && s.vitalDivider]}>
-      <Text style={s.vitalLabel} numberOfLines={1}>
+    <View style={stacked ? s.vitalRow : [s.vital, !first && s.vitalDivider]}>
+      <Text style={[s.vitalLabel, stacked && { marginRight: "auto" }]}>
         {label}
       </Text>
-      <Text style={s.vitalValue} numberOfLines={1}>
+      <Text style={s.vitalValue}>
         {value ?? "—"}
         {value !== null && <Text style={s.unit}> {unit}</Text>}
       </Text>
@@ -530,6 +533,9 @@ export function DayMetrics({
   >;
 }) {
   const { minutes, hrv, resting, partial } = day;
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState<number>();
+  const stacked = width !== undefined && width < 285 * fontScale;
   const [showAverages, setShowAverages] = useState(false);
   const sleep = overviewComparison(minutes, day.baseline.minutes, "sleep");
   const variability = overviewComparison(
@@ -585,9 +591,15 @@ export function DayMetrics({
         accessibilityState={expandable ? { expanded: showAverages } : undefined}
         disabled={!expandable}
         onPress={() => setShowAverages(!showAverages)}
-        style={({ pressed }) => [s.vitals, pressed && { opacity: 0.8 }]}
+        onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+        style={({ pressed }) => [
+          s.vitals,
+          stacked && { flexDirection: "column", gap: 6 },
+          pressed && { opacity: 0.8 },
+        ]}
       >
         <Vital
+          stacked={stacked}
           first
           label="Sleep"
           // Small units keep long nights on one line in a third of the width.
@@ -604,12 +616,14 @@ export function DayMetrics({
           change={sleep?.difference ?? null}
         />
         <Vital
+          stacked={stacked}
           label="HRV"
           value={hrv === null ? null : String(hrv)}
           unit="ms"
           change={partial ? "Partial" : (variability?.difference ?? null)}
         />
         <Vital
+          stacked={stacked}
           label="Resting HR"
           value={resting === null ? null : String(resting)}
           unit="bpm"
@@ -1031,6 +1045,13 @@ const s = StyleSheet.create({
     paddingVertical: 12,
   },
   vital: { flex: 1, paddingHorizontal: 12, gap: 2 },
+  vitalRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: 8,
+    paddingHorizontal: 12,
+  },
   vitalDivider: { borderLeftWidth: 1, borderLeftColor: colors.tileEdge },
   vitalLabel: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   vitalValue: {
