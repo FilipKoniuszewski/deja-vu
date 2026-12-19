@@ -86,7 +86,7 @@ export default function App() {
         header={(day) => (
           <View style={s.row}>
             <Image
-              source={require("./assets/deja-vu.png")}
+              source={require("./assets/brand/pulse-loop-mark.png")}
               style={s.logo}
               resizeMode="contain"
               accessible
