@@ -487,7 +487,7 @@ flowchart TD
   Context --> Cache{Outcome for this snapshot in memory?}
   Cache -->|Yes| Remembered[Reuse the narrative, rejection or limit notice]
   Cache -->|No| Attempt{Today's automatic attempt unanswered or manual request?}
-  Attempt -->|No| Changed[Offer manual regeneration]
+  Attempt -->|No| Changed[Show latest saved version for today with time if available and offer manual update]
   Attempt -->|Yes| Marker[Save day, request ID and status in Keychain]
   Marker --> Private[HTTPS POST /v1/reports]
   Private -->|200 with current request ID, counts and permissions| Show[Show narrative with View local summary]

@@ -47,6 +47,12 @@ test("SQLite retains immutable versions across launches, isolates votes and dele
     db.close();
     db = new Database(path);
     const reopened = await openHistory(adapter(db));
+    expect(await reopened.latest(report.day)).toEqual({
+      id: "three",
+      savedAt: 3,
+      text: report.text,
+    });
+    expect(await reopened.latest("2026-03-18")).toBeUndefined();
     expect((await reopened.list()).map((r) => r.vote)).toEqual([
       "Dismiss",
       "Not useful",
@@ -60,7 +66,10 @@ test("SQLite retains immutable versions across launches, isolates votes and dele
     expect(await reopened.choice("one")).toBeUndefined();
     expect(await reopened.list(true)).toEqual([]);
     expect((await reopened.list()).length).toBe(2);
+    await reopened.remove("three");
+    expect((await reopened.latest(report.day)).id).toBe("two");
     await reopened.clear();
+    expect(await reopened.latest(report.day)).toBeUndefined();
     expect(await reopened.list()).toEqual([]);
     expect(await reopened.rate("three", "Useful")).toBe(false);
   } finally {

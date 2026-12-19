@@ -20,7 +20,7 @@ Show the [local summary](0011-daily-report.md) immediately and throughout genera
 
 Keep local content when offline, blocked by limits or missing [eligible evidence](0015-report-writing.md#fallback). Discard invalid or stale responses. After a check-in edit, offer manual regeneration. Follow the [generation and retry rules](../plan/roadmap.md#v60--private-reports).
 
-The [mobile session](../../deja-vu-app/src/recall/reportSession.ts) reuses the latest verified narrative in memory only for the same local day, evidence, selection and permissions. Discard in-flight work on navigation, backgrounding, edits or permission changes. Keep only the day, random request ID and retry status in a device-only Keychain entry for the current attempt. Reuse an unreachable attempt’s ID. After a response, require a manual request if the narrative is no longer available.
+The [mobile session](../../deja-vu-app/src/recall/reportSession.ts) reuses the latest verified narrative in memory only for the same local day, evidence, selection and permissions. Discard in-flight work on navigation, backgrounding, edits or permission changes. Keep only the day, random request ID and retry status in a device-only Keychain entry for the current attempt. Reuse an unreachable attempt’s ID. After a completed attempt and with current sharing permission, show the latest surviving version for the same local day from encrypted history if the snapshot is no longer cached. Label it with its save time. It may predate edits. Only an explicit update generates a replacement. Never substitute another day or resend on history failure.
 
 ### Consent and scope
 

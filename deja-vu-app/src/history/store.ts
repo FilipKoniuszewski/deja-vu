@@ -94,6 +94,15 @@ export async function openHistory(db: SQL) {
         if (!existing) throw Error("Report version conflict");
       }
     },
+    async latest(day: string) {
+      const [row] = await db.getAllAsync<
+        Pick<Version, "id" | "text" | "savedAt">
+      >(
+        "SELECT id,text,savedAt FROM reports WHERE day=? ORDER BY savedAt DESC,rowid DESC LIMIT 1",
+        day,
+      );
+      return row;
+    },
     list(useful = false, limit = 20) {
       return db.getAllAsync<SavedReport>(
         "SELECT id,day,savedAt,text,model,promptVersion,vote FROM reports WHERE (?=0 OR vote='Useful') ORDER BY day DESC,savedAt DESC,rowid DESC LIMIT ?",

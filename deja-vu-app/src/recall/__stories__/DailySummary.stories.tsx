@@ -135,3 +135,14 @@ export const UnsavedReport: Story = {
     },
   },
 };
+
+export const Restored: Story = {
+  args: {
+    ...Local.args,
+    ai: {
+      ...AIReport.args!.ai!,
+      status: "changed",
+      restoredAt: +new Date(2026, 5, 12, 8, 35),
+    },
+  },
+};

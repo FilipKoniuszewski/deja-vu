@@ -11,6 +11,7 @@ export type ReportView = {
   text?: string;
   versionId?: string;
   unsaved?: boolean;
+  restoredAt?: number;
   status: "loading" | "ready" | "changed" | "offline" | "rejected" | "limit";
 };
 type Send = (
@@ -77,7 +78,9 @@ export function createReportSession(
   vault: Vault,
   send: Send,
   uuid: () => string,
-  storage?: () => Promise<Pick<HistoryStore, "save">>,
+  storage?: () => Promise<
+    Pick<HistoryStore, "save"> & Partial<Pick<HistoryStore, "latest">>
+  >,
 ) {
   const origin = privateOrigin(address);
   let cache: { identity: string; view: ReportView } | undefined;
@@ -114,26 +117,51 @@ export function createReportSession(
       if (!consent.reports || stale()) return;
       const token = await vault.read(key);
       if (!token || !/^[a-f0-9]{64}$/.test(token) || stale()) return;
+      const saved = await vault.read(marker);
+      const previous: Attempt | null = saved ? JSON.parse(saved) : null;
+      const same = previous?.day === day;
+      const stopped = () => stale() || controller.signal.aborted;
+      if (stopped()) return;
+      async function fallback(
+        status: ReportView["status"],
+      ): Promise<ReportView | undefined> {
+        if (stopped()) return;
+        if (storage && same && consent.notes) {
+          const row = await storage()
+            .then((db) => db.latest?.(day))
+            .catch(() => undefined);
+          if (stopped()) return;
+          if (row)
+            return {
+              status,
+              text: row.text,
+              versionId: row.id,
+              restoredAt: row.savedAt,
+            };
+        }
+        return { status };
+      }
+      if (mode === "automatic" && same && previous.done && !cache) {
+        const restored = await fallback("changed");
+        if (restored?.text || stopped()) return restored;
+      }
       const data = await build(consent);
-      if (!data || stale() || controller.signal.aborted) return;
+      if (stopped()) return;
+      if (!data)
+        return same && previous.done ? await fallback("changed") : undefined;
       const identity = JSON.stringify([day, consent, data.identity]);
       if (mode === "automatic" && cache?.identity === identity)
         return cache.view;
-      // Reopening the same snapshot must preserve the outcome, even on fallback.
       function remember(view: ReportView) {
         cache = { identity, view };
         return view;
       }
-      const saved = await vault.read(marker);
-      const previous: Attempt | null = saved ? JSON.parse(saved) : null;
-      if (stale() || controller.signal.aborted) return;
-      const same = previous?.day === day;
       if (
         mode === "automatic" &&
         ((same && previous.done) ||
           (dispatched?.day === day && dispatched.identity !== identity))
       )
-        return { status: "changed" };
+        return await fallback("changed");
       const id = mode === "automatic" && same ? previous.id : uuid();
       const attempt = { day, id, done: mode === "manual" };
       await vault.save(marker, JSON.stringify(attempt));
@@ -207,9 +235,11 @@ export function createReportSession(
           consent: { ...consent, verification: true },
           context,
         }),
-      });
+      }).catch(() => null);
+      if (!response && !controller.signal.aborted)
+        return await fallback("offline");
       if (stale()) return;
-      if (controller.signal.aborted) return { status: "offline" };
+      if (!response || controller.signal.aborted) return { status: "offline" };
       if (response.status === 401) {
         await forget(vault, key);
         return;
@@ -217,12 +247,16 @@ export function createReportSession(
       // A response from the BFF ends automatic retries, even for a rejected draft.
       await vault.save(marker, JSON.stringify({ ...attempt, done: true }));
       if (stale() || controller.signal.aborted) return;
-      if (response.status === 429) return remember({ status: "limit" });
-      if (response.status !== 200) return remember({ status: "rejected" });
+      async function failure(status: "limit" | "rejected") {
+        const view = await fallback(status);
+        return view ? remember(view) : undefined;
+      }
+      if (response.status === 429) return await failure("limit");
+      if (response.status !== 200) return await failure("rejected");
       const body = await response.json().catch(() => null);
       const text = narrative(body, id, data.context);
       if (stale() || controller.signal.aborted) return;
-      if (!text) return remember({ status: "rejected" });
+      if (!text) return await failure("rejected");
       if (!storage) return remember({ status: "ready", text });
       const { model, promptVersion } =
         (body as { writer?: { model?: unknown; promptVersion?: unknown } })

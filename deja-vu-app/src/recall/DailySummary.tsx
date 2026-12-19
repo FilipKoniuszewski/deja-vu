@@ -1,3 +1,4 @@
+import { clock } from "../health/formatWorkout";
 import { DailyVote } from "../history/ReportHistory";
 import { useState } from "react";
 import {
@@ -20,7 +21,7 @@ function Observation({ title, body }: { title: string; body: string }) {
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
   const animate = useReportMotion();
-  const lines = 4;
+  const lines = 3;
   const content = body
     .split(/(\d+ of (?:the )?\d+(?: comparisons)?)/g)
     .map((part, i) =>
@@ -102,6 +103,8 @@ export function DailySummary({
   const [disclosed, disclose] = useState<string>();
   const expanded = !!ai?.text && disclosed === ai.text;
   const showLocal = !ai?.text || expanded;
+  const restored = ai?.restoredAt !== undefined;
+  const [today, ...history] = ai?.text?.split("\n\n") ?? [];
   const hasObservations = !!ai?.text || local;
   const [context, showContext] = useState(false);
   const metric = preview?.nextVsPrior
@@ -116,9 +119,11 @@ export function DailySummary({
   return (
     <View
       style={{
-        paddingTop: 6,
+        paddingTop: 14,
         paddingBottom:
-          preview?.averageHrv && !(context && preview.baseline) ? 6 : 20,
+          showLocal && preview?.averageHrv && !(context && preview.baseline)
+            ? 6
+            : 20,
         minHeight: loading ? Math.ceil(135 * fontScale) + 60 : undefined,
       }}
     >
@@ -131,22 +136,30 @@ export function DailySummary({
           {failed && (
             <Text style={s.note}>Couldn’t refresh. Tap Explore to retry.</Text>
           )}
-          {preview && (
-            <View style={hasObservations ? s.coverage : { gap: 4 }}>
-              <Text style={hasObservations ? s.caption : s.headline}>
-                {preview.headline}
-              </Text>
+          {preview && !hasObservations && (
+            <View style={{ gap: 6 }}>
+              <Text style={s.headline}>{preview.headline}</Text>
               {preview.workoutSummary && (
-                <Text style={hasObservations ? s.note : s.observation}>
-                  {preview.workoutSummary}
-                </Text>
+                <Text style={s.note}>{preview.workoutSummary}</Text>
               )}
             </View>
           )}
           {ai?.text && (
-            <View style={{ marginTop: 14, gap: 6 }}>
-              <Text style={s.caption}>AI report</Text>
-              <Text style={s.observation}>{ai.text}</Text>
+            <View style={{ gap: 14 }}>
+              <View style={{ gap: 6 }}>
+                <Text style={s.caption}>
+                  {restored
+                    ? "Saved today at " + clock.format(ai.restoredAt)
+                    : "Today"}
+                </Text>
+                <Text style={s.observation}>{today}</Text>
+              </View>
+              {!!history.length && (
+                <View style={s.memory}>
+                  <Text style={s.caption}>Looking back</Text>
+                  <Text style={s.observation}>{history.join("\n\n")}</Text>
+                </View>
+              )}
               {ai.versionId && (
                 <View style={{ marginTop: 4 }}>
                   <DailyVote key={ai.versionId} id={ai.versionId} />
@@ -157,7 +170,7 @@ export function DailySummary({
                   This report couldn’t be saved to history.
                 </Text>
               )}
-              {local && (
+              {(local || preview?.averageHrv) && (
                 <Pressable
                   style={s.action}
                   accessibilityRole="button"
@@ -176,7 +189,7 @@ export function DailySummary({
             </View>
           )}
           {showLocal && preview?.training && (
-            <View style={{ marginTop: 14 }}>
+            <View>
               <Observation title="Training" body={preview.training} />
             </View>
           )}
@@ -186,33 +199,46 @@ export function DailySummary({
             </View>
           )}
           {ai && ai.status !== "ready" && (
-            <View style={{ marginTop: 12 }}>
-              <Text accessibilityLiveRegion="polite" style={s.note}>
-                {
+            <View style={{ marginTop: 8 }}>
+              {(ai.status !== "changed" || !restored) && (
+                <Text accessibilityLiveRegion="polite" style={s.note}>
                   {
-                    loading: "Writing your AI report…",
-                    changed: "No current AI report for this view.",
-                    offline:
-                      "AI report unavailable. Showing your local summary.",
-                    rejected:
-                      "Couldn’t verify an AI report. Showing your local summary.",
-                    limit:
-                      "AI report limit reached. Showing your local summary.",
-                  }[ai.status]
-                }
-              </Text>
+                    {
+                      loading: "Writing your AI report…",
+                      changed: "No saved report for today.",
+                      offline: restored
+                        ? "Couldn’t update the report."
+                        : "AI report unavailable.",
+                      rejected: restored
+                        ? "Couldn’t verify an update."
+                        : "Couldn’t verify an AI report.",
+                      limit: "AI report limit reached.",
+                    }[ai.status]
+                  }
+                </Text>
+              )}
               {ai.status !== "loading" && ai.status !== "limit" && (
                 <Pressable
                   accessibilityRole="button"
                   style={s.action}
                   onPress={ai.regenerate}
                 >
-                  <Text style={s.actionText}>Regenerate AI report</Text>
+                  <Text style={s.actionText}>
+                    {restored ? "Update AI report" : "Generate AI report"}
+                  </Text>
                 </Pressable>
               )}
             </View>
           )}
-          {preview?.averageHrv && (
+          {hasObservations && preview && (
+            <View style={s.coverage}>
+              <Text style={s.note}>{preview.headline}</Text>
+              {preview.workoutSummary && (
+                <Text style={s.note}>{preview.workoutSummary}</Text>
+              )}
+            </View>
+          )}
+          {showLocal && preview?.averageHrv && (
             <>
               <Pressable
                 style={({ pressed }) => [
@@ -282,12 +308,19 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "baseline",
     flexWrap: "wrap",
+    marginTop: 14,
     columnGap: 12,
     rowGap: 2,
   },
   headline: { color: c.text, fontSize: 21, lineHeight: 27, fontWeight: "700" },
-  caption: { color: c.muted, fontSize: 14, lineHeight: 20, fontWeight: "600" },
-  observation: { fontSize: 16, lineHeight: 23, color: c.text },
+  caption: { color: c.easier, fontSize: 13, lineHeight: 19, fontWeight: "600" },
+  memory: {
+    borderLeftWidth: 2,
+    borderLeftColor: c.easier,
+    paddingLeft: 12,
+    gap: 5,
+  },
+  observation: { fontSize: 16, lineHeight: 24, color: c.text },
   reportValue: {
     fontSize: 17,
     fontWeight: "600",
@@ -303,5 +336,5 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
   },
   link: { color: c.text, fontWeight: "700", fontSize: 15 },
-  note: { color: c.muted, fontSize: 14, lineHeight: 20 },
+  note: { color: c.muted, fontSize: 13, lineHeight: 19 },
 });

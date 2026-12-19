@@ -302,3 +302,29 @@ test("recall runs only after consent and the automatic cache gate, with a safe f
     );
   }
 });
+
+test("reopen the last saved report today without dispatching, including after an edit or a restart", async () => {
+  const rows = [];
+  const { run, restart, vault, config, calls } = await setup(async () => ({
+    save: async (row) => rows.push(row),
+    latest: async (day) => rows.findLast((r) => r.day === day),
+  }));
+  await saveConsent(address, vault, { reports: true, notes: true });
+  config.reply = (id) => ({
+    ...answer(id),
+    writer: { model: "fictional", promptVersion: "V2" },
+  });
+  await run();
+  await run({ mode: "manual" });
+  const { id: versionId, savedAt: restoredAt } = rows[1];
+  const expected = { status: "changed", text: shown, versionId, restoredAt };
+  config.identity = "fresh measurements";
+  expect(await run()).toEqual(expected);
+  restart();
+  expect(await run({ build: async () => null })).toEqual(expected);
+  rows.pop();
+  expect((await run()).versionId).toBe(rows[0].id);
+  rows.pop();
+  expect(await run()).toEqual({ status: "changed" });
+  expect(calls).toHaveLength(2);
+});

@@ -73,12 +73,12 @@ export function subscribeDeletion(fn: () => void) {
 }
 export async function deleteReports(id?: string) {
   const db = await historyStore();
+  if (id === undefined) await db.clear();
+  else await db.remove(id);
   if (id === undefined || id === currentReport) {
     removed++;
     currentReport = undefined;
     deletions.forEach((fn) => fn());
   }
-  if (id === undefined) await db.clear();
-  else await db.remove(id);
   historyChanged();
 }
