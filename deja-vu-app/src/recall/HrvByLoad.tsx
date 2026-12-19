@@ -9,7 +9,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Skeleton } from "../Skeleton";
 import { colors as c, loadColors } from "../colors";
 import type { DailyPreview } from "./dailyReport";
 import { morningDate } from "./morningDifferences";
@@ -140,26 +139,6 @@ function Dates({
           Estimates on all {group.pairs.length} days
         </Text>
       )}
-    </View>
-  );
-}
-
-export function HrvByLoadSkeleton() {
-  const { fontScale } = useWindowDimensions();
-  return (
-    <View style={s.section}>
-      <View style={[s.toggle, { justifyContent: "center" }]}>
-        <View
-          style={{
-            minHeight: s.title.lineHeight * fontScale,
-            justifyContent: "center",
-          }}
-        >
-          <Skeleton loading variant="title" label="Comparing HRV by load">
-            {null}
-          </Skeleton>
-        </View>
-      </View>
     </View>
   );
 }

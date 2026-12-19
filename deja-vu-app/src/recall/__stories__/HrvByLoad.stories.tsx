@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { userEvent, within } from "storybook/test";
-import { HrvByLoad, HrvByLoadSkeleton } from "../HrvByLoad";
+import { HrvByLoad } from "../HrvByLoad";
 import { loadGroups } from "./fixtures";
 
 const meta = {
@@ -19,4 +19,3 @@ export const Expanded: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "HRV by load" }));
   },
 };
-export const Loading: Story = { render: () => <HrvByLoadSkeleton /> };
