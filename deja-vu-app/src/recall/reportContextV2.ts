@@ -1,3 +1,4 @@
+import { memories, type MemoryInputs } from "./memories";
 import { complete, eligibleMorning, type Entry } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
 import { reportContext, type ReportContextInput } from "./reportContext";
@@ -49,6 +50,7 @@ export function extendContext(
   build: (
     scores: ReadonlyMap<number, ReturnType<typeof ratings>>,
   ) => ReturnType<typeof reportContext>,
+  explore?: Pick<MemoryInputs, "matches" | "nextDay">,
 ) {
   if (consent.reports !== true || !input.matches.length) return null;
   const includeNotes = consent.notes === true;
@@ -151,7 +153,42 @@ export function extendContext(
     ];
   });
   if (sparse && !experiences.length) return null;
+  // Use Explore's selection on the same frozen matches. Send only the
+  // featured session, never a native identifier, timestamp or lookup map.
+  const sourceByDay = new Map(
+    [...localDates].map(([source, date]) => [date, source]),
+  );
+  const localMemories =
+    includeNotes && explore
+      ? memories({
+          ...explore,
+          sessions,
+          scores,
+          notes: new Map(
+            [...mornings].map(([date, entry]) => [date, entry.note]),
+          ),
+        }).map(({ match, morning, note: text, featured, energy, hrv }) => ({
+          source: sourceByDay.get(match.date)!,
+          sleepMinutes: match.minutes ?? null,
+          hrvMs: match.hrv ?? null,
+          ...(morning && { scores: morning }),
+          ...note({ note: text }, true),
+          ...(featured && {
+            workout: {
+              activity: featured.activity,
+              ...(featured.rating && {
+                difficulty: featured.rating.difficulty,
+                satisfaction: featured.rating.satisfaction,
+              }),
+              ...note(featured, true),
+            },
+          }),
+          energyChange: energy,
+          hrvChangeMs: hrv,
+        }))
+      : [];
   const context = {
+    ...(localMemories.length && { localMemories }),
     ...base,
     version: 2 as const,
     reference: {

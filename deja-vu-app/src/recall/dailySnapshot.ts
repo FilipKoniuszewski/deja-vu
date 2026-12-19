@@ -9,7 +9,11 @@ import { shiftDay } from "../health/dayNavigation";
 import { zoneRevision } from "../health/zoneStore";
 import type { RecentLoad } from "../health/recentLoad";
 import type { Consent } from "../pairing/privacy";
-import { dailyReportContext, type SavedSearch } from "./dailyReport";
+import {
+  dailyReportContext,
+  nextDayReport,
+  type SavedSearch,
+} from "./dailyReport";
 import { extendContext } from "./reportContextV2";
 import { savedRating, type SessionOutcome } from "./trainingSummary";
 
@@ -108,11 +112,18 @@ export async function dailySnapshot(
     { reference: day, matches: result.matches, entries, sessions },
     consent,
     () => base,
+    consent.notes
+      ? {
+          matches: result.matches,
+          nextDay: nextDayReport(entry, result, day.date),
+        }
+      : undefined,
   );
   if (!data) return null;
   // Identifiers stay local, including when two different match sets yield equal counts.
   return {
     context: data.context,
+    localDates: data.localDates,
     identity: JSON.stringify([
       today.status === "saved" ? today.updatedAt : "skip",
       [...data.localDates],

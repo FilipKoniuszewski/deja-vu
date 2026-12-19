@@ -26,7 +26,7 @@ export async function report(
     const { id, mode, day, context } = parsed.data;
     const sources = evidence(context);
     if (
-      !Array.from(sources.values()).some((s) => s.section === "today") ||
+      !Array.from(sources.values()).some((s) => s.section === "context") ||
       sources.size > 100
     )
       return fallback(422);
@@ -61,6 +61,12 @@ export async function report(
         similarMornings: context.similarMornings,
         writer: result.writer,
         ...result.kept,
+        // A single eligible day needs no model selection. Resolve its date only on the phone.
+        ...(result.kept.familiar.length > 0 && {
+          familiarSource:
+            result.source ??
+            (context.recalled ? "memory" : context.experiences[0]?.source),
+        }),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

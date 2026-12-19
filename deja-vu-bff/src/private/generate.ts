@@ -12,7 +12,7 @@ import {
 import type { Limits, Attempt } from "./limits";
 import type { PrivateStore } from "./store";
 import {
-  numberSentences,
+  draftEvidence,
   verifyPrompt,
   writePrompt,
   decisions,
@@ -83,8 +83,10 @@ export async function generate(
   }
   try {
     const first = await call(writer, model);
-    const items = first.text && current() ? numberSentences(first.text) : null;
-    const judge = items ? verifyPrompt(facts, items) : null;
+    const draft =
+      first.text && current() ? draftEvidence(first.text, facts) : null;
+    const items = draft?.items;
+    const judge = draft ? verifyPrompt(draft.facts, draft.items) : null;
     const blocked = store.settle(
       hold.hash,
       first.row,
@@ -98,22 +100,24 @@ export async function generate(
     );
     if (blocked) return { error: blocked } as const;
     if (!current()) return { error: "access" } as const;
-    if (!items || !judge) return reject(writer, "writer-output");
+    if (!draft || !items || !judge) return reject(writer, "writer-output");
     const second = await call(judge, verifier);
     store.settle(hold.hash, second.row);
     if (!current()) return { error: "access" } as const;
     const map = second.text ? decisions(second.text, items) : null;
-    const selected = map && selectSentences(items, map, facts);
+    const selected = map && selectSentences(items, map, draft.facts);
     if (!selected) return reject(judge, "verifier-output");
     for (const finding of selected.removed)
       store.recordFinding({
         promptVersion: judge.promptVersion,
         severity: "warning",
         ...finding,
+        section: finding.section === "context" ? "today" : "history",
       });
     if (!selected.usable) return reject(judge, "empty-section");
     return {
       kept: selected.kept,
+      source: draft.source,
       writer: { model, promptVersion: writer.promptVersion },
     } as const;
   } catch {

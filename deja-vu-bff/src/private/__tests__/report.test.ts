@@ -33,7 +33,7 @@ test("all six V2 inputs pass, without relaying instructions, private lookup maps
       for (const request of [
         writePrompt(evidence(parsed.context)),
         verifyPrompt(evidence(parsed.context), [
-          { id: "s1", section: "today", text: "Fictional." },
+          { id: "s1", section: "context", text: "Fictional." },
         ]),
       ]) {
         expect(request.input).not.toContain("LEAK");
@@ -149,8 +149,13 @@ test("invalid inputs consume no quota, rejected drafts never escape and revocati
 });
 
 const prose = {
-  today: ["You logged 6 h 5 min of sleep."],
-  history: ["You had 8 similar mornings.", "You logged 800 sessions."],
+  recovery: [],
+  familiar: [],
+  context: ["You logged 6 h 5 min of sleep."],
+  training: [
+    "You rated 5 of 8 hard workouts harder than expected.",
+    "You logged 800 sessions.",
+  ],
 };
 const supported = { verdict: "supported", reason: "none" };
 const valid = { sentences: { s1: supported, s2: supported, s3: supported } };
@@ -196,10 +201,12 @@ test("a single attempt pays for both stages and retains no draft, note or creden
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       id: f.id,
-      writer: { model: "gpt-6.2-sol", promptVersion: "C-prose-3" },
+      writer: { model: "gpt-6.2-sol", promptVersion: "C-sections-1" },
       similarMornings: 8,
-      today: prose.today,
-      history: [prose.history[0]],
+      recovery: [],
+      familiar: [],
+      context: prose.context,
+      training: [prose.training[0]],
     });
     expect(payloads.length).toBe(2);
     for (const raw of payloads) {
@@ -223,8 +230,8 @@ test("a single attempt pays for both stages and retains no draft, note or creden
       token,
       f.id,
       provider.key,
-      ...prose.today,
-      ...prose.history,
+      ...prose.context,
+      ...prose.training,
       f.context.reference.note!,
     ])
       expect(bytes.includes(value)).toBe(false);
@@ -341,4 +348,66 @@ test("recalled facts require a current morning note and cannot alter match count
       consent: { ...base.consent, notes: false },
     }).success,
   ).toBe(false);
+});
+
+test("local memories require notes consent, distinct eligible sources and one chosen day", async () => {
+  const { draftEvidence, numericCheck } = await import("../structured");
+  const f = fixture("twoSessions", false);
+  const day = {
+    source: "m1",
+    sleepMinutes: 390,
+    hrvMs: 51,
+    hrvChangeMs: null,
+    energyChange: null,
+    workout: {
+      activity: "Running",
+      difficulty: "As expected",
+      satisfaction: "Satisfied",
+    },
+  };
+  const other = {
+    ...day,
+    source: "m2",
+    hrvMs: 88,
+    workout: { activity: "Cycling", note: "Other workout" },
+  };
+  const parse = (localMemories: unknown[], notes = true) =>
+    requestSchema.safeParse({
+      ...f,
+      consent: { ...f.consent, notes },
+      context: { ...f.context, localMemories },
+    });
+  expect(parse([day], false).success).toBe(false);
+  for (const rows of [
+    [day, day],
+    [{ ...day, source: "m9" }],
+    [{ ...day, date: "2026-03-01" }],
+    [{ ...day, energyChange: 0 }],
+    Array.from({ length: 6 }, (_, i) => ({ ...day, source: "m" + (i + 1) })),
+  ])
+    expect(parse(rows).success).toBe(false);
+  const result = parse([day, other]);
+  if (!result.success) throw result.error;
+  const facts = evidence(result.data.context);
+  const prompt = writePrompt(facts);
+  expect(prompt.input).toContain("Running");
+  expect(prompt.input).toContain("Other workout");
+  const draft = (familiarSource: string) =>
+    draftEvidence(
+      JSON.stringify({
+        context: ["You logged 6 h 5 min of sleep."],
+        training: [],
+        recovery: [],
+        familiarSource,
+        familiar: ["Your HRV was 88 ms on the day of the run."],
+      }),
+      facts,
+    );
+  expect(draft("none")).toBeNull();
+  expect(draft("m3")).toBeNull();
+  const selected = draft("m1")!;
+  expect(verifyPrompt(selected.facts, selected.items).input).not.toContain(
+    "Other workout",
+  );
+  expect(numericCheck(selected.items[1], selected.facts)).toBe(false);
 });

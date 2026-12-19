@@ -58,7 +58,7 @@ if (import.meta.main) {
           provider,
           token,
         );
-        const { today, history } = await result.json();
+        const { context, training, recovery, familiar } = await result.json();
         const usage = store.stats(0).usage;
         console.log(
           JSON.stringify({
@@ -67,8 +67,10 @@ if (import.meta.main) {
             status: result.status,
             ms: Math.round(performance.now() - start),
             nanoUsd: usage.costNanoUsd - before.costNanoUsd,
-            today,
-            history,
+            context,
+            training,
+            recovery,
+            familiar,
           }),
         );
         if (!result.ok) throw Error("Stop on incomplete report");

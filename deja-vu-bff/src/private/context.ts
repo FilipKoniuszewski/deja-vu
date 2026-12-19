@@ -157,6 +157,39 @@ const recalled = z
   })
   .strict()
   .refine((r) => r.workouts.length <= (r.recordedSessions ?? 0));
+const localMemory = z
+  .object({
+    source,
+    sleepMinutes: reading,
+    hrvMs: reading,
+    scores: scores.optional(),
+    note,
+    workout: z
+      .object({
+        activity: z.string().regex(/^[A-Za-z][A-Za-z ]{0,63}$/),
+        difficulty: z
+          .enum(["Easier than expected", "As expected", "Harder than expected"])
+          .optional(),
+        satisfaction: z
+          .enum(["Satisfied", "Neutral", "Disappointed"])
+          .optional(),
+        note,
+      })
+      .strict()
+      .refine((w) => !!w.difficulty === !!w.satisfaction)
+      .optional(),
+    energyChange: z.number().int().min(-4).max(4).nullable(),
+    hrvChangeMs: z.number().finite().nullable(),
+  })
+  .strict()
+  .refine((m) => {
+    if (!m.scores && (m.note || m.energyChange !== null)) return false;
+    if (m.scores && m.energyChange !== null) {
+      const next = m.scores.energy + m.energyChange;
+      if (next < 1 || next > 5) return false;
+    }
+    return !!(m.scores || m.workout?.difficulty || m.workout?.note);
+  });
 const context = z
   .object({
     version: z.literal(2),
@@ -224,6 +257,7 @@ const context = z
       .max(10)
       .transform(() => undefined),
     recalled: recalled.optional(),
+    localMemories: z.array(localMemory).min(1).max(5).optional(),
     experiences: z.array(experience).max(20),
   })
   .strict();
@@ -255,6 +289,15 @@ function consistent(c: Context, notes: boolean) {
     { length: c.similarMornings },
     (_, i) => "m" + (i + 1),
   );
+  if (
+    c.localMemories &&
+    (!notes ||
+      !unique(c.localMemories.map((m) => m.source)) ||
+      c.localMemories.some((m) => !matches.includes(m.source)) ||
+      c.localMemories.filter((m) => m.workout).length >
+        (c.recordedSessions ?? 0))
+  )
+    return false;
   const workouts = items.flatMap((e) => e.workouts);
   if (
     !notes &&

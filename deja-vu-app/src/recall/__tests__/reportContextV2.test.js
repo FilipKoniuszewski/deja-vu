@@ -149,3 +149,40 @@ test("a workout note without consent cannot qualify an otherwise empty report", 
   input.sessions[0].note = "   ";
   expect(build(input)).toBeNull();
 });
+
+test("Daily projects the same five Explore mornings, including rated workouts without notes", async () => {
+  const { extendContext } = await import("../reportContextV2");
+  const { memories } = await import("../memories");
+  const { outcomes } = await import("../outcomes");
+  const input = fictionalNotes();
+  const { matches, sessions, entries, history, reference } = input;
+  const nextDay = outcomes(matches, history, reference.date, 1);
+  const scores = new Map([...entries].map(([d, e]) => [d, e.scores]));
+  const notes = new Map([...entries].map(([d, e]) => [d, e.note]));
+  const expected = memories({ matches, sessions, scores, notes, nextDay });
+  const base = build(input);
+  const project = (consent) =>
+    extendContext(input, consent, () => base, { matches, nextDay }).context;
+  const result = project(enabled);
+  expect(result.localMemories).toHaveLength(5);
+  expect(
+    result.localMemories.map((m) => base.localDates.get(m.source)),
+  ).toEqual(expected.map((m) => m.match.date));
+  expect(
+    result.localMemories.some((m) => m.workout?.difficulty && !m.workout.note),
+  ).toBe(true);
+  expect(result.localMemories.map((m) => m.energyChange)).toEqual(
+    expected.map((m) => m.energy),
+  );
+  expect(result.localMemories.map((m) => m.hrvChangeMs)).toEqual(
+    expected.map((m) => m.hrv),
+  );
+  expect(JSON.stringify(result.localMemories)).not.toMatch(
+    /"date"|"id"|"start"|"updatedAt"/,
+  );
+  expect(result.training).toEqual(base.context.training);
+  expect(result.nextMorning).toEqual(base.context.nextMorning);
+  expect(
+    project({ reports: true, notes: false }).localMemories,
+  ).toBeUndefined();
+});

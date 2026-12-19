@@ -13,8 +13,10 @@ import { metrics, requestReport } from "../../openai";
 
 const e = facts("twoSessions", true, true);
 const draft = {
-  today: ["You noted that recovery felt slow."],
-  history: [
+  training: [],
+  familiar: [],
+  context: ["You noted that recovery felt slow."],
+  recovery: [
     "Your HRV rose on 3 of 6 paired mornings after single-workout days.",
     "Your HRV fell on 2 of 6 paired mornings after single-workout days.",
   ],
@@ -50,10 +52,10 @@ test("both stages send strict schemas and keep internal prompt versions off the 
 test("malformed drafts and partial or contradictory verdict maps fail closed", () => {
   for (const value of [
     null,
-    { ...draft, today: [] },
+    { ...draft, context: [] },
     { ...draft, extra: [] },
-    { ...draft, history: Array(8).fill("a") },
-    { ...draft, today: ["a\nb"] },
+    { ...draft, recovery: Array(8).fill("a") },
+    { ...draft, context: ["a\nb"] },
   ])
     expect(numberSentences(JSON.stringify(value))).toBeNull();
   const parse = (sentences: object) =>
@@ -73,8 +75,8 @@ test("malformed drafts and partial or contradictory verdict maps fail closed", (
 test("remove only failed sentences, avoid dangling references and retain both sections", () => {
   const result = selectSentences(items, { s1: ok, s2: bad, s3: ok }, e);
   expect(result?.kept).toEqual({
-    today: draft.today,
-    history: draft.history.slice(1),
+    ...draft,
+    recovery: draft.recovery.slice(1),
   });
   expect(result?.usable).toBe(true);
   expect(selectSentences(items, { s1: bad, s2: ok, s3: ok }, e)?.usable).toBe(
@@ -128,7 +130,26 @@ test("replay saved paired verification decisions against labels and Sol outputs"
       JSON.stringify({ sentences: checked.result }),
       row.result,
     )!;
-    const selected = selectSentences(row.result, results, evidence);
+    // Replay the archived two-section contract with its original, pooled
+    // historical facts. The live schema no longer accepts this grouping.
+    const bucket = (s: string) =>
+      s === "today" || s === "context"
+        ? ("context" as const)
+        : ("training" as const);
+    const pooled = new Map(
+      [...evidence].map(([id, f]) => [
+        id,
+        { ...f, section: bucket(f.section) },
+      ]),
+    );
+    const selected = selectSentences(
+      row.result.map((s: { id: string; section: string; text: string }) => ({
+        ...s,
+        section: bucket(s.section),
+      })),
+      results,
+      pooled,
+    );
     expect(selected?.removed).toEqual([]);
     expect(selected?.usable).toBe(true);
   }
@@ -143,4 +164,50 @@ test("replay saved paired verification decisions against labels and Sol outputs"
         row.model,
       ).estimatedUsd,
     ).toBeCloseTo(row.usage.estimatedUsd, 10);
+});
+
+test("each section needs its own evidence even when the verifier accepts every sentence", () => {
+  const draft = numberSentences(
+    JSON.stringify({
+      context: ["You slept 6 h 5 min."],
+      training: ["You rated 5 of 8 hard workouts harder than expected."],
+      recovery: ["Your HRV rose on 5 of 8 paired mornings."],
+      familiar: ["You noted fatigue before cycling."],
+    }),
+  )!;
+  const selected = selectSentences(
+    draft,
+    { s1: ok, s2: ok, s3: ok, s4: ok },
+    e,
+  );
+  expect(selected?.kept.training).toHaveLength(1);
+  expect(selected?.kept.recovery).toEqual([]);
+  expect(selected?.kept.familiar).toEqual([]);
+  expect(selected?.usable).toBe(true);
+  expect(JSON.parse(writePrompt(e).input)).not.toHaveProperty("m1.c1");
+  expect(
+    numberSentences(
+      JSON.stringify({
+        context: ["Today."],
+        training: [],
+        recovery: [],
+        familiar: [],
+      }),
+    ),
+  ).toBeNull();
+});
+
+test("a sparse report can use one matched day without claiming a pattern", () => {
+  const sparse = facts("oneMemory", true);
+  expect(sparse.get("m1.c1")?.section).toBe("familiar");
+  expect(sparse.get("m1.w1")?.section).toBe("familiar");
+  const items = numberSentences(
+    JSON.stringify({
+      context: ["You slept 6 h 5 min."],
+      training: [],
+      recovery: [],
+      familiar: ["On one earlier day you recorded a ride."],
+    }),
+  )!;
+  expect(selectSentences(items, { s1: ok, s2: ok }, sparse)?.usable).toBe(true);
 });

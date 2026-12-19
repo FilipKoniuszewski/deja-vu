@@ -1,7 +1,8 @@
 import type { Context } from "./context";
 
 type Evidence = {
-  section: "today" | "history";
+  section: "context" | "training" | "recovery" | "familiar" | "background";
+  candidate?: string;
   fact: string;
   note?: string;
   detail?: string;
@@ -14,7 +15,7 @@ export function evidence(c: Context) {
   const sources: Sources = new Map();
   const r = c.reference;
   const today = (id: string, fact: string, note?: string) =>
-    sources.set(id, { section: "today", fact, note });
+    sources.set(id, { section: "context", fact, note });
   if (r.sleepMinutes != null) {
     const mins = Math.round(r.sleepMinutes);
     today(
@@ -67,10 +68,25 @@ export function evidence(c: Context) {
         " load points over the previous 7 days",
     );
 
-  function past(id: string, fact: string, detail?: string, note?: string) {
-    sources.set(id, { section: "history", fact, detail, note });
+  function past(
+    section: Evidence["section"],
+    id: string,
+    fact: string,
+    detail?: string,
+    note?: string,
+  ) {
+    sources.set(id, {
+      section,
+      fact,
+      detail,
+      note,
+      ...(section === "familiar" &&
+        c.localMemories &&
+        c.recalled && { candidate: "memory" }),
+    });
   }
   past(
+    "background",
     "matches",
     c.similarMornings === 1
       ? "1 similar morning"
@@ -90,11 +106,13 @@ export function evidence(c: Context) {
       ? " (intensity partly estimated)"
       : "";
     past(
+      "training",
       "difficulty",
       harder + " of " + sample + caveat + " felt harder than expected",
     );
     if (harder > 0)
       past(
+        "training",
         "overlap",
         t.harderAndSatisfied +
           " of " +
@@ -126,6 +144,7 @@ export function evidence(c: Context) {
   ) {
     if (k)
       past(
+        "recovery",
         id,
         summary +
           " on " +
@@ -179,7 +198,14 @@ export function evidence(c: Context) {
         " stayed the same",
     );
   }
+  // Sparse V2 snapshots may have just an individual experience. Keep its
+  // check-ins and sessions together and never combine them with a recall.
+  const single =
+    !c.localMemories && !c.recalled && !t && !n.hrv && !n.ratings.length
+      ? c.experiences[0]
+      : undefined;
   for (const e of c.experiences) {
+    const section = e === single ? "familiar" : "background";
     for (const [role, entry] of [
       ["morning", e.morning],
       ["following morning", e.nextMorning],
@@ -189,6 +215,7 @@ export function evidence(c: Context) {
       const description = "that " + role;
       if (entry.note)
         past(
+          section,
           id,
           "your note from " + description,
           "Check-in " +
@@ -199,6 +226,7 @@ export function evidence(c: Context) {
         );
       else
         past(
+          section,
           id,
           "energy at " + entry.scoresOutOfFive.energy + "/5 on " + description,
         );
@@ -212,12 +240,48 @@ export function evidence(c: Context) {
           w.satisfaction!.toLowerCase()
         : "";
       past(
+        section,
         e.source + "." + w.source,
         w.note ? "your note about " + fact : fact + rating,
         rating || undefined,
         w.note,
       );
     }
+  }
+  for (const m of c.localMemories ?? []) {
+    const add = (suffix: string, fact: string, note?: string) =>
+      sources.set("local." + m.source + suffix, {
+        section: "familiar",
+        candidate: m.source,
+        fact,
+        note,
+      });
+    const parts = [
+      m.sleepMinutes !== null && Math.round(m.sleepMinutes) + " min sleep",
+      m.hrvMs !== null && Math.round(m.hrvMs) + " ms HRV",
+      m.scores && "energy " + m.scores.energy + "/5",
+      m.scores && "soreness " + m.scores.soreness + "/5",
+      m.scores && "rested " + m.scores.rested + "/5",
+      m.scores && "motivation " + m.scores.motivation + "/5",
+    ].filter(Boolean);
+    add("", ["One earlier matched morning", ...parts].join(", "), m.note);
+    const w = m.workout;
+    if (w)
+      add(
+        ".workout",
+        "One recorded session that day: " +
+          w.activity +
+          (w.difficulty
+            ? " (" + w.difficulty + ", " + w.satisfaction + ")"
+            : ""),
+        w.note,
+      );
+    const changes = [
+      m.energyChange !== null &&
+        "energy changed by " + m.energyChange + " points",
+      m.hrvChangeMs !== null && "HRV changed by " + m.hrvChangeMs + " ms",
+    ].filter(Boolean);
+    if (changes.length) add(".next", "Next morning: " + changes.join(", "));
   }
   const memory = c.recalled;
   if (memory) {
@@ -233,6 +297,7 @@ export function evidence(c: Context) {
         Math.round(memory.restingBpm) + " bpm resting heart rate",
     ].filter(Boolean);
     past(
+      "familiar",
       "memory",
       "One earlier morning recalled by note, separate from group counts. " +
         [ratings(memory.scores), ...readings].join(", "),
@@ -241,6 +306,7 @@ export function evidence(c: Context) {
     );
     memory.workouts.forEach((w, i) =>
       past(
+        "familiar",
         "memory.workout" + i,
         "On that recalled day you recorded " +
           w.activity +
@@ -251,6 +317,7 @@ export function evidence(c: Context) {
     );
     if (memory.nextScores)
       past(
+        "familiar",
         "memory.next",
         "Morning after that recalled day: " + ratings(memory.nextScores),
       );

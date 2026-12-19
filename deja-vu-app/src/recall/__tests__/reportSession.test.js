@@ -328,3 +328,58 @@ test("reopen the last saved report today without dispatching, including after an
   expect(await run()).toEqual({ status: "changed" });
   expect(calls).toHaveLength(2);
 });
+
+test("sectioned reports keep their headings across restart and omit empty sections", async () => {
+  const { reportSections } = await import("../reportSections");
+  let saved;
+  const { run, restart, vault, config, calls } = await setup(async () => ({
+    save: async (row) => {
+      saved = row;
+    },
+    latest: async () => saved,
+  }));
+  await saveConsent(address, vault, { reports: true, notes: true });
+  config.reply = (id) => ({
+    id,
+    similarMornings: 8,
+    context: today,
+    training: history,
+    recovery: [],
+    familiar: [],
+    writer: { model: "fictional", promptVersion: "C-sections-1" },
+  });
+  const result = await run();
+  expect(reportSections(result.text)).toEqual({
+    context: today[0],
+    sections: [{ title: "Training", body: history[0] }],
+  });
+  expect(reportSections(shown).sections).toEqual([
+    { title: "Looking back", body: history[0] },
+  ]);
+  restart();
+  expect((await run()).text).toBe(result.text);
+  expect(calls).toHaveLength(1);
+});
+
+test("reject mixed, empty or ungrounded report sections", async () => {
+  for (const bad of [
+    { today },
+    { training: [] },
+    { training: ["a\nb"] },
+    { recovery: null },
+    { familiar: ["An unrelated day."] },
+    { context: ["a", "b"] },
+  ]) {
+    const { run, config } = await setup();
+    config.reply = (id) => ({
+      id,
+      similarMornings: 8,
+      context: today,
+      training: history,
+      recovery: [],
+      familiar: [],
+      ...bad,
+    });
+    expect(await run()).toEqual({ status: "rejected" });
+  }
+});

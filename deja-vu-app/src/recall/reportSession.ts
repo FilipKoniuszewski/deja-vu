@@ -1,3 +1,4 @@
+import { reportText } from "./reportSections";
 import type { HistoryStore } from "../history/store";
 import { forget, type Vault } from "../pairing/client";
 import { privateOrigin, tokenKey } from "../pairing/origin";
@@ -6,7 +7,11 @@ import { localDay } from "../checkin/morning";
 import type { ReportContextV2 } from "./reportContextV2";
 
 type Mode = "automatic" | "manual";
-type Input = { context: ReportContextV2; identity: string };
+type Input = {
+  context: ReportContextV2;
+  identity: string;
+  localDates?: ReadonlyMap<string, number>;
+};
 export type ReportView = {
   text?: string;
   versionId?: string;
@@ -36,42 +41,12 @@ type Run = {
     note: string,
     exchange: (body: object) => Promise<unknown>,
     signal: AbortSignal,
-  ) => Promise<ReportContextV2["recalled"]>;
+  ) => Promise<
+    | (NonNullable<ReportContextV2["recalled"]> & { localDate: number })
+    | undefined
+  >;
   loading: () => void;
 };
-
-// The authenticated BFF verifies claims. Reject a mismatched or malformed
-// envelope before associating the narrative with the local snapshot.
-function narrative(raw: unknown, id: string, context: ReportContextV2) {
-  const data = raw as {
-    id?: unknown;
-    similarMornings?: unknown;
-    today?: unknown;
-    history?: unknown;
-  };
-  if (data?.id !== id || data.similarMornings !== context.similarMornings)
-    return;
-  const { today, history } = data;
-  if (
-    !Array.isArray(today) ||
-    !Array.isArray(history) ||
-    !today.length ||
-    !history.length ||
-    today.length + history.length > 8
-  )
-    return;
-  if (
-    [...today, ...history].some(
-      (s) =>
-        typeof s !== "string" ||
-        !s.trim() ||
-        s.length > 500 ||
-        /[\r\n]/.test(s),
-    )
-  )
-    return;
-  return today.join(" ") + "\n\n" + history.join(" ");
-}
 
 export function createReportSession(
   address: string,
@@ -171,6 +146,7 @@ export function createReportSession(
       loading();
       const note = data.context.reference.note;
       let context = data.context;
+      const dates = new Map(data.localDates);
       if (recall && consent.notes && note) {
         const child = new AbortController();
         const abort = () => child.abort();
@@ -207,8 +183,18 @@ export function createReportSession(
             recall(note, exchange, child.signal),
             interrupted,
           ]);
-          if (recalled && !child.signal.aborted)
-            context = { ...data.context, recalled };
+          if (recalled && !child.signal.aborted) {
+            const { localDate, ...memory } = recalled;
+            dates.set("memory", localDate);
+            const localMemories = data.context.localMemories?.filter(
+              (m) => dates.get(m.source) !== localDate,
+            );
+            context = {
+              ...data.context,
+              recalled: memory,
+              localMemories: localMemories?.length ? localMemories : undefined,
+            };
+          }
         } catch {
           /* The ordinary report remains available without the index. */
         } finally {
@@ -254,7 +240,7 @@ export function createReportSession(
       if (response.status === 429) return await failure("limit");
       if (response.status !== 200) return await failure("rejected");
       const body = await response.json().catch(() => null);
-      const text = narrative(body, id, data.context);
+      const text = reportText(body, id, context, dates, date);
       if (stale() || controller.signal.aborted) return;
       if (!text) return await failure("rejected");
       if (!storage) return remember({ status: "ready", text });

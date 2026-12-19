@@ -4,21 +4,25 @@ import type { Match } from "./morningDifferences";
 import type { Outcomes } from "./outcomes";
 import type { SessionOutcome } from "./trainingSummary";
 
-export type MemoryInputs = {
+type Session = Pick<
+  SessionOutcome,
+  "id" | "activity" | "start" | "rating" | "note"
+>;
+export type MemoryInputs<T extends Session = SessionOutcome> = {
   matches: readonly Match[];
-  sessions: readonly SessionOutcome[];
+  sessions: readonly T[];
   nextDay: Outcomes;
   scores?: ReadonlyMap<number, Scores>;
   notes?: ReadonlyMap<number, string>;
 };
 
-export function memories({
+export function memories<T extends Session = SessionOutcome>({
   matches,
   sessions,
   nextDay,
   scores,
   notes,
-}: MemoryInputs) {
+}: MemoryInputs<T>) {
   const unique = [...new Map(sessions.map((s) => [s.id, s])).values()].sort(
     (a, b) => a.start - b.start,
   );

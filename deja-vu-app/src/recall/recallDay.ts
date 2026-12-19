@@ -43,7 +43,7 @@ export async function recallDay(
     signal,
   );
   if (!source || stale()) return;
-  return experience(
+  const recalled = await experience(
     source,
     day.date,
     {
@@ -77,4 +77,6 @@ export async function recallDay(
     },
     signal,
   );
+  if (!recalled || stale()) return;
+  return { ...recalled, localDate: source.date };
 }

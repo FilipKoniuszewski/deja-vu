@@ -1,0 +1,123 @@
+import type { ReportContextV2 } from "./reportContextV2";
+
+const headings = {
+  training: "Training",
+  recovery: "Recovery",
+  familiar: "Something familiar",
+} as const;
+const keys = Object.keys(headings) as (keyof typeof headings)[];
+
+function sentences(value: unknown, max: number): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= max &&
+    value.every(
+      (s) =>
+        typeof s === "string" &&
+        s.trim() &&
+        s.length <= 500 &&
+        !/[\r\n]/.test(s),
+    )
+  );
+}
+
+const memoryDate = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+// Render the local date once, so changing time zone cannot shift a saved memory.
+// The writer cannot supply a heading or date line because sentences exclude newlines.
+// History can display the exact saved text without a schema migration.
+export function reportText(
+  raw: unknown,
+  id: string,
+  facts: ReportContextV2,
+  dates: ReadonlyMap<string, number>,
+  reference: number,
+) {
+  if (!raw || typeof raw !== "object") return;
+  const data = raw as Record<string, unknown>;
+  if (data.id !== id || data.similarMornings !== facts.similarMornings) return;
+  if ("today" in data || "history" in data) {
+    if (["context", "familiarSource", ...keys].some((k) => k in data)) return;
+    const { today, history } = data;
+    if (
+      sentences(today, 8) &&
+      sentences(history, 8) &&
+      today.length &&
+      history.length &&
+      today.length + history.length <= 8
+    )
+      return today.join(" ") + "\n\n" + history.join(" ");
+    return;
+  }
+  if (!sentences(data.context, 1) || data.context.length !== 1) return;
+  const recovery =
+    !!facts.nextMorning.hrv || facts.nextMorning.ratings.length > 0;
+  const available = {
+    training: !!facts.training,
+    recovery,
+    familiar:
+      !!facts.recalled ||
+      !!facts.localMemories?.length ||
+      (!facts.training && !recovery && facts.experiences.length > 0),
+  };
+  const paragraphs = [data.context[0]];
+  for (const key of keys) {
+    const lines = data[key];
+    if (!sentences(lines, 2)) return;
+    if (!lines.length) {
+      if (key === "familiar" && data.familiarSource !== undefined) return;
+      continue;
+    }
+    if (!available[key]) return;
+    if (key === "familiar") {
+      const source = data.familiarSource;
+      if (typeof source !== "string") return;
+      const eligible =
+        source === "memory"
+          ? !!facts.recalled
+          : facts.localMemories?.length
+            ? facts.localMemories.some((m) => m.source === source)
+            : !facts.recalled && facts.experiences[0]?.source === source;
+      const date = dates.get(source);
+      if (
+        !eligible ||
+        date === undefined ||
+        !Number.isFinite(date) ||
+        date !== new Date(date).setHours(0, 0, 0, 0) ||
+        date >= new Date(reference).setHours(0, 0, 0, 0)
+      )
+        return;
+      paragraphs.push(
+        [
+          headings[key],
+          memoryDate.format(date) + " · One experience",
+          lines.join(" "),
+        ].join("\n"),
+      );
+    } else paragraphs.push(headings[key] + "\n" + lines.join(" "));
+  }
+  if (paragraphs.length > 1) return paragraphs.join("\n\n");
+}
+
+export function reportSections(text: string) {
+  const [context, ...past] = text.split("\n\n");
+  const sections = past.map((paragraph) => {
+    const key = keys.find((k) => paragraph.startsWith(headings[k] + "\n"));
+    if (!key) return { title: "Looking back", body: paragraph };
+    const body = paragraph.slice(headings[key].length + 1);
+    const split = body.indexOf("\n");
+    if (key === "familiar" && split > 0)
+      return {
+        title: headings[key],
+        detail: body.slice(0, split),
+        body: body.slice(split + 1),
+      };
+    return { title: headings[key], body };
+  });
+  return { context, sections };
+}

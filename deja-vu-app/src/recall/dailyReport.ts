@@ -210,7 +210,11 @@ export async function dailyTraining(
   };
 }
 
-function nextDayReport(entry: SavedSearch, result: Result, reference: number) {
+export function nextDayReport(
+  entry: SavedSearch,
+  result: Result,
+  reference: number,
+) {
   const history = reportHistory(entry.search.history);
   return outcomes(result.matches, history, reference, 1);
 }

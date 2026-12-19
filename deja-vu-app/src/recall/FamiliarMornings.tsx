@@ -8,7 +8,7 @@ import { morningDate, type Match } from "./morningDifferences";
 import { memories, type MemoryInputs } from "./memories";
 import { band, type SessionOutcome } from "./trainingSummary";
 
-type Memory = ReturnType<typeof memories>[number];
+type Memory = ReturnType<typeof memories<SessionOutcome>>[number];
 const signed = (n: number) => (n > 0 ? "+" : "") + n;
 
 function Session({

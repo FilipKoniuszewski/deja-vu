@@ -269,6 +269,11 @@ subjectAltName=IP:127.0.0.1
         send: async (_url, init) => {
           calls++;
           outbound = init;
+          const prompt = JSON.parse(String(init.body)).input;
+          if (calls === 1) {
+            expect(prompt).toContain("Local ride");
+            expect(prompt).not.toContain("Duplicate");
+          } else expect(prompt).not.toContain("Local ride");
           return Response.json({
             status: "completed",
             model: JSON.parse(String(init.body)).model,
@@ -282,8 +287,15 @@ subjectAltName=IP:127.0.0.1
                     text: JSON.stringify(
                       calls === 1
                         ? {
-                            today: ["You logged 6 h 5 min of sleep."],
-                            history: [
+                            recovery: [
+                              "Your HRV rose on 3 of 6 paired mornings after single-workout days.",
+                            ],
+                            familiarSource: "memory",
+                            familiar: [
+                              "On one earlier morning you described difficulty getting started after work.",
+                            ],
+                            context: ["You logged 6 h 5 min of sleep."],
+                            training: [
                               "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
                               "You rode 900 km.",
                             ],
@@ -292,6 +304,8 @@ subjectAltName=IP:127.0.0.1
                             sentences: {
                               s1: { verdict: "supported", reason: "none" },
                               s2: { verdict: "supported", reason: "none" },
+                              s4: { verdict: "supported", reason: "none" },
+                              s5: { verdict: "supported", reason: "none" },
                               s3: {
                                 verdict: "contradicted",
                                 reason: "incorrect_number",
@@ -379,6 +393,7 @@ subjectAltName=IP:127.0.0.1
               }),
             ).toEqual({ index: 0 });
             return {
+              localDate: +new Date(2025, 2, 30),
               note: previous,
               scores: { rested: 3, energy: 2, motivation: 1, soreness: 2 },
               sleepMinutes: null,
@@ -390,12 +405,33 @@ subjectAltName=IP:127.0.0.1
           },
           build: async () => ({
             identity: "fixture",
-            context: payload.context,
+            localDates: new Map([
+              ["m1", +new Date(2025, 2, 30)],
+              ["m2", +new Date(2025, 2, 28)],
+            ]),
+            context: {
+              ...payload.context,
+              localMemories: ["Duplicate", "Local ride"].map((note, i) => ({
+                source: "m" + (i + 1),
+                sleepMinutes: 400,
+                hrvMs: 50,
+                energyChange: null,
+                hrvChangeMs: null,
+                workout: { activity: "Cycling", note },
+              })),
+            },
           }),
         });
       const first = await run();
       expect(first?.status).toBe("ready");
-      expect(first?.text).toContain("5 of 8 rated hard workouts");
+      expect(first?.text).toContain(
+        "Training\nYou found 5 of 8 rated hard workouts",
+      );
+      expect(first?.text).toContain("Recovery\nYour HRV rose");
+      expect(first?.text).toContain(
+        "Something familiar\nSun, 30 Mar 2025 · One experience\nOn one earlier morning",
+      );
+      expect(first?.text).not.toContain("900 km");
       expect(cacheControl).toEqual(["no-store", "no-store", "no-store"]);
       expect(String(outbound?.body)).toContain("Znów trudno");
       expect(await run()).toEqual(first);
