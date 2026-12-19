@@ -43,7 +43,9 @@ const array = {
 // Do not forward background notes that cannot support a report section.
 function reportFacts(facts: Facts) {
   return Object.fromEntries(
-    [...facts].filter(([, value]) => value.section !== "background"),
+    [...facts]
+      .filter(([, value]) => value.section !== "background")
+      .map(([id, { observation, ...value }]) => [id, value]),
   );
 }
 
@@ -260,6 +262,27 @@ function quantities(text: string) {
   ].map((m) => m[0].replace(/\s/g, ""));
 }
 export function numericCheck(item: Sentence, facts: Facts) {
+  // Check the short comparison format against one metric, even when
+  // another metric in the same window happens to have the requested pair.
+  if (item.section === "day3" || item.section === "day7") {
+    const claim = item.text.match(
+      /^(?:Your )?(HRV|energy|motivation|soreness|feeling rested) was (higher|lower|unchanged) (?:on|in) (\d+) (?:out )?of (\d+)\b/i,
+    );
+    if (claim) {
+      const [, name, direction, count, total] = claim;
+      const key = name.toLowerCase().replace("feeling rested", "rested");
+      const observation = facts.get(item.section + "." + key)?.observation;
+      if (!observation) return false;
+      const { higher, lower, unchanged } = observation;
+      const expected = { higher, lower, unchanged };
+      if (
+        Number(total) !== higher + lower + unchanged ||
+        Number(count) !==
+          expected[direction.toLowerCase() as keyof typeof expected]
+      )
+        return false;
+    }
+  }
   const allowed = new Set<string>();
   const pairs = new Set<string>();
   let available = false;

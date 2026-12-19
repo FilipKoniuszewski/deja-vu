@@ -1,6 +1,10 @@
 import type { Context } from "./context";
 
 type Evidence = {
+  observation?: Pick<
+    NonNullable<Context["followUps"]>[number]["observations"][number],
+    "higher" | "lower" | "unchanged"
+  >;
   section:
     | "context"
     | "training"
@@ -158,10 +162,15 @@ export function evidence(c: Context) {
         o.lower + " of " + total + " lower",
         o.unchanged + " of " + total + " unchanged",
       ];
-      past(
+      sources.set(section + "." + o.metric, {
         section,
-        section + "." + o.metric,
-        metric +
+        observation: {
+          higher: o.higher,
+          lower: o.lower,
+          unchanged: o.unchanged,
+        },
+        fact:
+          metric +
           " " +
           f.horizon +
           " days later compared with the matched morning, " +
@@ -173,7 +182,7 @@ export function evidence(c: Context) {
           f.possible +
           " eligible days: " +
           counts.join(", "),
-      );
+      });
     }
   }
   const heart = n.hrv;

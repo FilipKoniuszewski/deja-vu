@@ -9,7 +9,7 @@ import {
 } from "../../../../deja-vu-app/scripts/reportNotes";
 import { requestSchema } from "../context";
 import { evidence } from "../writer";
-import { writePrompt, verifyPrompt } from "../structured";
+import { numericCheck, writePrompt, verifyPrompt } from "../structured";
 import { verifier } from "../generate";
 import { localDay, reportLimits } from "../limits";
 import { openStore } from "../store";
@@ -467,4 +467,46 @@ test("later recovery facts cannot borrow a denominator, horizon or consent", asy
   expect(
     draftEvidence(JSON.stringify({ ...valid, day7: undefined }), facts),
   ).toBeNull();
+});
+
+test("follow-up counts must fit the named metric and direction even if the verifier agrees", () => {
+  const input = fixture("twoSessions", false);
+  const { context } = requestSchema.parse({
+    ...input,
+    consent: { ...input.consent, notes: true },
+    context: {
+      ...input.context,
+      followUps: [
+        {
+          horizon: 3,
+          group: "All matched days",
+          possible: 6,
+          observations: [
+            {
+              metric: "hrv",
+              higher: 4,
+              lower: 2,
+              unchanged: 0,
+              estimated: false,
+            },
+            {
+              metric: "energy",
+              higher: 1,
+              lower: 3,
+              unchanged: 0,
+              estimated: false,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const facts = evidence(context);
+  const check = (text: string) =>
+    numericCheck({ id: "s1", section: "day3", text }, facts);
+  expect(check("HRV was higher on 4 of 6 matched days.")).toBe(true);
+  expect(check("Energy was lower on 3 of 4 matched days.")).toBe(true);
+  expect(check("HRV was lower on 3 of 4 matched days.")).toBe(false);
+  expect(check("HRV was lower on 4 of 6 matched days.")).toBe(false);
+  expect(check("Soreness was higher on 4 of 6 matched days.")).toBe(false);
 });
