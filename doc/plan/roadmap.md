@@ -16,7 +16,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
-| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.3b verification trial complete |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.3c paired comparison complete |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
@@ -74,7 +74,8 @@ Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedic
 - **v6.2.2** · Verified on 19 December 2026. The [Mac probe](../../README.md#check-qdrant-cloud-on-the-mac) wrote two synthetic vectors to an isolated Qdrant Cloud collection, retrieved the expected nearest match and removed the collection. Confirmed zero collections afterward. Defer personal collection dimensions until model selection.
 - **v6.2.3** · [Fictional benchmark](../experiments/ai/embeddings.md) completed 19 December 2026. Ollama `qwen3-embedding:0.6b` found 6/16 targets in the first three vs 13/16 for OpenAI `text-embedding-3-large`. Both confused opposites.
 - **v6.2.3a** · [Larger local model comparison](../experiments/ai/embeddings-4b.md) completed 19 December 2026. On fresh cases raw 4B reached 14/16 in the first three, instructed 4B reached 15/16 and OpenAI reached 16/16. The instruction check was secondary.
-- **v6.2.3b** · [Local semantic verification](../experiments/ai/semantic-verification.md) tested on 19 December 2026. A disposable cloud collection returned 12/16 targets in five candidates. Five verdicts and single choice returned false memories on 3/8 and 7/8 absent cases respectively. Neither passed. Model choice remains open.
+- **v6.2.3b** · [Local semantic verification](../experiments/ai/semantic-verification.md) tested on 19 December 2026. A disposable cloud collection returned 12/16 targets in five candidates. Five verdicts and single choice returned false memories on 3/8 and 7/8 absent cases respectively. Neither passed.
+- **v6.2.3c** · [GPT-5.4 mini comparison](../experiments/ai/semantic-mini.md) completed 19 December 2026 on the same fictional queries. Mini selected 12/16 with local instructed Qwen3 4B and 16/16 with OpenAI large. Both declined 8/8 controls. Model choice and personal transfer scope remain open.
 
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 

@@ -9,7 +9,7 @@ export async function shortlist(request: ReturnType<typeof cloudClient>, vectors
   const name = "deja_vu_probe_" + crypto.randomUUID();
   const points = vectors.slice(0, memories.length).map(vector => ({ id: crypto.randomUUID(), vector }));
   const ids = new Map<string, number>(points.map(({ id }, index) => [id, index]));
-  const created = await request("PUT", name, { vectors: { size: 2560, distance: "Cosine" } });
+  const created = await request("PUT", name, { vectors: { size: vectors[0].length, distance: "Cosine" } });
   if (created !== true) throw Error("Probe creation unconfirmed");
   try {
     await request("PUT", name + "/points?wait=true", { points });
@@ -56,8 +56,29 @@ export function selectOne(indices: number[], content: string) {
   return { selected: best === "none" ? null : indices[labels.indexOf(best)] };
 }
 
-async function verify(port: number, current: string, indices: number[], single: boolean) {
+const decisionSchema = {
+  type: "object", required: labels, additionalProperties: false,
+  properties: Object.fromEntries(labels.map(key => [key, { type: "string", enum: verdict.options }])),
+};
+
+function comparisonInput(current: string, indices: number[]) {
   const past = Object.fromEntries(labels.map((label, i) => [label, memories[indices[i]]]));
+  return JSON.stringify({ current, past });
+}
+
+export function miniPrompt(index: number, indices: number[]) {
+  return {
+    instructions: system,
+    input: comparisonInput(trials[index].query, indices),
+    promptVersion: "fictional-memory-v1",
+    format: {
+      type: "json_schema" as const, name: "memory_verdicts", strict: true as const,
+      schema: decisionSchema,
+    },
+  };
+}
+
+async function verify(port: number, current: string, indices: number[], single: boolean) {
   const response = await fetch(`http://127.0.0.1:${port}/api/chat`, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(60000),
     headers: { "Content-Type": "application/json" },
@@ -66,15 +87,12 @@ async function verify(port: number, current: string, indices: number[], single: 
       options: { temperature: 0, seed: 42, num_predict: 128 },
       messages: [
         { role: "system", content: single ? chooseOne : system },
-        { role: "user", content: JSON.stringify({ current, past }) },
+        { role: "user", content: comparisonInput(current, indices) },
       ],
       format: single ? {
         type: "object", required: ["best"], additionalProperties: false,
         properties: { best: { type: "string", enum: choice.shape.best.options } },
-      } : {
-        type: "object", required: labels, additionalProperties: false,
-        properties: Object.fromEntries(labels.map(key => [key, { type: "string", enum: verdict.options }])),
-      },
+      } : decisionSchema,
     }),
   });
   if (!response.ok) throw Error("Local verification failed");

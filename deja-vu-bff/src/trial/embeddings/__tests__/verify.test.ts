@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { select, selectOne, shortlist } from "../verify";
+import { miniPrompt, select, selectOne, shortlist } from "../verify";
 import { memories, trials } from "../verificationCases";
 import * as original from "../cases";
 import * as fresh from "../fresh";
@@ -45,4 +45,14 @@ test("single choice must refer to a returned candidate or explicitly abstain", (
   expect(selectOne(indices, '{"best":"D"}').selected).toBe(0);
   expect(selectOne(indices, '{"best":"none"}').selected).toBeNull();
   expect(() => selectOne(indices, '{"best":"Z"}')).toThrow();
+});
+
+test("mini sees only the current note and ordered candidate texts", () => {
+  const prompt = miniPrompt(0, indices);
+  expect(JSON.parse(prompt.input)).toEqual({
+    current: trials[0].query,
+    past: { A: memories[4], B: memories[3], C: memories[10], D: memories[0], E: memories[9] },
+  });
+  expect(prompt.format.strict).toBe(true);
+  expect(prompt.format.schema.required).toEqual(["A", "B", "C", "D", "E"]);
 });
