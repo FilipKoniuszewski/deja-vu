@@ -111,3 +111,25 @@ export const SettingsNavigation: Story = {
     await screen.findByRole("button", { name: "Settings" });
   },
 };
+
+/** Chart selection belongs to Trends. Daily keeps the original morning. */
+export const ReturnFromTrends: Story = {
+  beforeEach: () => resetStore(),
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("tab", { name: "Trends" }, { timeout: 15000 }),
+    );
+    const chart = await screen.findByLabelText("HRV trend");
+    const { left, top } = chart.getBoundingClientRect();
+    await userEvent.pointer({
+      target: chart,
+      coords: { clientX: left + 10, clientY: top + 20 },
+      keys: "[MouseLeft]",
+    });
+    await screen.findByText("6 Jun 2026");
+    await userEvent.click(screen.getByRole("tab", { name: "Daily" }));
+    await screen.findByRole("button", { name: "Skip and show the report" });
+    await userEvent.click(screen.getByRole("tab", { name: "Trends" }));
+    await screen.findByText("12 Jun 2026");
+  },
+};

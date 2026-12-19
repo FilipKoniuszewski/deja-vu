@@ -80,6 +80,7 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
           ? "So far today"
           : null;
   function selectAt(x: number) {
+    if (!Number.isFinite(x) || width <= 0) return;
     const i = Math.min(
       days.length - 1,
       Math.max(0, Math.floor((x / width) * days.length)),
@@ -167,7 +168,13 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
                 ].date,
               )
             }
-            onPress={(e) => selectAt(e.nativeEvent.locationX)}
+            onPress={({ nativeEvent }) => {
+              // Web clicks use offsetX. The chart drawing ignores pointer events.
+              const event = nativeEvent as typeof nativeEvent & {
+                offsetX?: number;
+              };
+              selectAt(event.locationX ?? event.offsetX);
+            }}
             onTouchStart={({ nativeEvent: e }) => {
               origin.current = { x: e.pageX, y: e.pageY };
             }}
