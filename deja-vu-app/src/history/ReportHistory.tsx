@@ -1,5 +1,14 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  AccessibilityInfo,
+  Alert,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useReportMotion } from "../recall/ReportControls";
 import { colors as c } from "../colors";
 import { Skeleton } from "../Skeleton";
 import { Chevron } from "../Chevron";
@@ -32,6 +41,28 @@ function Action({
     >
       <Text style={[s.link, danger && s.danger]}>{title}</Text>
     </Pressable>
+  );
+}
+
+function VoteIcon({ value }: { value: Vote }) {
+  if (value !== "Dismiss")
+    return (
+      <Image
+        accessible={false}
+        source={require("../../assets/icons/thumb.png")}
+        style={[s.thumb, value === "Not useful" && s.down]}
+      />
+    );
+  return (
+    <View accessible={false}>
+      <View style={s.cross} />
+      <View
+        style={[
+          s.cross,
+          { position: "absolute", transform: [{ rotate: "-45deg" }] },
+        ]}
+      />
+    </View>
   );
 }
 
@@ -85,26 +116,7 @@ export function VoteRow({
                 (pressed || busy) && s.dim,
               ]}
             >
-              {value === "Dismiss" ? (
-                <View accessible={false}>
-                  <View style={s.cross} />
-                  <View
-                    style={[
-                      s.cross,
-                      {
-                        position: "absolute",
-                        transform: [{ rotate: "-45deg" }],
-                      },
-                    ]}
-                  />
-                </View>
-              ) : (
-                <Image
-                  accessible={false}
-                  source={require("../../assets/icons/thumb.png")}
-                  style={[s.thumb, value === "Not useful" && s.down]}
-                />
-              )}
+              <VoteIcon value={value} />
             </Pressable>
           ))}
         </View>
@@ -126,6 +138,84 @@ async function rate(id: string, value: Vote) {
   historyChanged();
 }
 
+/** Asks once below today's report. A vote is final, so a short thank-you replaces the question and then leaves. */
+export function QuickVote({
+  vote,
+  choose,
+}: {
+  vote: Vote | null;
+  choose: (value: Vote) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [thanked, setThanked] = useState(false);
+  const animate = useRef(() => {});
+  animate.current = useReportMotion();
+  useEffect(() => {
+    if (!thanked) return;
+    AccessibilityInfo.announceForAccessibility("Thanks, noted");
+    const timer = setTimeout(() => {
+      animate.current();
+      setThanked(false);
+    }, 2200);
+    return () => clearTimeout(timer);
+  }, [thanked]);
+  async function submit(value: Vote) {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await choose(value);
+      // A dismissal is not feedback, so the row leaves without a thank-you.
+      if (value === "Dismiss") animate.current();
+      else setThanked(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (vote && !busy && !thanked) return null;
+  return (
+    <View>
+      <View style={s.quick}>
+        <Text style={s.voteLabel}>
+          {thanked ? "Thanks, noted" : "Was this useful?"}
+        </Text>
+        {!thanked &&
+          (["Useful", "Not useful", "Dismiss"] as const).map((value) => (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              accessibilityLabel={value}
+              accessibilityHint={
+                value === "Dismiss"
+                  ? "Hide without rating this report"
+                  : undefined
+              }
+              disabled={busy}
+              onPress={() => void submit(value)}
+              style={({ pressed }) => [
+                s.voteButton,
+                (pressed || busy) && s.dim,
+              ]}
+            >
+              <VoteIcon value={value} />
+            </Pressable>
+          ))}
+      </View>
+      {failed && (
+        <Text
+          accessibilityRole="alert"
+          style={[s.danger, { textAlign: "center" }]}
+        >
+          Couldn’t save feedback. Try again.
+        </Text>
+      )}
+    </View>
+  );
+}
+
 export function DailyVote({ id }: { id: string }) {
   const rev = useRevision();
   const [vote, setVote] = useState<Vote | null>();
@@ -144,7 +234,7 @@ export function DailyVote({ id }: { id: string }) {
     };
   }, [id, rev]);
   if (vote === undefined) return null;
-  return <VoteRow vote={vote} choose={(value) => rate(id, value)} />;
+  return <QuickVote vote={vote} choose={(value) => rate(id, value)} />;
 }
 
 type Props = {
@@ -323,7 +413,14 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
   },
   voteLabel: { color: c.muted, fontSize: 13, lineHeight: 19, flexShrink: 1 },
-  icons: { flexDirection: "row" },
+  icons: { flexDirection: "row", marginRight: -14 },
+  quick: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+    columnGap: 4,
+  },
   voteButton: {
     width: 44,
     height: 44,

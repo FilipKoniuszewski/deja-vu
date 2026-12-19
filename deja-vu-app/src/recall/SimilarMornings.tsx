@@ -1,10 +1,11 @@
+import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
 import { useDailyAI } from "./useDailyAI";
 import type { Snapshot } from "./dailySnapshot";
 import { DailySummary } from "./DailySummary";
+import { checkInTool, ReportTools } from "./ReportTools";
 import { useReportMotion } from "./ReportControls";
 import {
-  CheckInLine,
   CheckInPrompt,
   type MorningCheckInState,
 } from "../checkin/MorningCheckIn";
@@ -616,7 +617,7 @@ export function SearchUnavailable({
   );
 }
 
-/** Opens the similar mornings sheet. Today it closes the morning report; earlier dates show it alone. */
+/** Main action of today's report and of an earlier day. Opens the similar mornings sheet. */
 export function SearchAction({
   today,
   busy,
@@ -643,15 +644,12 @@ export function SearchAction({
             : "Opens the report and matching dates"
       }
       onPress={onPress}
-      style={({ pressed }) => [
-        today ? s.reportAction : s.historyAction,
-        pressed && { opacity: 0.7 },
-      ]}
+      style={({ pressed }) => [s.reportAction, pressed && { opacity: 0.7 }]}
     >
-      <Text style={today ? s.reportActionText : s.sectionTitle}>
+      <Text style={s.reportActionText}>
         {today ? "Explore similar mornings" : "Find mornings like this one"}
       </Text>
-      <Chevron direction="right" color={today ? c.background : undefined} />
+      <Chevron direction="right" color={c.background} />
     </Pressable>
   );
 }
@@ -669,10 +667,9 @@ export function MorningReportCard({
   checkIn,
   unavailable,
   onSearch,
-}: Parameters<typeof DailySummary>[0] & {
+}: Omit<Parameters<typeof DailySummary>[0], "action"> & {
   date: number;
   busy: boolean;
-  checkIn?: MorningCheckInState;
   /** Why mornings cannot be compared yet. Replaces the report and search. */
   unavailable?: React.ReactNode;
   onSearch: () => void;
@@ -695,16 +692,11 @@ export function MorningReportCard({
     setCollapsed(!collapsed);
   }
   return (
-    <View style={s.daily}>
+    <View style={dailyCard.report}>
       <View style={s.heroTop}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={s.kicker}>DÉJÀ VU · MORNING REPORT</Text>
-          {!gate && !collapsed && !!count && (
-            <Text accessibilityRole="header" style={s.heroTitle}>
-              You’ve been here before
-            </Text>
-          )}
-        </View>
+        <Text style={[dailyCard.kicker, { flex: 1 }]}>
+          DÉJÀ VU · MORNING REPORT
+        </Text>
         {!!ai?.text && (
           <Image
             accessible
@@ -726,6 +718,11 @@ export function MorningReportCard({
           </Pressable>
         )}
       </View>
+      {!gate && !collapsed && !!count && (
+        <Text accessibilityRole="header" style={[dailyCard.title, s.heroTitle]}>
+          You’ve been here before
+        </Text>
+      )}
       {gate === "loading" ? (
         <Skeleton loading variant="report" label="Loading morning check-in">
           {null}
@@ -775,16 +772,26 @@ export function MorningReportCard({
               )}
             </View>
           ) : null}
-          {unavailable ?? (
-            <DailySummary preview={preview} failed={failed} ai={ai} />
-          )}
-          {checkIn && <CheckInLine checkIn={checkIn} />}
-          {!unavailable && (
-            <SearchAction
-              today
-              busy={busy}
+          {unavailable ? (
+            <>
+              {unavailable}
+              {checkIn && <ReportTools tools={[checkInTool(checkIn)]} />}
+              {!!checkIn?.error && <Text style={s.note}>{checkIn.error}</Text>}
+            </>
+          ) : (
+            <DailySummary
+              preview={preview}
               failed={failed}
-              onPress={onSearch}
+              ai={ai}
+              checkIn={checkIn}
+              action={
+                <SearchAction
+                  today
+                  busy={busy}
+                  failed={failed}
+                  onPress={onSearch}
+                />
+              }
             />
           )}
         </>
@@ -974,24 +981,14 @@ export function DayComparison({
 }
 
 const s = StyleSheet.create({
-  daily: {
-    backgroundColor: c.background,
-    borderRadius: 20,
-    padding: 18,
-    gap: 16,
-    borderWidth: 1,
-    borderColor: c.tileEdge,
-    borderTopWidth: 3,
-    borderTopColor: c.accent,
+  heroTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 28,
   },
-  heroTop: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  kicker: {
-    color: c.accentText,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    fontWeight: "700",
-  },
-  heroTitle: { color: c.text, fontSize: 21, lineHeight: 27, fontWeight: "700" },
+  // Sits close under the kicker row despite the card gap.
+  heroTitle: { marginTop: -14 },
   collapse: {
     width: 28,
     height: 28,
@@ -1018,23 +1015,6 @@ const s = StyleSheet.create({
   compactLine: { flexDirection: "row", alignItems: "center", gap: 10 },
   showReport: { color: c.easier, fontSize: 14, fontWeight: "600" },
   reportActionText: { color: c.background, fontSize: 16, fontWeight: "700" },
-  sectionTitle: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: "600",
-    color: c.text,
-  },
-  historyAction: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: c.tileEdge,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    minHeight: 52,
-    marginTop: 4,
-  },
   reportAction: {
     flexDirection: "row",
     alignItems: "center",

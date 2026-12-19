@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { useState } from "react";
-import { HistoryView } from "../ReportHistory";
-import type { SavedReport } from "../store";
+import { HistoryView, QuickVote } from "../ReportHistory";
+import type { SavedReport, Vote } from "../store";
 const sample: SavedReport = {
   id: "a",
   day: "2026-03-17",
@@ -52,5 +52,26 @@ export const Feedback: StoryObj<typeof Preview> = {
         canvas.getAllByRole("button", { name }).at(-1),
       ).toBeVisible();
     }
+  },
+};
+
+function DailyQuestion() {
+  const [vote, setVote] = useState<Vote | null>(null);
+  return <QuickVote vote={vote} choose={async (value) => setVote(value)} />;
+}
+/** Below today's report, a vote turns into a thank-you that leaves on its own. */
+export const DailyFeedback: StoryObj<typeof Preview> = {
+  render: () => <DailyQuestion />,
+};
+export const DailyFeedbackLeaves: StoryObj<typeof Preview> = {
+  render: () => <DailyQuestion />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Useful" }));
+    await canvas.findByText("Thanks, noted");
+    await waitFor(
+      () => expect(canvas.queryByText(/Thanks|useful/i)).toBeNull(),
+      { timeout: 4000 },
+    );
   },
 };

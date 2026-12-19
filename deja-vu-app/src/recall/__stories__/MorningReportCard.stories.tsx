@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { userEvent, within } from "storybook/test";
 import type { MorningCheckInState } from "../../checkin/MorningCheckIn";
 import type { Entry } from "../../checkin/morning";
-import { MorningReportCard } from "../SimilarMornings";
+import { MorningReportCard, SearchUnavailable } from "../SimilarMornings";
 
 const preview = {
   headline: "8 similar mornings",
@@ -86,6 +86,22 @@ export const Saved: Story = {
     },
   },
 };
+/** The AI sections read as one timeline, like an earlier day. */
+export const Sections: Story = {
+  args: {
+    date: +new Date(2026, 5, 9),
+    ai: {
+      status: "ready",
+      text: [
+        "You slept less than usual and feel low on energy, but your motivation is high after a heavier week.",
+        "Training\nOn days with two workouts, 5 of 7 rated sessions felt harder than expected. You were satisfied with 4 of those 5.",
+        "Recovery\nAfter days with two workouts, your HRV fell on 6 of 9 paired mornings and rose on 3 of 9.",
+        "Something familiar\nTue, 19 May 2026 · One experience\nYou noted heavy legs before a tempo run and rated it harder than expected. The next morning you felt more rested.",
+      ].join("\n\n"),
+      regenerate: () => {},
+    },
+  },
+};
 /** The subtle chevron folds the report into one line. */
 export const Collapsed: Story = {
   args: { date: +new Date(2026, 5, 10) },
@@ -117,7 +133,12 @@ export const NoComparableMornings: Story = {
 export const Unavailable: Story = {
   args: {
     preview: undefined,
-    unavailable: "Refresh after sleep ends to compare mornings.",
+    unavailable: (
+      <SearchUnavailable
+        day={{ partial: true, refreshedAt: new Date(2026, 5, 12, 8) }}
+        today
+      />
+    ),
   },
 };
 
