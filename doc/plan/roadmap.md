@@ -16,7 +16,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
-| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.2 verified |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.3 model choice open |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
@@ -72,7 +72,7 @@ Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedic
 
 - **v6.2.1** · Design agreed on 19 December 2026 in [ADR 0021](../adr/0021-morning-note-embeddings.md). Reviewed check-in timestamps, local storage and the Triathlon Coach embedding client. No personal sync authorized.
 - **v6.2.2** · Verified on 19 December 2026. The [Mac probe](../../README.md#check-qdrant-cloud-on-the-mac) wrote two synthetic vectors to an isolated Qdrant Cloud collection, retrieved the expected nearest match and removed the collection. Confirmed zero collections afterward. Defer personal collection dimensions until model selection.
-- **v6.2.3** · Compare local Ollama `qwen3-embedding:0.6b` with OpenAI `text-embedding-3-large` on identical fictional Polish notes. Check paraphrases, negation, sparse evidence, latency and cost. Prefer local inference if retrieval quality is comparable.
+- **v6.2.3** · [Fictional benchmark](../experiments/ai/embeddings.md) completed 19 December 2026. Ollama `qwen3-embedding:0.6b` found 6/16 targets in the first three vs 13/16 for OpenAI `text-embedding-3-large`. Both confused opposites. Model choice remains open.
 
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 

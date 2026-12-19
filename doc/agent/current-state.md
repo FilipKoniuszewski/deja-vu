@@ -1,12 +1,14 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2.3
+## Start here · v6.2.3 model choice
 
 Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
 **v6.2.1 design agreed** · [ADR 0021](../adr/0021-morning-note-embeddings.md) covers the full eligible morning note history, separate consent, cloud deletion and rebuilding. Prefer local Ollama on the Mac. Final model selection follows the fictional benchmark. No personal sync is authorized.
 
-**v6.2.2 verified** · The [Mac probe](../../README.md#check-qdrant-cloud-on-the-mac) passed against the replacement cloud cluster and left it empty. Next run the v6.2.3 fictional benchmark before creating a persistent collection. Verify provider logging, retention and deletion before personal use. Keep the remaining iPhone checks open.
+**v6.2.2 verified** · The [Mac probe](../../README.md#check-qdrant-cloud-on-the-mac) passed against the replacement cloud cluster and left it empty. The persistent collection awaits model selection. Verify provider logging, retention and deletion before personal use. Keep the remaining iPhone checks open.
+
+**v6.2.3 benchmark complete · model open** · [Fictional results](../experiments/ai/embeddings.md) favor OpenAI for candidate retrieval (13/16 in the first three vs 6/16 for local Qwen3 0.6B). Both confused negation. Recommend testing a stronger local candidate on fresh cases before choosing. Ollama and the 0.6B model are installed on the Mac. The temporary server was stopped. No external personal embedding permission.
 
 ## What Filip means by “Something familiar”
 
@@ -25,7 +27,7 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 | --- | --- |
 | 6.2.1 | Design agreed in ADR 0021. |
 | 6.2.2 | Mac BFF cloud connection and isolated collection verified. |
-| 6.2.3 | Benchmark Ollama `qwen3-embedding:0.6b` against OpenAI `text-embedding-3-large` on fictional Polish notes. |
+| 6.2.3 | First benchmark complete. Resolve model choice before creating the collection. |
 | 6.2.4 | Add persistent synchronization state to iPhone SQLite. |
 | 6.2.5 | Import approved historical entries. |
 | 6.2.6 | Propagate creations, edits and deletions. |
