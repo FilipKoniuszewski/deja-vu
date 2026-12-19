@@ -16,7 +16,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
-| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | Planned |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.1 design agreed |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
@@ -68,7 +68,11 @@ Offer [optional feedback](../adr/0016-report-feedback.md) only for generated rep
 
 ### v6.2 · Qdrant and synchronization
 
-Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedicated Déjà Vu collection, separate from Triathlon Coach. Define synchronization consent and retention before indexing personal data. Support historical import, edits and deletion. Keep original records on the phone. Keep any indexed AI reports separate from first-hand evidence.
+Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedicated Déjà Vu collection, separate from Triathlon Coach. Define synchronization consent and retention before indexing personal data. Support historical import, edits and deletion. Keep original records on the phone. Exclude AI reports from this index.
+
+- **v6.2.1** · Design agreed on 19 December 2026 in [ADR 0021](../adr/0021-morning-note-embeddings.md). Reviewed check-in timestamps, local storage and the Triathlon Coach embedding client. No personal sync authorized.
+- **v6.2.2** · Verify the replacement Qdrant Cloud cluster from the Mac with fictional data. Keep test collections isolated and defer the personal collection dimensions until model selection.
+- **v6.2.3** · Compare local Ollama `qwen3-embedding:0.6b` with OpenAI `text-embedding-3-large` on identical fictional Polish notes. Check paraphrases, negation, sparse evidence, latency and cost. Prefer local inference if retrieval quality is comparable.
 
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 

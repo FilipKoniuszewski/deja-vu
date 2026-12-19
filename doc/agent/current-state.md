@@ -1,12 +1,12 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2 planning
+## Start here · v6.2.2
 
-Filip asked to continue in a new chat. Start with `git status -sb`, [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [agreed release table](../plan/roadmap.md#release-plan). Discuss in Polish. Keep updates short and tool output focused because Filip is watching his Codex allowance. Commit and push verified independent tasks separately. Check for concurrent edits.
+Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
-**Next conversation** · Start the v6.2 design with [grill-me](../../.agents/skills/grill-me/SKILL.md) after checking existing code and decisions. Ask one unresolved question at a time with a recommendation and the estimated number remaining. Accept plain chat replies. Do not repeat the v6.0 interview. Keep the remaining iPhone checks below open without blocking design.
+**v6.2.1 design agreed** · [ADR 0021](../adr/0021-morning-note-embeddings.md) covers the full eligible morning note history, separate consent, cloud deletion and rebuilding. Prefer local Ollama on the Mac. Final model selection follows the fictional benchmark. No personal sync is authorized.
 
-**Suggested first question** · What should become an embedding for finding a similar morning? Recommend one approved, time-eligible morning note per source, with the original day context resolved locally. Consider separate workout-note retrieval for other questions. Confirm the boundary before implementing. The exact embedding input, model, vector metadata and eventual ranking are open.
+**Next** · Filip deleted the old cluster. Confirm replacement credentials before testing the new dedicated Qdrant Cloud cluster with fictional data. Verify provider logging, retention and deletion before personal use. Keep the remaining iPhone checks open.
 
 ## What Filip means by “Something familiar”
 
@@ -23,9 +23,9 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 
 | Step | Work |
 | --- | --- |
-| 6.2.1 | Agree on sources, timing, embedding model, privacy and retention. Use [create-adr](../../.agents/skills/create-adr/SKILL.md) for settled decisions. |
+| 6.2.1 | Design agreed in ADR 0021. |
 | 6.2.2 | Connect the Mac BFF to a dedicated Déjà Vu Qdrant collection. Inspect sibling `../triathlon-coach/triathlon-coach-bff/src/lib/qdrant.ts` as prior art. Keep the projects isolated. |
-| 6.2.3 | Generate embeddings for approved inputs. Test Polish paraphrases and sparse evidence with fictional data. |
+| 6.2.3 | Benchmark Ollama `qwen3-embedding:0.6b` against OpenAI `text-embedding-3-large` on fictional Polish notes. |
 | 6.2.4 | Add persistent synchronization state to iPhone SQLite. |
 | 6.2.5 | Import approved historical entries. |
 | 6.2.6 | Propagate creations, edits and deletions. |
@@ -39,7 +39,7 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 
 - The signed v6.1 development build with SQLCipher was installed over the existing iPhone app and launched with Metro. The later icon change only needs a JS refresh. Preserve pairing, Keychain entries and existing history. See [Mac setup](../../README.md#private-bff-pairing-on-the-mac).
 - On 19 December Metro was listening on 8081. The temporary HTTPS listener on 3443 was gone. Its app flag had remained on, so it was restored to `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED=false` in the ignored local environment. Reload to apply. Recheck live state before testing.
-- All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). A report permission does not grant permission to embed, index, export or train on personal data. Agree separate synchronization consent, authentication, TLS, logging, retention, withdrawal and deletion before sending anything new.
+- All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). A report permission does not grant permission to embed, index, export or train on personal data. Implement and verify ADR 0021 before enabling personal synchronization.
 - The BFF local environment has entries for `OPENAI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`. Availability of entries does not establish connectivity. Keep values server-side. No personal Qdrant sync or training has been implemented.
 
 ## Delivered and still to verify
