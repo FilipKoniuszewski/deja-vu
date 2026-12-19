@@ -5,7 +5,8 @@
 - Talk to Filip in Polish. Write code, UI, documentation and commits in English. Preserve the language of personal notes.
 - Start with [current state](doc/agent/current-state.md) and `git status`. Read the [context](doc/agent/context.md) and [roadmap](doc/plan/roadmap.md) when the change touches product direction or release scope. Read the relevant code, tests and diff before editing.
 - Use Bun. Run the relevant tests and typecheck in affected packages. For a bug, reproduce the failing case first.
-- Mention material limitations and any required iPhone rebuild. Leave documentation updates, project skill runs, Storybook story updates and builds, commits and pushes for a major milestone unless Filip requests them.
+- Mention material limitations and any required iPhone rebuild. Leave documentation updates, project skill runs, and Storybook story updates and builds for a major milestone unless Filip requests them.
+- Commit and push each completed, tested step to the current upstream. Review the staged diff and outgoing commits, use focused English Conventional Commits and exclude unrelated or unfinished changes.
 - Keep routine work focused. Read relevant sections, summarize long tool output and avoid repeating unchanged checks. Reserve broad audits and full exports for milestones unless needed to diagnose or verify the change.
 
 ## Always
