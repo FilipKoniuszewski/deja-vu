@@ -1,7 +1,9 @@
+import { readMorning } from "../checkin/store";
+import { morningSync } from "../sync/store";
 import { Platform } from "react-native";
 import { openHistory, type HistoryStore } from "./store";
 
-let pending: Promise<HistoryStore> | undefined;
+let pending: ReturnType<typeof connect> | undefined;
 async function connect() {
   if (Platform.OS !== "ios") throw Error("iPhone only");
   const { openDatabaseAsync } = await import("expo-sqlite");
@@ -24,6 +26,7 @@ async function connect() {
     const store = await openHistory(db);
     return {
       ...store,
+      sync: morningSync(db, uuid.v4, readMorning),
       async save(...args: Parameters<HistoryStore["save"]>) {
         await store.save(...args);
         historyChanged();

@@ -1,3 +1,4 @@
+import { syncSchema } from "../sync/store";
 import type { ReportContextV2 } from "../recall/reportContextV2";
 
 export type Vote = "Useful" | "Not useful" | "Dismiss";
@@ -60,7 +61,14 @@ export async function openHistory(db: SQL) {
       CREATE INDEX by_day ON reports(day DESC, savedAt DESC);
       PRAGMA user_version=1;
       COMMIT;`);
-  } else if (schema.user_version !== 1)
+  }
+  if (schema.user_version === 0 || schema.user_version === 1) {
+    await db.execAsync(`
+      BEGIN IMMEDIATE;
+      ${syncSchema}
+      PRAGMA user_version=2;
+      COMMIT;`);
+  } else if (schema.user_version !== 2)
     throw Error("Unsupported history version");
   return {
     async save(r: Version, c: ReportContextV2) {

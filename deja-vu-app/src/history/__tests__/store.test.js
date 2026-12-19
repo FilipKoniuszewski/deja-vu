@@ -5,13 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { noteTrialContext } from "../../../scripts/reportNotes";
 import { openHistory } from "../store";
-function adapter(db) {
-  return {
-    execAsync: async (sql) => db.exec(sql),
-    runAsync: async (sql, ...args) => db.run(sql, ...args),
-    getAllAsync: async (sql, ...args) => db.query(sql).all(...args),
-  };
-}
+import { adapter } from "../../__tests__/sqliteAdapter";
 const report = {
   id: "one",
   day: "2026-03-17",

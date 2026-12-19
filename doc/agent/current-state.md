@@ -1,12 +1,14 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2.4 preparation
+## Start here · v6.2.5 preparation
 
 Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
 **v6.2.3 decision** · [ADR 0021](../adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini. The [paired trial](../experiments/ai/semantic-mini.md) recovered 16/16 known targets and declined 8/8 controls. The experimental local runners and three model downloads were removed. The future report sentence verifier is a separate idea.
 
-**Next** · Implement v6.2.4 persistent sync state on iPhone. The dedicated collection was created empty and [verified on a second run](../../README.md#check-qdrant-cloud-on-the-mac). Validate on unseen fictional cases and verify provider retention before personal use. No personal sync or new transfers are authorized. Keep earlier iPhone checks open.
+**v6.2.4 verified offline** · [Schema 2](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) preserves history and adds an empty sync table. No automatic check-in hooks or network dispatch. The Mac SQLCipher check used a synthetic database. Physical iPhone upgrade remains unverified.
+
+**Next** · Plan v6.2.5 historical import. Resolve how to discover older SecureStore days without assuming a 365-day window. Add separate consent before scheduling any personal reconciliation. The dedicated collection was created empty and [verified on a second run](../../README.md#check-qdrant-cloud-on-the-mac). Validate on unseen fictional cases and verify provider retention before personal use. No personal sync or new transfers are authorized. Keep earlier iPhone checks open.
 
 ## What Filip means by “Something familiar”
 
@@ -29,12 +31,12 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 | 6.2.3a | Larger local model tested on fictional inputs. |
 | 6.2.3b | Local verification trial complete. Neither variant passed. |
 | 6.2.3c | Paired verification complete. OpenAI selected for embedding and semantic verification. |
-| 6.2.4 | Add persistent synchronization state to iPhone SQLite. |
+| 6.2.4 | Local SQLite queue complete and tested offline. |
 | 6.2.5 | Import approved historical entries. |
 | 6.2.6 | Propagate creations, edits and deletions. |
 | 6.2.7 | Verify idempotent retries, revision ordering, deletion and offline operation. Daily and history must remain usable without Qdrant. |
 
-[ADR 0018](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) already covers opaque source UUIDs, durable revisions, pending changes, deletion acknowledgement and recovery. The [check-in store](../../deja-vu-app/src/checkin/store.ts) uses SecureStore and in-memory revision counters. The [history database](../../deja-vu-app/src/history/store.ts) currently contains report versions only. Keep original records on the phone. No migration of check-ins or workout feedback has been agreed.
+[ADR 0018](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) already covers opaque source UUIDs, durable revisions, pending changes, deletion acknowledgement and recovery. The [check-in store](../../deja-vu-app/src/checkin/store.ts) uses SecureStore and in-memory revision counters. The [history database](../../deja-vu-app/src/history/store.ts) exposes a separate [sync queue](../../deja-vu-app/src/sync/store.ts) through the iPhone adapter. Keep original records on the phone. No migration of check-ins or workout feedback has been agreed.
 
 **v6.3** retrieves relevant experiences and enriches the writer input. Inspect [Daily snapshot](../../deja-vu-app/src/recall/dailySnapshot.ts), [context V2](../../deja-vu-app/src/recall/reportContextV2.ts) and [BFF evidence](../../deja-vu-bff/src/private/writer.ts). Keep local lookup maps out of provider requests. **v6.4** compares reports with and without retrieval on held-out scenarios, holding the writer and base evidence fixed. Score factual support and usefulness separately and record cost and latency.
 

@@ -16,7 +16,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
-| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.3 OpenAI pipeline selected |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.4 local queue verified offline |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
@@ -78,6 +78,8 @@ Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedic
 - **v6.2.3c** · [GPT-5.4 mini comparison](../experiments/ai/semantic-mini.md) completed 19 December 2026 on the same fictional queries. Mini selected 12/16 with local instructed Qwen3 4B and 16/16 with OpenAI large. Both declined 8/8 controls. Selected [OpenAI embeddings and mini verification](../adr/0021-morning-note-embeddings.md). Validate on unseen cases before personal use. No personal transfers authorized.
 
 The [persistent collection](../../README.md#check-qdrant-cloud-on-the-mac) was created and rechecked on 19 December 2026. Qdrant returned green, zero points, 3072 dimensions and cosine distance. Offline tests cover repeated setup and refusal to overwrite incompatible settings.
+
+**v6.2.4** · [Local synchronization state](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) verified offline on 19 December 2026. [SQLite tests](../../deja-vu-app/src/sync/__tests__/store.test.js) cover v1 migration, reopening, eligibility, replacement, stale acknowledgements, withdrawal and independent deletion. Expo’s bundled SQLCipher compiled on Mac reopened an encrypted fictional database after migration with its vote and deletion intact. 290 app tests, typecheck and iOS export passed. Physical upgrade pending. No import or network dispatch.
 
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 
