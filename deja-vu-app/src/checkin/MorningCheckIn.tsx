@@ -30,12 +30,20 @@ import {
 import { readMorning, writeMorning } from "./store";
 
 export function MorningCheckIn({ date }: { date?: number }) {
-  const today = useToday();
-  const day = date === undefined ? today : localDay(new Date(date));
-  const history = day !== today;
-  // Close the editor if this page becomes historical at midnight.
+  const checkIn = useMorningCheckIn(date);
   return (
-    <Card key={day + (history ? "-history" : "")} day={day} history={history} />
+    <>
+      <MorningCard
+        entry={checkIn.entry}
+        busy={checkIn.busy}
+        error={checkIn.error}
+        history={checkIn.history}
+        onRetry={checkIn.retry}
+        onEdit={checkIn.edit}
+        onSkip={checkIn.skip}
+      />
+      {checkIn.sheet}
+    </>
   );
 }
 
@@ -139,7 +147,13 @@ function SavedCheckIn({
   );
 }
 
-function Card({ day, history }: { day: string; history: boolean }) {
+export type MorningCheckInState = ReturnType<typeof useMorningCheckIn>;
+
+/** Reads and edits one day's morning check-in. Render `sheet` once for the editor. */
+export function useMorningCheckIn(date?: number) {
+  const today = useToday();
+  const day = date === undefined ? today : localDay(new Date(date));
+  const history = day !== today;
   const [entry, setEntry] = useState<Entry | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -198,61 +212,63 @@ function Card({ day, history }: { day: string; history: boolean }) {
     setOpen(true);
   }
   const saved = entry?.status === "saved";
-  return (
-    <>
-      <MorningCard
-        entry={entry}
-        busy={busy}
-        error={error}
-        history={history}
-        onRetry={() => retry(attempt + 1)}
-        onEdit={edit}
-        onSkip={() => persist({ status: "skipped" })}
-      />
-      {open && (
-        <Modal
-          visible
-          animationType="slide"
-          presentationStyle="pageSheet"
-          onRequestClose={() => {
-            if (!busy) setOpen(false);
-          }}
+  // Close the editor if this page becomes historical at midnight.
+  useEffect(() => {
+    if (history) setOpen(false);
+  }, [history]);
+  const sheet = open && (
+    <Modal
+      visible
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => {
+        if (!busy) setOpen(false);
+      }}
+    >
+      <KeyboardAvoidingView behavior="padding" style={s.sheet}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         >
-          <KeyboardAvoidingView behavior="padding" style={s.sheet}>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-            >
-              <MorningForm
-                scores={scores}
-                note={note}
-                busy={busy}
-                saved={saved}
-                onScore={(id, n) => setScores((prev) => ({ ...prev, [id]: n }))}
-                onNote={setNote}
-                onSave={save}
-                onCancel={() => setOpen(false)}
-                onDelete={() =>
-                  Alert.alert(
-                    "Delete today’s check-in?",
-                    "Your ratings and note will be removed.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      {
-                        text: "Delete",
-                        style: "destructive",
-                        onPress: () => persist(null),
-                      },
-                    ],
-                  )
-                }
-              />
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
-      )}
-    </>
+          <MorningForm
+            scores={scores}
+            note={note}
+            busy={busy}
+            saved={saved}
+            onScore={(id, n) => setScores((prev) => ({ ...prev, [id]: n }))}
+            onNote={setNote}
+            onSave={save}
+            onCancel={() => setOpen(false)}
+            onDelete={() =>
+              Alert.alert(
+                "Delete today’s check-in?",
+                "Your ratings and note will be removed.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: () => persist(null),
+                  },
+                ],
+              )
+            }
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
   );
+  return {
+    day,
+    history,
+    entry,
+    busy,
+    error,
+    retry: () => retry(attempt + 1),
+    edit,
+    skip: () => persist({ status: "skipped" }),
+    sheet,
+  };
 }
 
 /** Daily check-in card: prompt, loading, skipped, read error or saved ratings. */
@@ -330,6 +346,146 @@ export function MorningCard({
       )}
     </View>
   );
+}
+
+const time = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const shortLabels = {
+  energy: "Energy",
+  soreness: "Soreness",
+  motivation: "Motivation",
+  rested: "Rested",
+} as const;
+
+/** Today's report waits for this: check in, or skip to see the report. */
+export function CheckInPrompt({
+  busy,
+  onEdit,
+  onSkip,
+}: {
+  busy: boolean;
+  onEdit: () => void;
+  onSkip: () => void;
+}) {
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={{ gap: 6 }}>
+        <Text accessibilityRole="header" style={s.promptTitle}>
+          How did you wake up?
+        </Text>
+        <Text style={s.promptBody}>Your check-in shapes today’s report.</Text>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={onEdit}
+        style={({ pressed }) => [s.primary, pressed && { opacity: 0.8 }]}
+      >
+        <Text style={s.dark}>Check in</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={onSkip}
+        style={s.action}
+      >
+        <Text style={s.small}>Skip and show the report</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** One line under today's report: the saved check-in, a skip or a read error. */
+export function CheckInLine({ checkIn }: { checkIn: MorningCheckInState }) {
+  const { entry, error, busy } = checkIn;
+  const label = error
+    ? error
+    : entry?.status === "saved"
+      ? `Your check-in ${time.format(Date.parse(entry.recordedAt))} · Energy ${entry.scores.energy} · Rested ${entry.scores.rested}`
+      : "Check-in skipped";
+  const action = error
+    ? "Retry"
+    : entry?.status === "saved"
+      ? "Edit"
+      : "Check in now";
+  return (
+    <View style={s.checkInLine}>
+      <Text style={[s.small, { flex: 1 }]}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          error
+            ? "Retry reading your check-in"
+            : entry?.status === "saved"
+              ? "Edit today’s morning check-in"
+              : "Check in now"
+        }
+        disabled={busy}
+        hitSlop={10}
+        onPress={error ? checkIn.retry : checkIn.edit}
+        style={s.inlineAction}
+      >
+        <Text style={s.link}>{action}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** A past morning in the day story: ratings as chips and the note, read-only. */
+export function CheckInStory({ checkIn }: { checkIn: MorningCheckInState }) {
+  const { entry, error, busy } = checkIn;
+  if (error)
+    return (
+      <Pressable accessibilityRole="button" onPress={checkIn.retry}>
+        <Text style={s.small}>{error} Tap to retry.</Text>
+      </Pressable>
+    );
+  if (busy && !entry)
+    return (
+      <View style={s.placeholder}>
+        <Skeleton loading variant="line" label="Loading morning check-in">
+          {null}
+        </Skeleton>
+      </View>
+    );
+  if (entry?.status !== "saved")
+    return (
+      <Text style={s.small}>
+        {entry?.status === "skipped" ? "Check-in skipped" : "No check-in"}
+      </Text>
+    );
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={s.chips}>
+        {fields.map(([id, label]) => (
+          <View
+            key={id}
+            style={s.chip}
+            accessible
+            accessibilityLabel={`${label}, ${entry.scores[id]} out of 5`}
+          >
+            <Text style={s.chipText}>
+              {shortLabels[id]}{" "}
+              <Text style={s.chipValue}>{entry.scores[id]}</Text>
+            </Text>
+          </View>
+        ))}
+      </View>
+      {!!entry.note && <Text style={s.storyNote}>“{entry.note}”</Text>}
+    </View>
+  );
+}
+
+/** When a past check-in was saved, and edited if later. */
+export function checkInTime(entry: Entry | null) {
+  if (entry?.status !== "saved") return undefined;
+  const recorded = Date.parse(entry.recordedAt);
+  const updated = Date.parse(entry.updatedAt);
+  return updated - recorded > 60_000
+    ? time.format(recorded) + " · edited " + time.format(updated)
+    : time.format(recorded);
 }
 
 /** Morning check-in editor shown in a page sheet: four ratings and a note. */
@@ -517,4 +673,23 @@ const s = StyleSheet.create({
     alignItems: "center",
   },
   disabled: { opacity: 0.45 },
+  promptTitle: { fontSize: 21, fontWeight: "700", color: c.text },
+  promptBody: { fontSize: 16, lineHeight: 23, color: c.text },
+  checkInLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 32,
+  },
+  inlineAction: { minHeight: 32, justifyContent: "center" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: {
+    backgroundColor: c.background,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  chipText: { color: c.muted, fontSize: 13 },
+  chipValue: { color: c.text, fontWeight: "700" },
+  storyNote: { color: c.easier, fontSize: 15, lineHeight: 21 },
 });

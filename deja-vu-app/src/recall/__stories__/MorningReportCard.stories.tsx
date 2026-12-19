@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { userEvent, within } from "storybook/test";
+import type { MorningCheckInState } from "../../checkin/MorningCheckIn";
+import type { Entry } from "../../checkin/morning";
 import { MorningReportCard } from "../SimilarMornings";
 
 const preview = {
@@ -13,14 +16,41 @@ const preview = {
   baseline: { count: 3, before: 5, after: 0 },
 };
 
+const saved: Entry = {
+  status: "saved",
+  scores: { energy: 2, soreness: 3, motivation: 4, rested: 2 },
+  note: "Heavy legs after yesterday.",
+  recordedAt: "2026-06-12T05:42:00.000Z",
+  updatedAt: "2026-06-12T05:42:00.000Z",
+};
+
+function checkIn(
+  entry: Entry | null,
+  overrides: Partial<MorningCheckInState> = {},
+): MorningCheckInState {
+  return {
+    day: "2026-06-12",
+    history: false,
+    entry,
+    busy: false,
+    error: "",
+    retry: () => {},
+    edit: () => {},
+    skip: async () => {},
+    sheet: false,
+    ...overrides,
+  };
+}
+
 const meta = {
   title: "Report/MorningReportCard",
   component: MorningReportCard,
   args: {
+    date: +new Date(2026, 5, 12),
     preview,
     failed: false,
     busy: false,
-
+    checkIn: checkIn(saved),
     onSearch: () => {},
   },
 } satisfies Meta<typeof MorningReportCard>;
@@ -29,8 +59,25 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
+/** Before today's check-in the card asks first and shows nothing else. */
+export const AwaitingCheckIn: Story = { args: { checkIn: checkIn(null) } };
+export const LoadingCheckIn: Story = {
+  args: { checkIn: checkIn(null, { busy: true }) },
+};
+/** After a skip, the athlete can still check in from the bottom line. */
+export const CheckInSkipped: Story = {
+  args: { checkIn: checkIn({ status: "skipped" }) },
+};
+export const CheckInReadError: Story = {
+  args: {
+    checkIn: checkIn(null, {
+      error: "Can’t read your check-in. Unlock your phone and retry.",
+    }),
+  },
+};
 export const Saved: Story = {
   args: {
+    date: +new Date(2026, 5, 11),
     ai: {
       status: "changed",
       restoredAt: +new Date(2026, 5, 12, 8, 35),
@@ -39,10 +86,37 @@ export const Saved: Story = {
     },
   },
 };
+/** The subtle chevron folds the report into one line. */
+export const Collapsed: Story = {
+  args: { date: +new Date(2026, 5, 10) },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Collapse report" }),
+    );
+  },
+};
 export const Searching: Story = { args: { preview: undefined, busy: true } };
 export const SearchFailed: Story = {
   args: { preview: undefined, failed: true },
 };
+export const TwoWorkoutsOnOneDay: Story = {
+  args: {
+    preview: {
+      headline: "3 similar mornings",
+      workoutSummary: "You logged 2 workouts on 1 of those days.",
+    },
+  },
+};
+export const NoMatches: Story = {
+  args: { preview: { headline: "No close matches among 6 earlier mornings." } },
+};
 export const NoComparableMornings: Story = {
   args: { preview: { headline: "No comparable mornings yet." } },
+};
+/** Sleep is still in progress, so the card keeps only the check-in. */
+export const Unavailable: Story = {
+  args: {
+    preview: undefined,
+    unavailable: "Refresh after sleep ends to compare mornings.",
+  },
 };

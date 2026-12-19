@@ -24,11 +24,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Typical: Story = {};
+/** Tapping the strip shows the previous averages and sleeping HR. */
 export const Averages: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: "Previous 28-day averages" }),
+      canvas.getByRole("button", { name: /^Sleep / }),
     );
   },
 };

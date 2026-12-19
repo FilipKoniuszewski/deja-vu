@@ -5,7 +5,8 @@ Use an [iPhone development build](../../README.md#read-apple-health-data-on-an-i
 ## Daily and navigation
 
 - Read a week with data, then relaunch. Time the first report and the update after saving or editing a morning check-in. Switch to Trends and back. Verify reuse, the selected date and scroll position. Check foregrounding after midnight.
-- Swipe between today and earlier days with saved, skipped and missing entries. Saved notes start collapsed with neutral chevrons. Expand a long note and tap rapidly. Only today offers Edit. Earlier dates use Find similar mornings on demand.
+- Swipe between today and earlier days with saved, skipped and missing entries. Today shows only the check-in prompt until a save or skip, then the report with **Edit** or **Check in now** below it. Earlier days read Morning → Training → Next morning and use **Find mornings like this one** on demand. Collapse and expand today's report.
+- Tap a face on an unrated workout and confirm the form opens with that satisfaction chosen. Check the zone bar on scored workouts and its absence without zones. Open the calendar from the day title and use the week arrows.
 - Check skeleton alignment, including HRV by load. Refresh while data is visible. Verify partial updates and retry after an unavailable read. Repeat with larger text, VoiceOver and Reduce Motion.
 
 ## Morning Report

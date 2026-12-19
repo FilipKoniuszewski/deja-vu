@@ -138,8 +138,8 @@ export function WorkoutCheckIn({ session }: { session: Session }) {
   const saved = entry?.status === "saved";
   const rating = saved && "version" in entry ? entry : null;
   const legacy = saved && "feeling" in entry ? entry : rating?.legacy;
-  function edit() {
-    rate(rating?.satisfaction ?? null);
+  function edit(preset?: Satisfaction) {
+    rate(preset ?? rating?.satisfaction ?? null);
     choose(rating?.difficulty ?? null);
     setNote(saved ? entry.note : "");
     setOpen(true);
@@ -238,7 +238,8 @@ export function WorkoutFeedback({
   busy: boolean;
   error: boolean;
   onRetry: () => void;
-  onEdit: () => void;
+  /** A face in the prompt opens the form with that satisfaction chosen. */
+  onEdit: (preset?: Satisfaction) => void;
   onSkip: () => void;
 }) {
   if (error)
@@ -258,19 +259,20 @@ export function WorkoutFeedback({
   const saved = entry?.status === "saved";
   const rating = saved && "version" in entry ? entry : null;
   const legacy = saved && "feeling" in entry ? entry : rating?.legacy;
+  const label = session.activity + " " + timestamp.format(session.start);
   return (
-    <View style={rating ? s.ratedWrap : s.wrap}>
+    <View style={s.wrap}>
       {rating ? (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
           accessibilityLabel={`Edit ${session.activity} feedback, ${rating.satisfaction}, ${rating.difficulty}`}
-          onPress={onEdit}
-          style={({ pressed }) => [s.tile, pressed && { opacity: 0.76 }]}
+          onPress={() => onEdit()}
+          style={({ pressed }) => [s.rated, pressed && { opacity: 0.7 }]}
         >
-          <View style={s.tileContent}>
+          <View style={s.ratedText}>
             <View style={s.ratingLine}>
-              <Face rating={rating.satisfaction} size={21} />
+              <Face rating={rating.satisfaction} size={19} />
               <Text
                 style={[
                   s.ratingText,
@@ -307,49 +309,51 @@ export function WorkoutFeedback({
             style={s.pencil}
           />
         </Pressable>
-      ) : (
+      ) : legacy || entry ? (
         <View style={s.row}>
-          {legacy ? (
-            <Text style={s.muted}>Felt {legacy.feeling.toLowerCase()}</Text>
-          ) : (
-            entry && <Text style={s.muted}>Skipped</Text>
-          )}
+          <Text style={s.muted}>
+            {legacy ? "Felt " + legacy.feeling.toLowerCase() : "Skipped"}
+          </Text>
           <Pressable
             disabled={busy}
             style={s.action}
             accessibilityRole="button"
-            accessibilityLabel={
-              "Post-workout check-in for " +
-              session.activity +
-              " " +
-              timestamp.format(session.start)
-            }
-            onPress={onEdit}
+            accessibilityLabel={"Post-workout check-in for " + label}
+            onPress={() => onEdit()}
           >
-            <Text style={s.link}>
-              {saved
-                ? "Add ratings"
-                : entry
-                  ? "Check in now"
-                  : "Post-workout check-in"}
-            </Text>
+            <Text style={s.link}>{saved ? "Add ratings" : "Check in now"}</Text>
           </Pressable>
-          {!entry && (
+        </View>
+      ) : (
+        <View style={s.row}>
+          <Text style={s.prompt}>How did it feel?</Text>
+          <View style={s.quick}>
+            {satisfactions.map((option) => (
+              <Pressable
+                key={option}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={`${option} with ${label}`}
+                accessibilityHint="Opens the post-workout check-in"
+                onPress={() => onEdit(option)}
+                style={({ pressed }) => [
+                  s.quickFace,
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <Face rating={option} size={26} />
+              </Pressable>
+            ))}
             <Pressable
               disabled={busy}
               style={s.action}
               accessibilityRole="button"
-              accessibilityLabel={
-                "Skip check-in for " +
-                session.activity +
-                " " +
-                timestamp.format(session.start)
-              }
+              accessibilityLabel={"Skip check-in for " + label}
               onPress={onSkip}
             >
               <Text style={s.muted}>Skip</Text>
             </Pressable>
-          )}
+          </View>
         </View>
       )}
       {saved && !!entry.note && (
@@ -512,19 +516,6 @@ export function WorkoutForm({
 }
 
 const s = StyleSheet.create({
-  ratedWrap: { marginTop: 9, gap: 11 },
-  tile: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    backgroundColor: c.panel,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: c.tileEdge,
-  },
-  tileContent: { flex: 1, gap: 5 },
   ratingLine: { flexDirection: "row", alignItems: "center", gap: 9 },
   ratingText: { fontSize: 16, fontWeight: "700", flexShrink: 1 },
   difficulty: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
@@ -542,7 +533,35 @@ const s = StyleSheet.create({
     fontWeight: "600",
     fontSize: 13,
   },
-  wrap: { borderTopColor: c.divider, borderTopWidth: 1, marginTop: 4 },
+  wrap: {
+    borderTopColor: c.tileEdge,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 4,
+    paddingTop: 4,
+  },
+  rated: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 44,
+    paddingVertical: 6,
+  },
+  ratedText: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 14,
+    rowGap: 4,
+  },
+  prompt: { fontSize: 15, fontWeight: "600", color: c.text },
+  quick: { flexDirection: "row", alignItems: "center", gap: 2 },
+  quickFace: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",

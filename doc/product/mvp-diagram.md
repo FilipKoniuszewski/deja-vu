@@ -138,7 +138,7 @@ Each morning requires 35 earlier dates. The seven pages share one 41-day lookup.
 flowchart TD
   Today[Current local date] --> Read[Read SecureStore entry]
   Read -->|Missing| Prompt[Offer check-in]
-  Prompt -->|Skip for today| Skip[Store skipped status only]
+  Prompt -->|Skip and show the report| Skip[Store skipped status only]
   Prompt --> Form[Four ratings and optional note]
   Skip -->|Check in now| Form
   Form -->|Save| Store[Save one entry per local date]
@@ -182,7 +182,7 @@ flowchart TD
   B -->|Today selected| Auto[Prepare Daily summary after first render]
   Auto --> E
   Write[Save, edit or remove check-in] --> Auto
-  B -->|Earlier date| D[Tap Find similar mornings]
+  B -->|Earlier date| D[Tap Find mornings like this one]
   D --> E[Read 365 days and extra history for prior baselines]
   E --> F[Require sleep and complete overnight HRV]
   F --> G[Compare relative HRV, morning resting HR and sleep]

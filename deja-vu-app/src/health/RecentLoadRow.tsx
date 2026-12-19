@@ -48,14 +48,32 @@ export function RecentLoadRow({
   load: RecentLoad | null | undefined;
 }) {
   const summary = load === undefined ? null : weeklyLoadText(load);
+  const [value, unit] = summary?.score?.split(" ") ?? [];
   return (
-    <View style={s.row}>
+    <View
+      style={s.row}
+      accessible={!!summary}
+      accessibilityLabel={
+        summary
+          ? ["Training load, previous 7 days", summary.score, summary.detail]
+              .filter(Boolean)
+              .join(", ")
+          : undefined
+      }
+    >
       <View style={s.heading}>
-        <Text style={s.label}>Load · Previous 7 days</Text>
-        {!!summary?.score && <Text style={s.value}>{summary.score}</Text>}
+        <Text style={s.label}>Load · 7 days</Text>
+        {!!value && (
+          <Text style={s.value}>
+            {value}
+            <Text style={s.unit}> {unit}</Text>
+          </Text>
+        )}
       </View>
       {!summary ? (
-        <View style={{ minHeight: 16, justifyContent: "center" }}>
+        <View
+          style={{ minWidth: 120, minHeight: 16, justifyContent: "center" }}
+        >
           <Skeleton
             loading
             variant="line"
@@ -72,29 +90,23 @@ export function RecentLoadRow({
 }
 const s = StyleSheet.create({
   row: {
-    gap: 6,
-    marginTop: 8,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: c.tileEdge,
-  },
-  heading: {
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "center",
+    alignItems: "baseline",
     justifyContent: "space-between",
-    gap: 6,
+    columnGap: 12,
+    rowGap: 2,
+    paddingHorizontal: 4,
+    minHeight: 28,
   },
-  detail: { color: c.muted, fontSize: 12, lineHeight: 17 },
-  label: {
-    color: c.text,
-    fontSize: 15,
-    fontWeight: "600",
-  },
+  heading: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  detail: { color: c.muted, fontSize: 13, lineHeight: 18, flexShrink: 1 },
+  label: { color: c.muted, fontSize: 13, fontWeight: "600" },
   value: {
     color: c.text,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
+  unit: { color: c.muted, fontSize: 12, fontWeight: "600" },
 });

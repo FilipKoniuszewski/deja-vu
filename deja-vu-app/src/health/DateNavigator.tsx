@@ -1,5 +1,4 @@
 import { Chevron } from "../Chevron";
-import { useState } from "react";
 import {
   Modal,
   Pressable,
@@ -10,10 +9,6 @@ import {
 } from "react-native";
 import { calendarDays, monthStart, shiftDay } from "./dayNavigation";
 import { colors as c } from "../colors";
-const short = new Intl.DateTimeFormat("en-GB", {
-  month: "short",
-  day: "numeric",
-});
 const monthName = new Intl.DateTimeFormat("en-GB", {
   month: "long",
   year: "numeric",
@@ -25,11 +20,13 @@ function Arrow({
   disabled,
   onPress,
   back = false,
+  compact = false,
 }: {
   label: string;
   disabled?: boolean;
   onPress: () => void;
   back?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Pressable
@@ -37,33 +34,69 @@ function Arrow({
       accessibilityLabel={label}
       disabled={disabled}
       onPress={onPress}
-      style={[s.arrow, disabled && { opacity: 0.23 }]}
+      hitSlop={compact ? { top: 8, bottom: 8, left: 10, right: 10 } : undefined}
+      style={[
+        compact ? s.compactArrow : s.arrow,
+        disabled && { opacity: 0.23 },
+      ]}
     >
       <Chevron direction={back ? "left" : "right"} color={c.accentText} />
     </Pressable>
   );
 }
 
-export function DateNavigator({
+/** Moves the visible week back or forward, keeping the same weekday selected. */
+export function WeekArrow({
+  back = false,
   end,
   current,
-  onJump,
   busy,
+  onJump,
 }: {
+  back?: boolean;
   end: number;
   current: number;
-  onJump: (end: number, day: number) => void;
   busy: boolean;
+  onJump: (end: number, day: number) => void;
 }) {
   const today = new Date().setHours(0, 0, 0, 0);
-  const [month, show] = useState<number | null>(null);
-  const start = shiftDay(end, -6);
-  const caption =
-    short.format(start) +
-    " – " +
-    short.format(end) +
-    " " +
-    new Date(end).getFullYear();
+  return back ? (
+    <Arrow
+      back
+      compact
+      label="Previous week"
+      disabled={busy}
+      onPress={() => onJump(shiftDay(end, -7), shiftDay(current, -7))}
+    />
+  ) : (
+    <Arrow
+      compact
+      label="Next week"
+      disabled={busy || end >= today}
+      onPress={() =>
+        onJump(
+          Math.min(today, shiftDay(end, 7)),
+          Math.min(today, shiftDay(current, 7)),
+        )
+      }
+    />
+  );
+}
+
+/** Month calendar in a page sheet. `month` is null while closed. */
+export function DayCalendar({
+  month,
+  current,
+  onMonth,
+  onJump,
+}: {
+  month: number | null;
+  current: number;
+  onMonth: (month: number | null) => void;
+  onJump: (end: number, day: number) => void;
+}) {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const show = onMonth;
   const cells = month === null ? [] : calendarDays(month);
   function jump(target: number, selected = target) {
     show(null);
@@ -71,33 +104,6 @@ export function DateNavigator({
   }
   return (
     <>
-      <View style={s.line}>
-        <Arrow
-          back
-          label="Previous week"
-          disabled={busy}
-          onPress={() => jump(shiftDay(end, -7), shiftDay(current, -7))}
-        />
-        <Pressable
-          accessibilityRole="button"
-          disabled={busy}
-          accessibilityLabel={"Open calendar, " + caption}
-          style={({ pressed }) => [s.caption, pressed && { opacity: 0.65 }]}
-          onPress={() => show(monthStart(current))}
-        >
-          <Text style={s.text}>{caption}</Text>
-        </Pressable>
-        <Arrow
-          label="Next week"
-          disabled={busy || end >= today}
-          onPress={() =>
-            jump(
-              Math.min(today, shiftDay(end, 7)),
-              Math.min(today, shiftDay(current, 7)),
-            )
-          }
-        />
-      </View>
       {month !== null && (
         <Modal
           visible
@@ -222,17 +228,17 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  compactArrow: {
+    width: 22,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   arrow: {
     width: 44,
     minHeight: 44,
     justifyContent: "center",
     alignItems: "center",
-  },
-  caption: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
   },
   action: { minHeight: 44, justifyContent: "center" },
   text: { fontSize: 15, fontWeight: "600", color: c.text, textAlign: "center" },

@@ -24,6 +24,32 @@ type Story = StoryObj<typeof meta>;
 
 /** Opens on today's morning report, as after an earlier read. */
 export const Today: Story = { beforeEach: () => resetStore() };
+/** After skipping today's check-in, the morning report replaces the prompt. */
+export const TodayAfterSkip: Story = {
+  beforeEach: () => resetStore(),
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "Skip and show the report" },
+        { timeout: 15000 },
+      ),
+    );
+  },
+};
+/** An earlier day reads as a story: morning, training and the next morning. */
+export const PastDay: Story = {
+  beforeEach: () => resetStore(),
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: /^Tuesday, 9 June/ },
+        { timeout: 15000 },
+      ),
+    );
+  },
+};
 /** First launch before the athlete reads Apple Health. */
 export const FirstLaunch: Story = {
   beforeEach: () => resetStore({ startup: false }),
@@ -36,6 +62,13 @@ export const WithoutCheckIns: Story = {
 export const SimilarMornings: Story = {
   beforeEach: () => resetStore(),
   play: async () => {
+    await userEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "Skip and show the report" },
+        { timeout: 15000 },
+      ),
+    );
     await userEvent.click(
       await screen.findByRole(
         "button",

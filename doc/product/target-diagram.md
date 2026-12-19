@@ -115,7 +115,7 @@ flowchart LR
   BFF -->|Note text for embeddings| Embed[OpenAI · text-embedding-3-large]
   Embed -->|Vectors with opaque IDs and revisions| Index[(Qdrant Cloud)]
   Index -->|Candidate IDs| BFF
-  Phone --> Local[Show local summary immediately]
+  Phone --> Local[Show local summary after check-in or skip]
   BFF --> Validate{Valid, current and permitted?}
   Validate -->|No| Local
   Validate -->|Yes| Narrative[Show AI narrative]

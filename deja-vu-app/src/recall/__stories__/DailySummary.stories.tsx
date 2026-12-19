@@ -43,38 +43,12 @@ export const FictionalVariantC: Story = {
   },
 };
 
-export const TwoWorkoutsOnOneDay: Story = {
-  args: {
-    preview: {
-      headline: "3 similar mornings",
-      workoutSummary: "You logged 2 workouts on 1 of those days.",
-    },
-  },
-};
-
 export const MissingWorkoutData: Story = {
   args: {
     preview: {
       headline: counts.headline,
       recovery: "Your HRV was higher the next morning in 3 of 3 comparisons.",
       averageHrv: "+6 ms",
-    },
-  },
-};
-
-export const NoMatches: Story = {
-  args: { preview: { headline: "No close matches among 6 earlier mornings." } },
-};
-
-export const NoComparableMornings: Story = {
-  args: { preview: { headline: "No comparable mornings yet." } },
-};
-
-export const NoRecordedWorkouts: Story = {
-  args: {
-    preview: {
-      headline: "3 similar mornings",
-      workoutSummary: "No workouts were found on those days.",
     },
   },
 };

@@ -12,7 +12,7 @@ See the [original fictional report](../product/morning-report.md) for the intend
 
 ## Where information belongs
 
-- **Daily** gives a short answer. Highlight one useful contrast the athlete might miss. Avoid repeating nearby measurements. Keep the existing dark panels, neutral check-in chevrons, blue morning notes and orange workout feedback.
+- **Daily** gives a short answer. Today leads with the morning report card, which asks for the check-in first. Earlier days read as Morning → Training → Next morning. Highlight one useful contrast the athlete might miss. Avoid repeating nearby measurements. Keep the existing dark panels, neutral check-in chevrons, blue morning notes and orange workout feedback.
 - **Explore similar mornings** holds weekdays, dates, signed differences, workouts and personal memories. Keep comparisons relative to the selected morning, including zero. Keep the selected dates stable while exploring.
 - **Explore comparisons** holds breakdowns by count, intensity and load. **Trends** holds longer histories. Keep technical provenance in **Data sources**.
 - **Training** and **The next morning** expand only for clipped prose. Filip rejected inline lists of supporting dates in these rows. The average HRV and HRV by load controls are separate.

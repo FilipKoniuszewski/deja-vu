@@ -13,28 +13,38 @@ import { baselineDays } from "./baseline";
 import { overviewComparison } from "./overview";
 import type { TrendDay } from "./trends";
 import { WorkoutHeart } from "../health/WorkoutHeart";
-import { DateNavigator } from "./DateNavigator";
+import { ZoneBar } from "./ZoneDistribution";
+import { subscribeZones, zoneRevision } from "./zoneStore";
+import { DayCalendar, WeekArrow } from "./DateNavigator";
+import { DayStory } from "./DayStory";
+import { Chevron } from "../Chevron";
 
 import { WeeklyTrends } from "./WeeklyTrends";
 import { clock, workoutDuration, workoutDetails } from "./formatWorkout";
 import { SimilarMornings } from "../recall/SimilarMornings";
 import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
-import { MorningCheckIn } from "../checkin/MorningCheckIn";
-import { pageAtOffset, workoutIndicator } from "./dayNavigation";
+import { MorningCheckIn, useMorningCheckIn } from "../checkin/MorningCheckIn";
+import {
+  monthStart,
+  pageAtOffset,
+  shiftDay,
+  workoutIndicator,
+} from "./dayNavigation";
 import { colors } from "../colors";
 import {
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   Animated,
   AppState,
   Platform,
-  Image,
   type ScrollView,
   Pressable,
   StyleSheet,
@@ -47,17 +57,55 @@ import type { Session } from "./workouts";
 
 type Day = NonNullable<Awaited<ReturnType<typeof readHealth>>>["rows"][number];
 const supported = healthSupported;
-const formatDay = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
+const longDay = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
   day: "numeric",
-  month: "short",
+  month: "long",
 });
 
-function Workouts({ sessions }: { sessions: Day["workouts"] }) {
+// Zone totals come from the cached load records. Today's workouts are read on
+// demand; earlier ones were already scored for the seven-day load.
+function useDayZones(date: number, active: boolean, sessions: Day["workouts"]) {
+  const revision = useSyncExternalStore(subscribeZones, zoneRevision);
+  const [zones, setZones] = useState<Map<string, number[]>>();
+  const wanted = active && !!sessions?.length;
+  useEffect(() => {
+    if (!wanted) return;
+    const controller = new AbortController();
+    import("./workouts")
+      .then(({ readLoadRecords }) =>
+        readLoadRecords(date, shiftDay(date, 1), controller.signal),
+      )
+      .then((records) => {
+        if (controller.signal.aborted) return;
+        setZones(
+          new Map(
+            records.flatMap((record) =>
+              record.zones ? [[record.id, record.zones] as const] : [],
+            ),
+          ),
+        );
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [wanted, date, sessions, revision]);
+  return zones;
+}
+
+function Workouts({
+  sessions,
+  heading,
+  zones,
+}: {
+  sessions: Day["workouts"];
+  heading?: string | null;
+  zones?: Map<string, number[]>;
+}) {
   return (
-    <DayWorkouts sessions={sessions}>
+    <DayWorkouts sessions={sessions} heading={heading}>
       {(item) => (
         <>
+          <ZoneBar totals={zones?.get(item.id)} />
           <WorkoutHeart session={item} />
           <WorkoutCheckIn session={item} />
         </>
@@ -69,19 +117,25 @@ function Workouts({ sessions }: { sessions: Day["workouts"] }) {
 /** Workouts recorded on the selected day. Each session renders its heart rate and check-in below. */
 export function DayWorkouts({
   sessions,
+  heading,
   children,
 }: {
   /** `null` when workouts could not be read. */
   sessions: Session[] | null;
+  /** Shown above the list. `null` hides it inside a day story. */
+  heading?: string | null;
   children: (session: Session) => React.ReactNode;
 }) {
+  const count = sessions?.length
+    ? sessions.length + (sessions.length === 1 ? " WORKOUT" : " WORKOUTS")
+    : "WORKOUTS";
   return (
-    <View style={s.training}>
-      <Text accessibilityRole="header" style={s.tag}>
-        {sessions?.length
-          ? sessions.length + (sessions.length === 1 ? " WORKOUT" : " WORKOUTS")
-          : "WORKOUTS"}
-      </Text>
+    <View style={heading === null ? s.storyTraining : s.training}>
+      {heading !== null && (
+        <Text accessibilityRole="header" style={s.tag}>
+          {heading ?? count}
+        </Text>
+      )}
       {!sessions?.length && (
         <Text style={s.note}>{workoutIndicator(sessions?.length).label}</Text>
       )}
@@ -140,22 +194,20 @@ function Week({
   history,
   revision,
   onJump,
+  onToday,
   mode,
-  setMode,
   busy,
-  onTabChange,
   rows,
   selected,
   onSelect,
 }: {
-  onTabChange: () => void;
   revision: number;
   rows: Day[];
   history: TrendDay[];
   mode: "Daily" | "Trends";
-  setMode: (mode: "Daily" | "Trends") => void;
   busy: boolean;
   onJump: (end: number, day: number) => void;
+  onToday: () => void;
   selected: number | null;
   onSelect: (date: number) => void;
 }) {
@@ -163,6 +215,15 @@ function Week({
   const loads = useRecentLoad(days);
   const index = days.findIndex((day) => day.date === selected);
   const current = index < 0 ? days.length - 1 : index;
+  const [calendar, setCalendar] = useState<number | null>(null);
+  const onCalendar = useCallback(
+    (date: number) => setCalendar(monthStart(date)),
+    [],
+  );
+  const nights = useMemo(
+    () => new Map(history.map((night) => [night.date, night])),
+    [history],
+  );
 
   const end = days[days.length - 1].date;
   const [width, setWidth] = useState(0);
@@ -171,39 +232,6 @@ function Week({
       style={{ gap: 12 }}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
     >
-      <View style={s.tabs}>
-        {(["Daily", "Trends"] as const).map((tab) => (
-          <Pressable
-            key={tab}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: mode === tab }}
-            onPress={() => {
-              if (tab === mode) return;
-              onTabChange();
-              if (
-                tab === "Daily" &&
-                selected !== null &&
-                selected < days[0].date
-              )
-                onJump(selected, selected);
-              setMode(tab);
-            }}
-            style={[s.tab, mode === tab && s.selectedTab]}
-          >
-            <Text style={[s.label, mode !== tab && { color: colors.muted }]}>
-              {tab}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {mode === "Daily" && (
-        <DateNavigator
-          end={end}
-          current={days[current].date}
-          busy={busy}
-          onJump={onJump}
-        />
-      )}
       {width > 0 &&
         (mode === "Trends" ? (
           <WeeklyTrends
@@ -220,8 +248,36 @@ function Week({
             days={days}
             current={current}
             onSelect={onSelect}
+            busy={busy}
+            nights={nights}
+            loadedUntil={end}
+            onToday={onToday}
+            onCalendar={onCalendar}
+            leading={
+              <WeekArrow
+                back
+                end={end}
+                current={days[current].date}
+                busy={busy}
+                onJump={onJump}
+              />
+            }
+            trailing={
+              <WeekArrow
+                end={end}
+                current={days[current].date}
+                busy={busy}
+                onJump={onJump}
+              />
+            }
           />
         ))}
+      <DayCalendar
+        month={calendar}
+        current={days[current].date}
+        onMonth={setCalendar}
+        onJump={onJump}
+      />
     </View>
   );
 }
@@ -233,12 +289,27 @@ function DayPager({
   width,
   current,
   onSelect,
+  busy,
+  nights,
+  loadedUntil,
+  onToday,
+  onCalendar,
+  leading,
+  trailing,
 }: {
   loads: ReturnType<typeof useRecentLoad>;
   days: Day[];
   width: number;
   current: number;
   onSelect: (date: number) => void;
+  busy: boolean;
+  nights: Map<number, TrendDay>;
+  /** Last night in the loaded history. Later nights are read on demand. */
+  loadedUntil: number;
+  onToday: () => void;
+  onCalendar: (date: number) => void;
+  leading: React.ReactNode;
+  trailing: React.ReactNode;
 }) {
   const pager = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const initialOffset = useRef({ x: current * width, y: 0 }).current;
@@ -301,6 +372,7 @@ function DayPager({
   return (
     <>
       <View style={s.week}>
+        {leading}
         {days.map((day, i) => {
           const active = i === current;
           const indicator = workoutIndicator(day.workouts?.length);
@@ -350,6 +422,7 @@ function DayPager({
             </Pressable>
           );
         })}
+        {trailing}
       </View>
       <Animated.ScrollView
         ref={pager}
@@ -393,6 +466,14 @@ function DayPager({
               active={current === i}
               day={day}
               load={loads === null ? null : loads?.get(day.date)}
+              busy={busy}
+              next={
+                shiftDay(day.date, 1) > loadedUntil
+                  ? undefined
+                  : (nights.get(shiftDay(day.date, 1)) ?? null)
+              }
+              onToday={onToday}
+              onCalendar={onCalendar}
             />
           </View>
         ))}
@@ -401,20 +482,34 @@ function DayPager({
   );
 }
 
-function Comparison({
-  comparison,
+function Vital({
+  label,
+  value,
+  unit,
+  change,
+  first,
 }: {
-  comparison: ReturnType<typeof overviewComparison>;
+  label: string;
+  value: string | null;
+  unit: string;
+  change: string | null;
+  first?: boolean;
 }) {
-  if (!comparison) return null;
   return (
-    <Text style={s.average}>
-      <Text style={s.change}>{comparison.difference}</Text> vs usual
-    </Text>
+    <View style={[s.vital, !first && s.vitalDivider]}>
+      <Text style={s.vitalLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text style={s.vitalValue} numberOfLines={1}>
+        {value ?? "—"}
+        {value !== null && <Text style={s.unit}> {unit}</Text>}
+      </Text>
+      {!!change && <Text style={s.vitalChange}>{change}</Text>}
+    </View>
   );
 }
 
-/** Sleep, HRV and resting HR for one day, with the previous averages on demand. */
+/** Sleep, HRV and resting HR for one day. Tap for averages and sleeping HR. */
 export function DayMetrics({
   day,
 }: {
@@ -423,7 +518,7 @@ export function DayMetrics({
     "date" | "minutes" | "hrv" | "resting" | "partial" | "sleeping" | "baseline"
   >;
 }) {
-  const { date, minutes, hrv, resting, partial } = day;
+  const { minutes, hrv, resting, partial } = day;
   const [showAverages, setShowAverages] = useState(false);
   const sleep = overviewComparison(minutes, day.baseline.minutes, "sleep");
   const variability = overviewComparison(
@@ -437,30 +532,80 @@ export function DayMetrics({
     variability && "HRV · " + variability.average,
     heart && "Resting HR · " + heart.average,
   ].filter(Boolean);
+  const sleepValue =
+    minutes === null ? null : Math.floor(minutes / 60) + " h " + (minutes % 60);
+  const spoken = [
+    "Sleep " +
+      (minutes === null
+        ? "not recorded"
+        : sleepValue +
+          " min" +
+          (sleep ? ", " + sleep.difference + " vs usual" : "")),
+    "HRV " +
+      (hrv === null
+        ? "not recorded"
+        : hrv +
+          " ms" +
+          (partial
+            ? ", partial night"
+            : variability
+              ? ", " + variability.difference + " vs usual"
+              : "")),
+    "Resting heart rate " +
+      (resting === null
+        ? "not recorded"
+        : resting +
+          " bpm" +
+          (heart ? ", " + heart.difference + " vs usual" : "")),
+  ].join(". ");
+  const expandable = averages.length > 0 || minutes !== null;
   return (
     <>
-      <View style={s.line}>
-        <View>
-          <View style={s.dayHeading}>
-            <Text
-              accessibilityRole="header"
-              style={[s.date, { flexShrink: 1 }]}
-            >
-              {formatDay.format(date)}
-            </Text>
-            {averages.length > 0 && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Previous ${baselineDays}-day averages`}
-                accessibilityState={{ expanded: showAverages }}
-                onPress={() => setShowAverages(!showAverages)}
-                hitSlop={8}
-                style={({ pressed }) => [s.info, pressed && { opacity: 0.6 }]}
-              >
-                <Text style={{ fontSize: 18, color: colors.muted }}>ⓘ</Text>
-              </Pressable>
-            )}
-          </View>
+      <Pressable
+        accessibilityRole={expandable ? "button" : "summary"}
+        accessibilityLabel={spoken}
+        accessibilityHint={
+          expandable
+            ? "Shows your previous " +
+              baselineDays +
+              "-day averages and sleeping heart rate"
+            : undefined
+        }
+        accessibilityState={expandable ? { expanded: showAverages } : undefined}
+        disabled={!expandable}
+        onPress={() => setShowAverages(!showAverages)}
+        style={({ pressed }) => [s.vitals, pressed && { opacity: 0.8 }]}
+      >
+        <Vital
+          first
+          label="Sleep"
+          value={sleepValue}
+          unit="min"
+          change={sleep?.difference ?? null}
+        />
+        <Vital
+          label="HRV"
+          value={hrv === null ? null : String(hrv)}
+          unit="ms"
+          change={partial ? "Partial" : (variability?.difference ?? null)}
+        />
+        <Vital
+          label="Resting HR"
+          value={resting === null ? null : String(resting)}
+          unit="bpm"
+          change={heart?.difference ?? null}
+        />
+      </Pressable>
+      {showAverages && expandable && (
+        <View style={s.averages}>
+          {averages.length > 0 && (
+            <>
+              <Text style={s.label}>
+                Your previous {baselineDays}-day averages
+              </Text>
+              <Text style={s.note}>{averages.join("\n")}</Text>
+            </>
+          )}
           {minutes !== null && (
             <Text style={s.note}>
               Sleeping HR ·{" "}
@@ -468,54 +613,55 @@ export function DayMetrics({
             </Text>
           )}
         </View>
-        <View style={s.sleep}>
-          <Text style={s.label}>
-            {minutes === null
-              ? "No sleep data"
-              : "Sleep · " +
-                Math.floor(minutes / 60) +
-                " h " +
-                (minutes % 60) +
-                " min"}
-          </Text>
-          <Comparison comparison={sleep} />
-        </View>
-      </View>
-      <View style={s.line}>
-        <View style={s.metric}>
-          <View style={s.metricHeading}>
-            <Image
-              accessible={false}
-              style={s.metricIcon}
-              source={require("../../assets/icons/variability.png")}
-            />
-            <Text style={s.tag}>HRV{partial ? " · PARTIAL" : ""}</Text>
-          </View>
-          <Text style={s.value}>{hrv === null ? "—" : hrv + " ms"}</Text>
-          <Comparison comparison={variability} />
-        </View>
-        <View style={s.metric}>
-          <View style={s.metricHeading}>
-            <Image
-              accessible={false}
-              style={s.metricIcon}
-              source={require("../../assets/icons/heart.png")}
-            />
-            <Text style={s.tag}>RESTING HR</Text>
-          </View>
-          <Text style={s.value}>
-            {resting === null ? "—" : resting + " bpm"}
-          </Text>
-          <Comparison comparison={heart} />
-        </View>
-      </View>
-      {showAverages && averages.length > 0 && (
-        <View style={s.averages}>
-          <Text style={s.label}>Your {baselineDays}-day averages</Text>
-          <Text style={s.note}>{averages.join("\n")}</Text>
-        </View>
       )}
     </>
+  );
+}
+
+/** The selected day's title. It opens the calendar; past days link back to today. */
+function DayHeader({
+  date,
+  today,
+  busy,
+  onCalendar,
+  onToday,
+}: {
+  date: number;
+  today: boolean;
+  busy: boolean;
+  onCalendar: (date: number) => void;
+  onToday: () => void;
+}) {
+  return (
+    <View style={s.dayHead}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={"Choose a day, " + fullDate.format(date)}
+        disabled={busy}
+        hitSlop={8}
+        onPress={() => onCalendar(date)}
+        style={({ pressed }) => [s.dayTitle, pressed && { opacity: 0.65 }]}
+      >
+        <Text accessibilityRole="header" style={s.dayTitleText}>
+          {today ? "Today" : longDay.format(date)}
+        </Text>
+        <Chevron expanded={false} />
+      </Pressable>
+      {today ? (
+        <Text style={s.note}>{longDay.format(date)}</Text>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          hitSlop={10}
+          onPress={onToday}
+        >
+          <Text style={[s.label, { color: colors.accentText }]}>
+            Back to today
+          </Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -584,18 +730,67 @@ const DayRow = memo(function DayRow({
   active,
   day,
   load,
+  busy,
+  next,
+  onToday,
+  onCalendar,
 }: {
   active: boolean;
   day: Day;
   load: RecentLoad | null | undefined;
+  busy: boolean;
+  next: TrendDay | null | undefined;
+  onToday: () => void;
+  onCalendar: (date: number) => void;
 }) {
+  const checkIn = useMorningCheckIn(day.date);
+  const zones = useDayZones(day.date, active, day.workouts);
+  const today = !checkIn.history;
+  const count = day.workouts?.length;
   return (
     <View style={s.row}>
+      <DayHeader
+        date={day.date}
+        today={today}
+        busy={busy}
+        onCalendar={onCalendar}
+        onToday={onToday}
+      />
       <DayMetrics day={day} />
       <RecentLoadRow load={load} />
-      <MorningCheckIn date={day.date} />
-      <SimilarMornings day={day} load={load} active={active} />
-      <Workouts sessions={day.workouts} />
+      {today ? (
+        <>
+          <SimilarMornings
+            day={day}
+            load={load}
+            active={active}
+            checkIn={checkIn}
+          />
+          <Workouts
+            sessions={day.workouts}
+            zones={zones}
+            heading={
+              count
+                ? "TODAY · " + count + (count === 1 ? " WORKOUT" : " WORKOUTS")
+                : "TODAY’S WORKOUTS"
+            }
+          />
+        </>
+      ) : (
+        <>
+          <DayStory
+            day={day}
+            checkIn={checkIn}
+            workouts={count}
+            next={next}
+            training={
+              <Workouts sessions={day.workouts} heading={null} zones={zones} />
+            }
+          />
+          <SimilarMornings day={day} load={load} active={active} />
+        </>
+      )}
+      {checkIn.sheet}
     </View>
   );
 });
@@ -619,6 +814,16 @@ export function HealthPanel({
   const started = useRef(false);
   const [loadedAt, setLoadedAt] = useState<Date>();
   const today = useToday();
+  const latestLoad = useRef<typeof load>(null!);
+  const goToday = useCallback(() => void latestLoad.current(), []);
+  function switchMode(tab: "Daily" | "Trends") {
+    if (tab === mode) return;
+    onTabChange();
+    const earliest = rows[rows.length - 1]?.date;
+    if (tab === "Daily" && selected !== null && selected < earliest)
+      void load(selected, selected);
+    setMode(tab);
+  }
   useEffect(() => {
     if (!supported) return;
     let cancelled = false;
@@ -646,6 +851,7 @@ export function HealthPanel({
     });
     return () => sub.remove();
   }, [loading, mode, selected, data, loadedAt]);
+  latestLoad.current = load;
   async function load(end?: number, target?: number, automatic = false) {
     if (loading) return;
     started.current = true;
@@ -702,28 +908,42 @@ export function HealthPanel({
     <>
       {header(dailyRow)}
       <View style={s.panel}>
-        <View style={s.line}>
-          <Text style={s.title}>Overview</Text>
-          {!!rows.length && selected !== new Date().setHours(0, 0, 0, 0) && (
-            <Pressable
-              disabled={loading}
-              accessibilityRole="button"
-              hitSlop={10}
-              onPress={() => load()}
-            >
-              <Text style={[s.label, { color: colors.accentText }]}>Today</Text>
-            </Pressable>
+        <View style={[s.line, { alignItems: "center" }]}>
+          <Text accessibilityRole="header" style={s.title}>
+            Overview
+          </Text>
+          {!!data && !!rows.length && (
+            <View accessibilityRole="tablist" style={s.segment}>
+              {(["Daily", "Trends"] as const).map((tab) => (
+                <Pressable
+                  key={tab}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: mode === tab }}
+                  hitSlop={{ top: 6, bottom: 6 }}
+                  onPress={() => switchMode(tab)}
+                  style={[s.segmentItem, mode === tab && s.selectedTab]}
+                >
+                  <Text
+                    style={[
+                      s.segmentText,
+                      mode !== tab && { color: colors.muted },
+                    ]}
+                  >
+                    {tab}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           )}
         </View>
         {data && rows.length ? (
           <Week
             mode={mode}
-            setMode={setMode}
             history={data.history}
             revision={revision}
             busy={loading}
             onJump={(end, day) => load(end, day)}
-            onTabChange={onTabChange}
+            onToday={goToday}
             rows={rows}
             selected={selected}
             onSelect={setSelected}
@@ -760,19 +980,57 @@ export function HealthPanel({
   );
 }
 const s = StyleSheet.create({
-  tabs: {
+  segment: {
     flexDirection: "row",
     backgroundColor: colors.background,
-    padding: 3,
-    borderRadius: 14,
+    borderRadius: 10,
+    padding: 2,
   },
-  tab: {
-    flex: 1,
-    minHeight: 44,
+  segmentItem: {
+    minHeight: 34,
+    paddingHorizontal: 14,
+    borderRadius: 8,
     justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 11,
   },
+  segmentText: { color: colors.text, fontWeight: "600", fontSize: 14 },
+  dayHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: 12,
+  },
+  dayTitle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    minHeight: 44,
+    flexShrink: 1,
+  },
+  dayTitleText: { fontSize: 22, fontWeight: "700", color: colors.text },
+  vitals: {
+    flexDirection: "row",
+    backgroundColor: colors.background,
+    borderRadius: 16,
+    paddingVertical: 12,
+  },
+  vital: { flex: 1, paddingHorizontal: 12, gap: 2 },
+  vitalDivider: { borderLeftWidth: 1, borderLeftColor: colors.tileEdge },
+  vitalLabel: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  vitalValue: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  unit: { fontSize: 12, color: colors.muted, fontWeight: "600" },
+  vitalChange: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  storyTraining: { gap: 8 },
   selectedTab: { backgroundColor: colors.secondaryAction },
   panel: {
     backgroundColor: colors.panel,
@@ -788,69 +1046,29 @@ const s = StyleSheet.create({
     fontWeight: "700",
   },
   note: { color: colors.muted, lineHeight: 19, fontSize: 13 },
-  row: {
-    gap: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    paddingTop: 14,
-  },
+  row: { gap: 14, paddingTop: 4 },
   line: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
     gap: 12,
   },
-  metricHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    flexWrap: "wrap",
-  },
-  metricIcon: { width: 18, height: 18, tintColor: colors.muted },
-  dayHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-  },
-  info: {
-    minWidth: 32,
-    minHeight: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sleep: { paddingTop: 5, gap: 6, alignItems: "flex-end", marginLeft: "auto" },
   averages: {
     backgroundColor: colors.background,
     borderRadius: 12,
     padding: 12,
     gap: 6,
   },
-  average: { fontSize: 12, color: colors.muted, lineHeight: 17 },
-  change: {
-    fontSize: 12,
-    color: colors.text,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
-  },
-  metric: { flexGrow: 1, flexBasis: 110, gap: 4, paddingTop: 8 },
-  value: {
-    color: colors.text,
-    fontSize: 21,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
-  },
   label: {
     color: colors.text,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
-  training: { gap: 8, marginTop: 10 },
+  training: { gap: 10, marginTop: 4 },
   session: {
     backgroundColor: colors.background,
-    borderLeftColor: colors.accent,
-    borderLeftWidth: 2,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 14,
+    padding: 14,
     gap: 5,
   },
   workoutDots: {
@@ -899,7 +1117,6 @@ const s = StyleSheet.create({
     color: colors.text,
   },
   selectedText: { color: colors.background },
-  date: { fontSize: 18, fontWeight: "700", color: colors.text },
   refreshRow: {
     flexDirection: "row",
     alignItems: "center",

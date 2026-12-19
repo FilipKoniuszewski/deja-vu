@@ -17,7 +17,15 @@ import type { ReportView } from "./reportSession";
 import type { DailyPreview } from "./dailyReport";
 import { useReportMotion } from "./ReportControls";
 
-function Observation({ title, body }: { title: string; body: string }) {
+function Observation({
+  title,
+  body,
+  color,
+}: {
+  title: string;
+  body: string;
+  color: string;
+}) {
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
   const animate = useReportMotion();
@@ -50,38 +58,43 @@ function Observation({ title, body }: { title: string; body: string }) {
         animate();
         setExpanded(!expanded);
       }}
-      style={({ pressed }) => ({ gap: 3, opacity: pressed ? 0.65 : 1 })}
+      style={({ pressed }) => [s.section, { opacity: pressed ? 0.65 : 1 }]}
     >
-      <View style={s.line}>
-        <Text style={s.caption}>{title}</Text>
-        {overflow && <Chevron expanded={expanded} />}
-      </View>
-      <View>
-        {/* Web previews show full copy because line measurement is native. */}
-        {Platform.OS !== "web" && (
+      <View style={[s.pip, { backgroundColor: color }]} />
+      <View style={{ flex: 1, gap: 3 }}>
+        <View style={s.line}>
+          <Text style={s.sectionTitle}>{title}</Text>
+          {overflow && <Chevron expanded={expanded} />}
+        </View>
+        <View>
+          {/* Web previews show full copy because line measurement is native. */}
+          {Platform.OS !== "web" && (
+            <Text
+              accessible={false}
+              accessibilityElementsHidden
+              pointerEvents="none"
+              style={[
+                s.observation,
+                { position: "absolute", left: 0, right: 0, opacity: 0 },
+              ]}
+              onTextLayout={(e) => {
+                const longer = e.nativeEvent.lines.length > lines;
+                setOverflow(longer);
+                if (!longer) setExpanded(false);
+              }}
+            >
+              {content}
+            </Text>
+          )}
           <Text
-            accessible={false}
-            accessibilityElementsHidden
-            pointerEvents="none"
-            style={[
-              s.observation,
-              { position: "absolute", left: 0, right: 0, opacity: 0 },
-            ]}
-            onTextLayout={(e) => {
-              const longer = e.nativeEvent.lines.length > lines;
-              setOverflow(longer);
-              if (!longer) setExpanded(false);
-            }}
+            style={s.observation}
+            numberOfLines={
+              Platform.OS === "web" || expanded ? undefined : lines
+            }
           >
             {content}
           </Text>
-        )}
-        <Text
-          style={s.observation}
-          numberOfLines={Platform.OS === "web" || expanded ? undefined : lines}
-        >
-          {content}
-        </Text>
+        </View>
       </View>
     </Pressable>
   );
@@ -105,7 +118,6 @@ export function DailySummary({
   const showLocal = !ai?.text || expanded;
   const restored = ai?.restoredAt !== undefined;
   const [today, ...history] = ai?.text?.split("\n\n") ?? [];
-  const hasObservations = !!ai?.text || local;
   const [context, showContext] = useState(false);
   const metric = preview?.nextVsPrior
     ? "HRV vs. your average"
@@ -119,11 +131,6 @@ export function DailySummary({
   return (
     <View
       style={{
-        paddingTop: 14,
-        paddingBottom:
-          showLocal && preview?.averageHrv && !(context && preview.baseline)
-            ? 6
-            : 20,
         minHeight: loading ? Math.ceil(135 * fontScale) + 60 : undefined,
       }}
     >
@@ -135,14 +142,6 @@ export function DailySummary({
         <View>
           {failed && (
             <Text style={s.note}>Couldn’t refresh. Tap Explore to retry.</Text>
-          )}
-          {preview && !hasObservations && (
-            <View style={{ gap: 6 }}>
-              <Text style={s.headline}>{preview.headline}</Text>
-              {preview.workoutSummary && (
-                <Text style={s.note}>{preview.workoutSummary}</Text>
-              )}
-            </View>
           )}
           {ai?.text && (
             <View style={{ gap: 14 }}>
@@ -156,7 +155,7 @@ export function DailySummary({
               </View>
               {!!history.length && (
                 <View style={s.memory}>
-                  <Text style={s.caption}>Looking back</Text>
+                  <Text style={s.memoryCaption}>Looking back</Text>
                   <Text style={s.observation}>{history.join("\n\n")}</Text>
                 </View>
               )}
@@ -190,12 +189,20 @@ export function DailySummary({
           )}
           {showLocal && preview?.training && (
             <View>
-              <Observation title="Training" body={preview.training} />
+              <Observation
+                title="Training"
+                body={preview.training}
+                color={c.accentText}
+              />
             </View>
           )}
           {showLocal && preview?.recovery && (
-            <View style={{ marginTop: 14 }}>
-              <Observation title="The next morning" body={preview.recovery} />
+            <View style={{ marginTop: 16 }}>
+              <Observation
+                title="The next morning"
+                body={preview.recovery}
+                color={c.easier}
+              />
             </View>
           )}
           {ai && ai.status !== "ready" && (
@@ -227,14 +234,6 @@ export function DailySummary({
                     {restored ? "Update AI report" : "Generate AI report"}
                   </Text>
                 </Pressable>
-              )}
-            </View>
-          )}
-          {hasObservations && preview && (
-            <View style={s.coverage}>
-              <Text style={s.note}>{preview.headline}</Text>
-              {preview.workoutSummary && (
-                <Text style={s.note}>{preview.workoutSummary}</Text>
               )}
             </View>
           )}
@@ -304,22 +303,22 @@ const s = StyleSheet.create({
     color: c.easier,
     flexShrink: 1,
   },
-  coverage: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    flexWrap: "wrap",
-    marginTop: 14,
-    columnGap: 12,
-    rowGap: 2,
-  },
-  headline: { color: c.text, fontSize: 21, lineHeight: 27, fontWeight: "700" },
   caption: { color: c.easier, fontSize: 13, lineHeight: 19, fontWeight: "600" },
   memory: {
-    borderLeftWidth: 2,
-    borderLeftColor: c.easier,
-    paddingLeft: 12,
-    gap: 5,
+    backgroundColor: c.panel,
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
   },
+  memoryCaption: {
+    color: c.easier,
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: "600",
+  },
+  section: { flexDirection: "row", gap: 12 },
+  pip: { width: 3, borderRadius: 2 },
+  sectionTitle: { color: c.muted, fontSize: 13, fontWeight: "700" },
   observation: { fontSize: 16, lineHeight: 24, color: c.text },
   reportValue: {
     fontSize: 17,

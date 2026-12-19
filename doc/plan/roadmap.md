@@ -25,7 +25,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 
 Implement [optional personal AI reports](../adr/0019-private-ai-reports.md) on Filip's Mac before considering cloud hosting. Keep the current HTTP demo fictional. Once validated, the generated narrative takes the place of Training and The next morning. **View local summary** reveals the original text. Show counts, HRV controls and Explore only once.
 
-Show the local summary immediately. With AI enabled, wait for today's saved morning check-in or an explicit **Skip for today** before the first automatic request. Honor either choice on reopening Daily. A missing or unreadable entry does not count as a skip. Skip leaves today's ratings and note absent.
+Today's report card asks for the morning check-in first. Show the local summary once the athlete saves it or chooses **Skip and show the report**. With AI enabled, wait for the same choice before the first automatic request. Honor either choice on reopening Daily. A missing or unreadable entry does not count as a skip. Skip leaves today's ratings and note absent.
 
 If today's check-in was first saved or edited after local noon, treat its current contents as later context only. Label the local time of the late save or edit and respect the separate note opt-in. Never infer how the athlete felt that morning from a later entry. Preserve the [morning cutoff](../adr/0003-morning-check-in-storage.md#rating-eligibility) for matching and historical comparisons.
 
