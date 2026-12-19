@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { cases, pool, queries, unmatched } from "../cases";
 import { score } from "../score";
-import { embedLocal } from "../local";
 
 const axis = (i: number): number[] => pool.map((_, j) => i === j ? 1 : 0);
 const vectors = [
@@ -28,10 +27,6 @@ test("reject incomplete, inconsistent or unusable embeddings", () => {
   expect(() => score(vectors.slice(1))).toThrow();
   for (const invalid of [[1], axis(-1), axis(0).fill(NaN)])
     expect(() => score([...vectors.slice(0, -1), invalid])).toThrow();
-});
-
-test("blank notes never reach Ollama", async () => {
-  await expect(embedLocal(["   "])).rejects.toThrow("Empty embedding input");
 });
 
 test("fresh queries and their candidates are distinct from the original pool", async () => {

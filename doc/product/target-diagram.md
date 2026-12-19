@@ -13,7 +13,7 @@ The morning view should answer “Have I felt like this before? What did I do, a
 
 ## From today's context to historical outcomes
 
-Solid arrows show the core flow, which is implemented up to the AI narrative. Dotted arrows show optional or planned features. Matching and statistics stay on the phone. The BFF relays permitted evidence and stores only pairing and usage records ([ADR 0018](../adr/0018-sqlite-and-semantic-recall.md), [ADR 0019](../adr/0019-private-ai-reports.md)).
+Solid arrows show the core flow, which is implemented up to the AI narrative. Dotted arrows show optional or planned features. Physiological matching and statistics stay on the phone. [Semantic recall](../adr/0021-morning-note-embeddings.md) requires separate consent. The BFF relays permitted evidence and stores only pairing and usage records ([ADR 0018](../adr/0018-sqlite-and-semantic-recall.md), [ADR 0019](../adr/0019-private-ai-reports.md)).
 
 ```mermaid
 flowchart TD
@@ -53,12 +53,15 @@ flowchart TD
   Narrative -.-> History
 
   subgraph Optional["Semantic recall · Separate opt-in"]
-    History -.->|Approved changes and deletions| Embed["Embed approved notes through the BFF"]
-    Embed -.-> Index[("Qdrant · Déjà Vu collection filtered by date")]
-    Index -.-> Similar["Similar experiences by record ID"]
+    Notes -.->|Eligible morning text only| Embed["BFF · OpenAI text-embedding-3-large"]
+    History -.->|Pending revisions| Embed
+    Embed -.->|Vectors and opaque IDs via BFF| Index[("Qdrant Cloud · Déjà Vu")]
+    History -.->|Delete by opaque ID via BFF| Index
+    Index -.-> Resolve["iPhone · Check original notes, revisions and morning cutoffs"]
+    Resolve -.->|Reference and up to five permitted notes| Mini["BFF · GPT-5.4 mini checks meaning"]
+    Mini -.->|Confirmed match only| Experience["iPhone · Attach eligible context and outcomes"]
   end
-  Similar -.-> Resolve["Resolve original records on the phone, separate from physiological matches"]
-  Resolve -.-> Gate
+  Experience -.-> Gate
 
   subgraph UI["React Native · Explore the evidence"]
     Local --> Report["You've been here before"]

@@ -1,5 +1,7 @@
 # Polish morning note retrieval
 
+> Historical experiment. Commands and model choices reflect Git revision `bcb6d31`. See [ADR 0021](../../adr/0021-morning-note-embeddings.md) for the selected pipeline.
+
 ## Protocol fixed before scoring
 
 Search the [fictional pool](../../../deja-vu-bff/src/trial/embeddings/cases.ts) of 32 notes for each of 20 queries. Each of the first 16 has one intended memory and a paired distractor. Four controls have no intended answer. The motivation and sleep examples draw on [earlier fictional notes](../../../deja-vu-app/scripts/reportNotes.ts). No personal data, dates, physiological context, generated reports or outcomes enter this comparison.

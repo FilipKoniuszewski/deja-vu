@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { miniPrompt, select, selectOne, shortlist } from "../verify";
+import { miniPrompt, select, shortlist } from "../verify";
 import { memories, trials } from "../verificationCases";
 import * as original from "../cases";
 import * as fresh from "../fresh";
@@ -26,7 +26,7 @@ test("verification uses distinct texts unseen in either embedding trial", () => 
 
 test("only IDs and vectors are persisted and unexpected IDs trigger cleanup", async () => {
   const calls: string[] = [];
-  const vectors = [...memories, ...trials].map(() => [1, 0]);
+  const vectors = [...memories, ...trials].map(() => Array(3072).fill(1));
   const run = shortlist(async (method, path, body) => {
     calls.push(method + " " + path);
     if (method === "POST") return trials.map(() => ({ points: indices.map(id => ({ id: String(id) })) }));
@@ -41,12 +41,6 @@ test("only IDs and vectors are persisted and unexpected IDs trigger cleanup", as
   expect(calls.at(-1)).toBe(calls[0].replace("PUT", "DELETE"));
 });
 
-test("single choice must refer to a returned candidate or explicitly abstain", () => {
-  expect(selectOne(indices, '{"best":"D"}').selected).toBe(0);
-  expect(selectOne(indices, '{"best":"none"}').selected).toBeNull();
-  expect(() => selectOne(indices, '{"best":"Z"}')).toThrow();
-});
-
 test("mini sees only the current note and ordered candidate texts", () => {
   const prompt = miniPrompt(0, indices);
   expect(JSON.parse(prompt.input)).toEqual({
@@ -55,4 +49,12 @@ test("mini sees only the current note and ordered candidate texts", () => {
   });
   expect(prompt.format.strict).toBe(true);
   expect(prompt.format.schema.required).toEqual(["A", "B", "C", "D", "E"]);
+});
+
+test("reject incompatible embedding dimensions before any cloud write", async () => {
+  const vectors = [...memories, ...trials].map(() => [1, 0]);
+  let called = false;
+  await expect(shortlist(async () => { called = true; }, vectors))
+    .rejects.toThrow("Invalid morning embedding batch");
+  expect(called).toBe(false);
 });

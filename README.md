@@ -151,6 +151,10 @@ The app connects to http://127.0.0.1:3017 by default. To use an iPhone on a trus
 
 The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Use a separate Déjà Vu cluster for Qdrant.
 
+## Planned semantic recall
+
+[ADR 0021](doc/adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini for candidate verification. The Mac needs no local model for this pipeline. Personal synchronization is still disabled. Pairing and AI report settings grant no indexing permission.
+
 ## Check Qdrant Cloud on the Mac
 
 Set `QDRANT_URL` to the HTTPS cluster endpoint and `QDRANT_API_KEY` to a Database API key with collection management access in `deja-vu-bff/.env`. Run `bun run check:qdrant` in `deja-vu-bff`. The check creates a unique `deja_vu_probe_` collection, writes two synthetic vectors, checks the nearest match and removes the collection. After an interrupted check, inspect the cluster for leftover probes. No embedding service or phone is involved. Neither BFF startup nor offline tests run this check.

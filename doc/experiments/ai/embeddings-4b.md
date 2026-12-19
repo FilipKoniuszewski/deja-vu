@@ -1,5 +1,7 @@
 # Larger local embeddings on fresh Polish notes
 
+> Historical experiment. Commands and model choices reflect Git revision `bcb6d31`. See [ADR 0021](../../adr/0021-morning-note-embeddings.md) for the selected pipeline.
+
 ## Protocol fixed before scoring
 
 Repeat the [first comparison](embeddings.md) with [new fictional inputs](../../../deja-vu-bff/src/trial/embeddings/fresh.ts). Freeze 16 intended matches, their paired distractors and four queries without a relevant match before running any model. Each query searches all 32 candidates. Use the same raw strings and exact cosine scorer for all models. Retain the local preference rule of at most one fewer first-place hit than OpenAI and no extra paired distractor errors. Report top three separately. This tests candidate retrieval only. No threshold or permission to send personal text follows from the test.

@@ -1,5 +1,7 @@
 # Verify two embedding shortlists with GPT-5.4 mini
 
+> Historical experiment. Commands and model choices reflect Git revision `bcb6d31`. See [ADR 0021](../../adr/0021-morning-note-embeddings.md) for the selected pipeline.
+
 ## Protocol fixed before scoring
 
 Reuse the [24 fictional queries and 40 candidate notes](../../../deja-vu-bff/src/trial/embeddings/verificationCases.ts) from the [local trial](semantic-verification.md). This is a paired diagnostic on known examples, not held-out validation. Keep the saved local Qwen3 4B instructed top five unchanged. Embed the same raw memories and queries with text-embedding-3-large (3072 dimensions, one batch). Use the same Qdrant cosine search and remove the temporary collection.

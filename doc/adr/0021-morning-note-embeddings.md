@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Planned | 2026-12-19 | Filip Koniuszewski |
 
-> **Decision** · Prefer local embeddings on the Mac and keep a rebuildable index of approved morning notes in Qdrant Cloud.
+> **Decision** · Use OpenAI embeddings, Qdrant Cloud and GPT-5.4 mini to retrieve and verify approved morning notes.
 
 ## Context
 
@@ -20,15 +20,23 @@ Index one nonempty original-language note per saved morning check-in across all 
 
 For retrieval, require earlier dates and apply the [reference morning ratings cutoff](0005-personalized-morning-similarity.md#decision) before selection. Keep physiological ranking and counts separate. Resolve the [opaque source ID and revision](0018-sqlite-and-semantic-recall.md#identity-and-revisions) through iPhone SQLite. Use the local day to read SecureStore and HealthKit. Only after selection attach training, feedback and next-morning observations available within the reference date.
 
-### Processing and consent
+### Retrieval
 
-Default Semantic memory to off, independent of [report and note permissions](0019-private-ai-reports.md#consent-and-scope). Explain historical import, continuing sync, cloud storage and deletion before opt-in. Use the paired device token over trusted HTTPS to the Mac. Prefer Ollama running `qwen3-embedding:0.6b` on loopback. Compare Polish retrieval on fictional inputs before choosing the model. External embedding of personal text requires separate explicit consent. Never fall back to it automatically.
+Use OpenAI `text-embedding-3-large` for notes and queries. Search [3072-dimensional vectors with cosine similarity](../../deja-vu-bff/src/qdrant/morningIndex.ts). On [known fictional cases](../experiments/ai/semantic-mini.md), the first five contained 16/16 targets versus 12/16 with local embeddings. Validate on unseen cases before personal use.
 
-Keep text transient on the Mac. Use HTTPS and a server-only database key for a dedicated Déjà Vu collection in Qdrant Cloud. Send only vectors, opaque IDs and minimal synchronization metadata. Keep dates and original records on the phone. Restrict access to the paired owner. Exclude content, vectors, credentials and source IDs from logs. Apply [technical retention](0018-sqlite-and-semantic-recall.md#decision). Verify provider logging and deletion limits before personal use.
+Check eligibility and revisions on the phone. Send the reference note and up to five eligible original notes to GPT-5.4 mini under temporary labels. Take the highest-ranked confirmed match. Abstain on uncertainty, invalid output or missing permission. Keep the existing report path available. [Sentence verification](0020-structured-report-verification.md) remains separate.
+
+### Consent and transport
+
+Default Semantic memory to off. Require explicit opt-in covering OpenAI processing of the full eligible history, ongoing changes, queries, candidate verification and Qdrant storage. [Report permissions](0019-private-ai-reports.md#consent-and-scope) cannot grant this access. Require report and note permissions too before enriching a report. A model decision authorizes no personal transfers.
+
+Use the revocable paired device token over trusted HTTPS to the Mac. Restrict access to the paired owner. Keep text transient and service keys server-side. Require HTTPS without redirects to providers. Send only note text as embedding input. Send Qdrant only vectors, opaque IDs and minimal synchronization metadata. Keep dates and record mappings local. Exclude content, vectors, credentials and source IDs from logs. Apply [technical retention](0018-sqlite-and-semantic-recall.md#decision) and account for each provider call against the BFF budget.
 
 ### Withdrawal
 
-Retain vectors while consent and eligible originals remain. On withdrawal stop searches and uploads immediately. Queue removal of all vectors until acknowledged, including after offline periods. Preserve originals. Rebuild from eligible sources on renewed consent after cleanup or after index loss. Remote removal cannot guarantee immediate erasure of provider backups.
+Retain vectors while consent and eligible originals remain. On withdrawal stop searches and uploads immediately. Queue removal until acknowledged, including after offline periods. Preserve originals. Rebuild on renewed consent after cleanup or after index loss.
+
+Use `store: false` for verification. [OpenAI](https://developers.openai.com/api/docs/guides/your-data/) lists no application state for embeddings and default abuse monitoring up to 30 days for both endpoints, subject to exceptions. Withdrawal cannot recall submitted content. Verify provider logging and deletion limits including backups before personal use.
 
 ## Consequences
 

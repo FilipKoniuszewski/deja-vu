@@ -1,5 +1,7 @@
 # Verify retrieved morning memories locally
 
+> Historical experiment. Commands and model choices reflect Git revision `bcb6d31`. See [ADR 0021](../../adr/0021-morning-note-embeddings.md) for the selected pipeline.
+
 ## Protocol fixed before running
 
 Use [24 new fictional queries and 40 candidate notes](../../../deja-vu-bff/src/trial/embeddings/verificationCases.ts). Six paraphrases, six negations and four short queries each have one intended memory. Eight controls have none, including four with a close opposite. All historical notes are eligible by construction. This experiment excludes date filtering, health context, outcomes, synchronization and report writing.
@@ -8,7 +10,7 @@ Use [the previous instruction](embeddings-4b.md) only on queries. Compute Qwen3 
 
 Measure intended memories retrieved, selected correctly, wrongly selected and missed. Track false returns on controls, paired distractor selections, precision among returned memories and per-query latency. Require fewer wrong selections, no loss of correct selections and no false control returns to advance this configuration. Any accepted contradiction or invalid verdict needs review before personal use. Never tune on these outcomes and present the same cases as independent validation.
 
-Run `bun src/trial/embeddings/verify.ts` in the BFF with [cloud probe access](../../../README.md#check-qdrant-cloud-on-the-mac) and both Ollama models available on loopback. Set `OLLAMA_PORT` if needed. The [runner](../../../deja-vu-bff/src/trial/embeddings/verify.ts) prints batch timings and one JSON line per query. Indices start at zero in the fictional memory pool.
+Run `bun src/trial/embeddings/verify.ts` in the BFF with [cloud probe access](../../../README.md#check-qdrant-cloud-on-the-mac) and both Ollama models available on loopback. Set `OLLAMA_PORT` if needed. The [historical runner](https://github.com/FilipKoniuszewski/deja-vu/blob/bcb6d31/deja-vu-bff/src/trial/embeddings/verify.ts) prints batch timings and one JSON line per query. Indices start at zero in the fictional memory pool.
 
 ## Results · 19 December 2026
 

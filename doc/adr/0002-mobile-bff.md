@@ -16,7 +16,7 @@ HealthKit reads and basic statistics can run on the device. Future searches for 
 
 The BFF calculates the statistics deterministically and returns them with matching mornings to the React Native app. The demo serves only fictional data.
 
-All personal HealthKit reads, matching, check-ins and [reports](0011-daily-report.md) run on the phone without the BFF. Only the BFF will hold service keys.
+HealthKit reads, physiological matching, check-ins and [local reports](0011-daily-report.md) work on the phone without the BFF. Separate decisions govern [private AI reports](0019-private-ai-reports.md) and [optional semantic recall](0021-morning-note-embeddings.md). Only the BFF will hold service keys.
 
 ## Consequences
 

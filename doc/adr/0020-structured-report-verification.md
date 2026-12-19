@@ -27,7 +27,7 @@ Follow [ADR 0019](0019-private-ai-reports.md) for pairing, transport, consent, d
 ### Easier
 
 - A bad sentence can be removed while preserving independent observations.
-- A future local verifier can implement the same contract.
+- A future local report verifier can implement the same sentence contract independently of [semantic retrieval](0021-morning-note-embeddings.md).
 
 ### Harder
 
