@@ -1,3 +1,4 @@
+import { recoveryRows } from "./recoveryRows";
 import { ReportSourceLink } from "./ReportSourceLink";
 import { reportSections } from "./reportSections";
 import { clock } from "../health/formatWorkout";
@@ -48,6 +49,33 @@ function emphasized(text: string) {
         part
       ),
     );
+}
+
+function ReportBody({ title, body }: { title: string; body: string }) {
+  const recovery = title === "Recovery" ? recoveryRows(body) : undefined;
+  if (!recovery) return <Text style={s.observation}>{emphasized(body)}</Text>;
+  return (
+    <View style={{ gap: 10 }}>
+      {!!recovery.group && <Text style={s.note}>{recovery.group}</Text>}
+      {recovery.rows.map(({ label, arrow, text }) => (
+        <View key={label} style={{ gap: 2 }}>
+          <Text style={[s.note, { fontWeight: "600" }]}>{label}</Text>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {!!arrow && (
+              <Text
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                style={[s.observation, { color: c.muted }]}
+              >
+                {arrow}
+              </Text>
+            )}
+            <Text style={[s.observation, { flex: 1 }]}>{emphasized(text)}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 // Today is known from the check-in, so it is written at once. The past follows.
@@ -294,7 +322,7 @@ export function DailySummary({
                           last={i === sections.length - 1}
                         >
                           {!!detail && <Text style={s.note}>{detail}</Text>}
-                          <Text style={s.observation}>{emphasized(body)}</Text>
+                          <ReportBody title={title} body={body} />
                         </StoryStep>
                       )}
                     </ReportSourceLink>

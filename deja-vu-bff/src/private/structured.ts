@@ -65,7 +65,7 @@ export function writePrompt(facts: Facts): Prompt {
   const choices = candidates(facts);
   return {
     promptVersion: later.length
-      ? "C-sections-3"
+      ? "C-sections-4"
       : choices.length
         ? "C-sections-2"
         : "C-sections-1",
@@ -93,7 +93,7 @@ export function writePrompt(facts: Facts): Prompt {
       "Training: how rated sessions felt across matched days. Recovery: how next-morning ratings or paired readings changed. Preserve each comparison group.",
       ...(later.length
         ? [
-            "Use day3 and day7 for exact changes from the matched morning, only when supplied. Highlight a useful longer comparison when available. Use at most two recovery sentences across all horizons. The app supplies day labels. State the group and exact denominator. Do not combine time windows, imply continuous change, or assume identical samples. Lower soreness means less soreness.",
+            "Use day3 and day7 for exact changes from the matched morning, only when supplied. Highlight a useful longer comparison when available. Use at most two recovery sentences across all horizons. The app supplies day labels. Omit timing from day3 and day7 sentences. Prefer the form <Metric> was <higher/lower/unchanged> on <count> of <total> <group>. Copy the exact group and preserve any estimated-load qualifier. Do not combine time windows, imply continuous change, or assume identical samples. Lower soreness means less soreness.",
           ]
         : []),
       "Familiar: describe one earlier day only from familiar evidence. If it is the only historical evidence, use it. Link the attributed feeling to its recorded workout or next morning if available. Never generalize from it.",
