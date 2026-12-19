@@ -1,6 +1,6 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2.5 preparation
+## Start here · v6.2.5 manual import
 
 Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
@@ -8,7 +8,9 @@ Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [releas
 
 **v6.2.4 verified offline** · [Schema 2](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) preserves history and adds an empty sync table. No automatic check-in hooks or network dispatch. The Mac SQLCipher check used a synthetic database. Physical iPhone upgrade remains unverified.
 
-**Next** · Plan v6.2.5 historical import. Resolve how to discover older SecureStore days without assuming a 365-day window. Add separate consent before scheduling any personal reconciliation. The dedicated collection was created empty and [verified on a second run](../../README.md#check-qdrant-cloud-on-the-mac). Validate on unseen fictional cases and verify provider retention before personal use. No personal sync or new transfers are authorized. Keep earlier iPhone checks open.
+**v6.2.5 verified with fictional data** · [Manual import](../../README.md#preview-historical-import-on-iphone) covers all possible SecureStore days. Local preview is available after pairing. Both transfer flags remain off. The permanent collection was provisioned empty. The paid test used a disposable collection. Check the preview and encrypted migration on iPhone.
+
+**Next** · v6.2.6 should propagate creations, edits and deletions after separate consent. Keep local check-ins usable offline. Validate on unseen fictional cases and verify provider retention before personal use. No personal sync or new transfers are authorized. Keep earlier iPhone checks open.
 
 ## What Filip means by “Something familiar”
 
@@ -32,7 +34,7 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 | 6.2.3b | Local verification trial complete. Neither variant passed. |
 | 6.2.3c | Paired verification complete. OpenAI selected for embedding and semantic verification. |
 | 6.2.4 | Local SQLite queue complete and tested offline. |
-| 6.2.5 | Import approved historical entries. |
+| 6.2.5 | Manual historical import tested on fictional entries. Device check pending. |
 | 6.2.6 | Propagate creations, edits and deletions. |
 | 6.2.7 | Verify idempotent retries, revision ordering, deletion and offline operation. Daily and history must remain usable without Qdrant. |
 

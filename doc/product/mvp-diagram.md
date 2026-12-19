@@ -533,18 +533,26 @@ flowchart TD
   Open[Open encrypted history] --> Schema[Create or migrate to schema 2]
   Schema --> Reports[(Report versions and feedback)]
   Schema --> Queue[(Independent morning sync table)]
-  Test[Fictional reconciliation tests] --> Read{Read original entry}
+  Count[Count eligible notes locally] --> Review{Transfers enabled and user approves?}
+  Review -->|No| Stop[Keep preview local]
+  Review -->|Yes| Import[Manual import]
+  Retry[Import changes with active permission] --> Import
+  Import --> Read{Read original entry}
+  Withdraw[Withdraw permission] --> Delete[Queue all vector deletions]
+  Delete --> Queue
   Read -->|Read failed| Keep[Preserve existing state]
   Read -->|Eligible note| Active[Track UUID, day, save times and revisions]
   Read -->|Missing or ineligible| Remove[Keep only ID and deletion revision]
   Active --> Queue
   Remove --> Queue
-  Queue --> Ack{Simulated acknowledgement}
+  Queue --> Send[Send up to 16 changes over paired HTTPS]
+  Send -->|Unconfirmed| Pending[Keep for manual retry]
+  Send -->|HTTP 204| Ack{Acknowledged operation}
   Ack -->|Upsert| Advance[Advance only the acknowledged revision]
   Ack -->|Exact deletion| Forget[Remove pending deletion]
 ```
 
-The [device adapter](../../deja-vu-app/src/history/device.ts) prepares storage lazily. Only tests exercise reconciliation and acknowledgements. Opening history does not read notes, import records or contact a provider.
+The [device adapter](../../deja-vu-app/src/history/device.ts) prepares storage lazily. Opening history does not read notes, import records or contact a provider.
 
 ## v6.2.5 · Optional private import endpoint
 

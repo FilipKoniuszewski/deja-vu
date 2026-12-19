@@ -46,13 +46,13 @@ export function morningSync(
 
   return {
     // The caller must establish consent before scheduling any reconciliation.
-    reconcile(day: string) {
+    reconcile(day: string, limit = Infinity) {
       return serialize(async () => {
         const date = new Date(day + "T00:00:00");
         if (!Number.isFinite(+date) || localDay(date) !== day)
           throw Error("Invalid local day");
         const entry = await read(day);
-        if (!eligibleMorning(entry, +date, Infinity) || !entry.note.trim()) {
+        if (!eligibleMorning(entry, +date, limit) || !entry.note.trim()) {
           await db.runAsync(
             `UPDATE morning_sync SET ${retire} WHERE day=?`,
             day,
@@ -107,6 +107,28 @@ export function morningSync(
               change.revision,
             );
       return result.changes === 1;
+    },
+    async noteFor(change: Change) {
+      await tail;
+      const [row] = await db.getAllAsync<{
+        day: string;
+        recordedAt: string;
+        updatedAt: string;
+      }>(
+        `SELECT day,recordedAt,updatedAt FROM morning_sync
+         WHERE id=? AND revision=? AND indexedRevision<revision`,
+        change.id,
+        change.revision,
+      );
+      if (!row || change.operation !== "upsert") return null;
+      const entry = await read(row.day);
+      if (
+        !eligibleMorning(entry, +new Date(row.day + "T00:00:00"), Infinity) ||
+        entry.recordedAt !== row.recordedAt ||
+        entry.updatedAt !== row.updatedAt
+      )
+        return null;
+      return entry.note.trim() || null;
     },
     // The day never belongs in the transport payload. Resolve only current revisions.
     async dayFor(

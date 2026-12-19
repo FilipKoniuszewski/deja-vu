@@ -1,3 +1,4 @@
+import { revokeMemory } from "../sync/permission";
 import { changeAccess } from "./access";
 import { privateOrigin, tokenKey, preferenceKey } from "./origin";
 type Send = (
@@ -21,6 +22,7 @@ export type Vault = {
 export { privateOrigin } from "./origin";
 
 async function clearPermissions(vault: Vault, key: string) {
+  await revokeMemory(vault, key);
   await vault.remove(preferenceKey(key, true));
   await vault.remove("reportConsent.live.v1." + key);
   await vault.remove(preferenceKey(key, false));

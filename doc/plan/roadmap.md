@@ -16,7 +16,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
-| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.4 local queue verified offline |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.5 manual import verified with fictional data |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
@@ -82,6 +82,8 @@ The [persistent collection](../../README.md#check-qdrant-cloud-on-the-mac) was c
 **v6.2.4** · [Local synchronization state](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) verified offline on 19 December 2026. [SQLite tests](../../deja-vu-app/src/sync/__tests__/store.test.js) cover v1 migration, reopening, eligibility, replacement, stale acknowledgements, withdrawal and independent deletion. Expo’s bundled SQLCipher compiled on Mac reopened an encrypted fictional database after migration with its vote and deletion intact. 290 app tests, typecheck and iOS export passed. Physical upgrade pending. No import or network dispatch.
 
 **v6.2.5** · [Private import endpoint](../../deja-vu-bff/src/private/memory.ts) verified 19 December 2026. A disposable Qdrant collection held two fictional points after two identical batches, then zero after deletion. One OpenAI embedding call used 50 tokens ($0.00000650 estimated). Probe removed. Loopback HTTPS, 43 BFF tests and typecheck passed. Personal import disabled.
+
+[Phone import](../../deja-vu-app/src/sync/import.ts) verified with fictional notes through the HTTPS listener using simulated providers. Tests cover local counting, separate approval, retry, cancellation, revocation and cleanup. 297 app tests, typecheck, iOS export and Storybook build passed. All 11 panel states passed at 375 px in Chrome. Physical iPhone verification pending. Next is v6.2.6 automatic propagation.
 
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 

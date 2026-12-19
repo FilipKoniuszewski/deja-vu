@@ -1,3 +1,10 @@
+import { Database } from "bun:sqlite";
+import { importNotes } from "../../../../deja-vu-app/src/sync/import";
+import { morningSync } from "../../../../deja-vu-app/src/sync/store";
+import {
+  openHistory,
+  type SQL,
+} from "../../../../deja-vu-app/src/history/store";
 import { createReportSession } from "../../../../deja-vu-app/src/recall/reportSession";
 import { saveConsent } from "../../../../deja-vu-app/src/pairing/privacy";
 import { tokenKey } from "../../../../deja-vu-app/src/pairing/origin";
@@ -91,6 +98,33 @@ subjectAltName=IP:127.0.0.1
       expect(
         (await fetch(url + "memory", { tls, method: "POST" })).status,
       ).toBe(404);
+      const local = new Database(":memory:");
+      const sql: SQL = {
+        execAsync: async (query) => {
+          local.exec(query);
+        },
+        runAsync: async (query, ...args) => local.query(query).run(...args),
+        getAllAsync: async <T>(query: string, ...args: (string | number)[]) =>
+          local.query(query).all(...args) as T[],
+      };
+      await openHistory(sql);
+      const now = new Date(2026, 11, 13, 8);
+      const sync = morningSync(
+        sql,
+        () => crypto.randomUUID(),
+        async (day) =>
+          day === "2026-12-13"
+            ? {
+                status: "saved",
+                recordedAt: now.toISOString(),
+                updatedAt: now.toISOString(),
+                note: "Fikcyjny poranek",
+                scores: { energy: 2, rested: 3, motivation: 4, soreness: 1 },
+              }
+            : null,
+      );
+      const vectors = new Set<string>();
+      let embeddings = 0;
       const memory = servePrivate(store, {
         ...bind,
         cert,
@@ -98,10 +132,26 @@ subjectAltName=IP:127.0.0.1
         memory: {
           key: "fixture",
           limits: reportLimits({}),
-          send: async () => {
-            throw Error("Deletion must not call OpenAI");
+          send: async (_url, init) => {
+            embeddings++;
+            const body = JSON.parse(String(init.body));
+            expect(body.input).toEqual(["Fikcyjny poranek"]);
+            return Response.json({
+              model: body.model,
+              usage: { total_tokens: 6 },
+              data: [{ index: 0, embedding: Array(3072).fill(1) }],
+            });
           },
-          cloud: async () => ({ status: "completed" }),
+          cloud: async (method, path, body) => {
+            if (path.endsWith("/points")) return [];
+            if (method === "PUT")
+              for (const point of (body as { points: { id: string }[] }).points)
+                vectors.add(point.id);
+            else
+              for (const id of (body as { points: string[] }).points)
+                vectors.delete(id);
+            return { status: "completed" };
+          },
         },
       });
       try {
@@ -123,10 +173,38 @@ subjectAltName=IP:127.0.0.1
         const deleted = await remove(token);
         expect(deleted.status).toBe(204);
         expect(deleted.headers.get("cache-control")).toBe("no-store");
+        expect(embeddings).toBe(0);
+        const address = "https://127.0.0.1:" + memory.port;
+        const secrets = new Map([[tokenKey(address), token]]);
+        const options = {
+          address,
+          live: true,
+          queue: async () => sync,
+          uuid: () => crypto.randomUUID(),
+          signal: new AbortController().signal,
+          vault: {
+            read: async (k: string) => secrets.get(k) ?? null,
+            save: async (k: string, v: string) => {
+              secrets.set(k, v);
+            },
+            remove: async (k: string) => {
+              secrets.delete(k);
+            },
+          },
+          send: (url: string, init: RequestInit) =>
+            fetch(url, { ...init, tls }),
+        };
+        expect(await importNotes(options, "approve", now)).toBe(1);
+        expect(vectors.size).toBe(1);
+        expect(await importNotes(options, "resume", now)).toBe(0);
+        expect(await importNotes(options, "withdraw", now)).toBe(0);
+        expect(embeddings).toBe(1);
+        expect(vectors.size).toBe(0);
         store.revokeAll();
         expect((await remove(token)).status).toBe(401);
       } finally {
         memory.stop(true);
+        local.close();
       }
       expect((await device(token)).status).toBe(401);
 

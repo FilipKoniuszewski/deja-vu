@@ -155,6 +155,14 @@ The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. 
 
 [ADR 0021](doc/adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini for candidate verification. The Mac needs no local model for this pipeline. Personal synchronization is still disabled. Pairing and AI report settings grant no indexing permission.
 
+### Preview historical import on iPhone
+
+With a paired Mac, open **Settings → Mac connection → Semantic memory → Count eligible notes**. The count stays on the phone and includes nonempty morning notes created and last edited by local noon. With transfers disabled there is no import button.
+
+Keep both flags off for personal use pending new fictional evaluation and provider retention checks. For an isolated fictional setup, configure the paired HTTPS listener with `OPENAI_API_KEY`, `QDRANT_URL` and a collection-scoped read/write `QDRANT_API_KEY`. Set `PRIVATE_MEMORY_ENABLED=true` on the Mac and restart the listener. Set `EXPO_PUBLIC_PRIVATE_MEMORY_ENABLED=true` alongside `EXPO_PUBLIC_PRIVATE_BFF_URL` in the app and reload JavaScript. Keep service keys on the Mac.
+
+After counting, **Allow and import** separately authorizes paid processing. Use **Import changes** to reconcile edits and deletions manually. **Stop** interrupts work without withdrawing permission. Use **Turn off and remove vectors** and wait for completion before forgetting the Mac. If offline, reconnect and choose **Retry removal**. If already unpaired, pair again with the same Mac first. Originals remain available for a later full import. Automatic updates and semantic reports are still planned.
+
 ## Check Qdrant Cloud on the Mac
 
 Set `QDRANT_URL` to the HTTPS cluster endpoint and `QDRANT_API_KEY` to a Database API key with collection management access in `deja-vu-bff/.env`. Run `bun run check:qdrant` in `deja-vu-bff`. The check creates a unique `deja_vu_probe_` collection, writes two synthetic vectors, checks the nearest match and removes the collection. After an interrupted check, inspect the cluster for leftover probes. No embedding service or phone is involved. Neither BFF startup nor offline tests run this check.

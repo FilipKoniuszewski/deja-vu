@@ -1,3 +1,4 @@
+import { SemanticMemory } from "../sync/SemanticMemory";
 import { fetch } from "expo/fetch";
 import { vault } from "./vault";
 import { useEffect, useRef, useState } from "react";
@@ -17,6 +18,7 @@ import {
 
 export function MacConnection({ address }: { address: string }) {
   const [state, setState] = useState<State>();
+  const [working, setWorking] = useState(false);
   const [paired, setPaired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [privacy, setPrivacy] = useState<PrivacyState>({ value: off });
@@ -94,16 +96,23 @@ export function MacConnection({ address }: { address: string }) {
     );
   return (
     <PairingPanel
-      {...{ origin, state, paired, busy, run }}
+      {...{ origin, state, paired, busy: busy || working, run }}
       privacy={
-        <ReportPrivacy
-          {...privacy}
-          busy={busy}
-          change={(field, enabled) =>
-            void update(changeConsent(privacy.value, field, enabled))
-          }
-          retry={() => void update(pending.current ?? undefined)}
-        />
+        <>
+          <ReportPrivacy
+            {...privacy}
+            busy={busy || working}
+            change={(field, enabled) =>
+              void update(changeConsent(privacy.value, field, enabled))
+            }
+            retry={() => void update(pending.current ?? undefined)}
+          />
+          <SemanticMemory
+            origin={origin}
+            disabled={busy}
+            setWorking={setWorking}
+          />
+        </>
       }
     />
   );

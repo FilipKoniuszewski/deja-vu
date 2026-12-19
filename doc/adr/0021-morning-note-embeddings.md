@@ -32,6 +32,12 @@ Default Semantic memory to off. Require explicit opt-in covering OpenAI processi
 
 Use the revocable paired device token over trusted HTTPS to the Mac. Restrict access to the paired owner. Keep text transient and service keys server-side. Require HTTPS without redirects to providers. Send only note text as embedding input. Send Qdrant only vectors, opaque IDs and minimal synchronization metadata. Keep dates and record mappings local. Exclude content, vectors, credentials and source IDs from logs. Apply [technical retention](0018-sqlite-and-semantic-recall.md#decision) and account for each provider call against the BFF budget.
 
+### Historical import on iPhone
+
+Count locally before offering consent. SecureStore keys are per local day. The first check-in build (`88aa717`, 13 December 2026) only accepted the current day. Scan back through 12 December to cover time zones, with no rolling cutoff. Revisit this bound if older entries become importable. Count only eligible nonempty notes. Recheck originals before sending.
+
+Keep versioned permission and a random namespace in device secure storage for one paired HTTPS origin. Independent app and server flags default to off. v6.2.5 requires manual runs. Stopping a run preserves consent. Forgetting the Mac or losing authorization switches existing consent to removal only. Pair with the same origin again if necessary and retry cleanup before granting fresh consent. Losing the local mapping or namespace can prevent targeted deletion.
+
 ### Import batches
 
 The [private endpoint](../../deja-vu-bff/src/private/memory.ts) accepts up to 16 notes per authenticated request with explicit versioned consent. A random installation secret and source UUID derive each opaque point ID. Only the revision accompanies its vector. Run one listener and serialize writes. Check stored revisions before embedding. A repeat after a lost acknowledgement skips completed writes. Failure between embedding and storage can incur another charge. Reserve the shared monthly budget separately from daily report attempts. Unknown usage stays reserved. Deletion needs no note or paid call.
