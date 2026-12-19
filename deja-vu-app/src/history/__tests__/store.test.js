@@ -77,3 +77,33 @@ test("SQLite retains immutable versions across launches, isolates votes and dele
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("upgrade v2 without guessing old sources and keep dates tied to the saved version", async () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`CREATE TABLE reports(id TEXT PRIMARY KEY,day TEXT,savedAt INTEGER,
+      text TEXT,model TEXT,promptVersion TEXT,evidence TEXT,vote TEXT);
+      INSERT INTO reports VALUES('old','2026-03-17',0,'Earlier','test','v2','{}','Useful');
+      PRAGMA user_version=2;`);
+    const history = await openHistory(adapter(db));
+    expect((await history.latest(report.day)).sources).toBeUndefined();
+    const sources = {
+      Training: [{ metric: "training", days: ["2026-03-13", "2026-03-13"] }],
+    };
+    await history.save(
+      { ...report, sources },
+      noteTrialContext("twoSessions", true),
+    );
+    const reopened = await openHistory(adapter(db));
+    expect((await reopened.latest(report.day)).sources).toEqual(sources);
+    await reopened.remove(report.id);
+    expect(await reopened.latest(report.day)).toEqual({
+      id: "old",
+      text: "Earlier",
+      savedAt: 0,
+    });
+    expect(await reopened.choice("old")).toBe("Useful");
+  } finally {
+    db.close();
+  }
+});

@@ -121,3 +121,16 @@ export function reportSections(text: string) {
   });
   return { context, sections };
 }
+
+// Older dated reports also carry the local calendar day in their saved heading.
+// Only accept the exact app-generated line, never a date from the narrative.
+export function familiarDay(detail: string | undefined) {
+  const parts = detail?.match(
+    /^[A-Za-z]{3}, (\d{1,2}) ([A-Za-z]+) (\d{4}) · One experience$/,
+  );
+  if (!parts) return;
+  for (let month = 0; month < 12; month++) {
+    const date = new Date(Number(parts[3]), month, Number(parts[1]));
+    if (memoryDate.format(date) + " · One experience" === detail) return +date;
+  }
+}

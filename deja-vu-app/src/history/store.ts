@@ -1,3 +1,4 @@
+import { readSources, type ReportSources } from "../recall/reportSources";
 import { syncSchema } from "../sync/store";
 import type { ReportContextV2 } from "../recall/reportContextV2";
 
@@ -9,6 +10,7 @@ export type Version = {
   savedAt: number;
   model: string;
   promptVersion: string;
+  sources?: ReportSources;
 };
 export type SavedReport = Version & { vote: Vote | null };
 type Param = string | number;
@@ -68,12 +70,19 @@ export async function openHistory(db: SQL) {
       ${syncSchema}
       PRAGMA user_version=2;
       COMMIT;`);
-  } else if (schema.user_version !== 2)
+  }
+  if (schema.user_version <= 2) {
+    await db.execAsync(`
+      BEGIN IMMEDIATE;
+      ALTER TABLE reports ADD COLUMN sourceDays TEXT;
+      PRAGMA user_version=3;
+      COMMIT;`);
+  } else if (schema.user_version !== 3)
     throw Error("Unsupported history version");
   return {
     async save(r: Version, c: ReportContextV2) {
       const result = await db.runAsync(
-        "INSERT INTO reports(id,day,savedAt,text,model,promptVersion,evidence) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO reports(id,day,savedAt,text,model,promptVersion,evidence,sourceDays) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
         r.id,
         r.day,
         r.savedAt,
@@ -81,6 +90,7 @@ export async function openHistory(db: SQL) {
         r.model,
         r.promptVersion,
         evidence(c),
+        r.sources ? JSON.stringify(r.sources) : "",
       );
       if (!result.changes) {
         const [existing] = await db.getAllAsync(
@@ -96,12 +106,15 @@ export async function openHistory(db: SQL) {
     },
     async latest(day: string) {
       const [row] = await db.getAllAsync<
-        Pick<Version, "id" | "text" | "savedAt">
+        Pick<Version, "id" | "text" | "savedAt"> & { sourceDays: string | null }
       >(
-        "SELECT id,text,savedAt FROM reports WHERE day=? ORDER BY savedAt DESC,rowid DESC LIMIT 1",
+        "SELECT id,text,savedAt,sourceDays FROM reports WHERE day=? ORDER BY savedAt DESC,rowid DESC LIMIT 1",
         day,
       );
-      return row;
+      if (!row) return;
+      const { sourceDays, ...report } = row;
+      const sources = readSources(sourceDays, day);
+      return { ...report, ...(sources && { sources }) };
     },
     list(useful = false, limit = 20) {
       return db.getAllAsync<SavedReport>(

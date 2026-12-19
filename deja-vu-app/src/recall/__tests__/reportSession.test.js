@@ -449,3 +449,54 @@ test("a local look keeps earlier reports private once notes are off, and waits o
   expect(await peek()).toMatchObject({ status: "changed", versionId: "v1" });
   expect(calls).toHaveLength(1);
 });
+
+test("Daily reopens the exact local date index without sending it or recalculating it", async () => {
+  const { Database } = await import("bun:sqlite");
+  const { adapter } = await import("../../__tests__/sqliteAdapter");
+  const { openHistory } = await import("../../history/store");
+  const { shiftDay } = await import("../../health/dayNavigation");
+  const { localDay } = await import("../../checkin/morning");
+  const db = new Database(":memory:");
+  try {
+    const historyStore = await openHistory(adapter(db));
+    const { run, peek, restart, vault, config, calls } = await setup(
+      async () => historyStore,
+    );
+    await saveConsent(address, vault, { reports: true, notes: true });
+    const localDates = new Map(
+      Array.from({ length: 8 }, (_, i) => [
+        "m" + (i + 1),
+        shiftDay(date, -i - 2),
+      ]),
+    );
+    config.reply = (id) => ({
+      id,
+      similarMornings: 8,
+      context: today,
+      training: history,
+      recovery: ["Your HRV rose on 3 of 6 paired mornings."],
+      familiar: [],
+      writer: { model: "fictional", promptVersion: "C-sections-2" },
+    });
+    const first = await run({
+      build: async () => ({
+        identity: "first",
+        context: noteTrialContext("twoSessions", true),
+        localDates,
+      }),
+    });
+    expect(first.sources.Training[0].days).toHaveLength(8);
+    expect(first.sources.Recovery[0].days).toHaveLength(6);
+    for (const d of localDates.values())
+      expect(JSON.stringify(calls[0].payload)).not.toContain(
+        localDay(new Date(d)),
+      );
+    localDates.clear();
+    restart();
+    expect((await peek()).sources).toEqual(first.sources);
+    expect((await run()).sources).toEqual(first.sources);
+    expect(calls).toHaveLength(1);
+  } finally {
+    db.close();
+  }
+});

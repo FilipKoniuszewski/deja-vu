@@ -1,3 +1,4 @@
+import { reportSources, type ReportSources } from "./reportSources";
 import { reportText } from "./reportSections";
 import type { HistoryStore } from "../history/store";
 import { forget, type Vault } from "../pairing/client";
@@ -13,6 +14,7 @@ type Input = {
   localDates?: ReadonlyMap<string, number>;
 };
 export type ReportView = {
+  sources?: ReportSources;
   text?: string;
   versionId?: string;
   unsaved?: boolean;
@@ -71,7 +73,12 @@ export function createReportSession(
       .then((db) => db.latest?.(day))
       .catch(() => undefined);
     return (
-      row && { text: row.text, versionId: row.id, restoredAt: row.savedAt }
+      row && {
+        ...(row.sources && { sources: row.sources }),
+        text: row.text,
+        versionId: row.id,
+        restoredAt: row.savedAt,
+      }
     );
   }
   // Local reads only, so Daily need not wait for its comparisons. Returns
@@ -275,7 +282,13 @@ export function createReportSession(
       const text = reportText(body, id, context, dates, date);
       if (stale() || controller.signal.aborted) return;
       if (!text) return await failure("rejected");
-      if (!storage) return remember({ status: "ready", text });
+      const sources = reportSources(context, dates, date, text);
+      const ready = {
+        status: "ready" as const,
+        text,
+        ...(sources && { sources }),
+      };
+      if (!storage) return remember(ready);
       const { model, promptVersion } =
         (body as { writer?: { model?: unknown; promptVersion?: unknown } })
           .writer ?? {};
@@ -286,16 +299,24 @@ export function createReportSession(
           const db = await storage();
           if (stale() || controller.signal.aborted) return;
           await db.save(
-            { id, day, text, savedAt: Date.now(), model, promptVersion },
+            {
+              id,
+              day,
+              text,
+              savedAt: Date.now(),
+              model,
+              promptVersion,
+              ...(sources && { sources }),
+            },
             data.context,
           );
           if (stale() || controller.signal.aborted) return;
-          return remember({ status: "ready", text, versionId: id });
+          return remember({ ...ready, versionId: id });
         } catch {
           if (stale() || controller.signal.aborted) return;
         }
       }
-      return remember({ status: "ready", text, unsaved: true });
+      return remember({ ...ready, unsaved: true });
     } catch {
       if (!stale() && active === controller) return { status: "offline" };
     } finally {

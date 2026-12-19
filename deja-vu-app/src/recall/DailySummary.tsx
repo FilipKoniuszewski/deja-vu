@@ -1,3 +1,4 @@
+import { ReportSourceLink } from "./ReportSourceLink";
 import { reportSections } from "./reportSections";
 import { clock } from "../health/formatWorkout";
 import { DailyVote } from "../history/ReportHistory";
@@ -279,15 +280,24 @@ export function DailySummary({
                     <Text style={s.observation}>{today}</Text>
                   </StoryStep>
                   {sections.map(({ title, body, detail }, i) => (
-                    <StoryStep
+                    <ReportSourceLink
                       key={title + i}
-                      label={title}
-                      color={sectionColors[title] ?? c.easier}
-                      last={i === sections.length - 1}
+                      title={title}
+                      detail={detail}
+                      sources={ai.sources}
                     >
-                      {!!detail && <Text style={s.note}>{detail}</Text>}
-                      <Text style={s.observation}>{emphasized(body)}</Text>
-                    </StoryStep>
+                      {(indicator) => (
+                        <StoryStep
+                          detail={indicator}
+                          label={title}
+                          color={sectionColors[title] ?? c.easier}
+                          last={i === sections.length - 1}
+                        >
+                          {!!detail && <Text style={s.note}>{detail}</Text>}
+                          <Text style={s.observation}>{emphasized(body)}</Text>
+                        </StoryStep>
+                      )}
+                    </ReportSourceLink>
                   ))}
                 </>
               ) : awaiting ? (

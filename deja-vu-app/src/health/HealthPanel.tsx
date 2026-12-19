@@ -1,3 +1,4 @@
+import { OpenReportDay } from "../recall/ReportSourceLink";
 import { Skeleton } from "../Skeleton";
 import {
   dailyEnabled,
@@ -246,36 +247,40 @@ function Week({
             width={width}
           />
         ) : (
-          <DayPager
-            loads={loads}
-            key={String(width) + "-" + revision}
-            width={width}
-            days={days}
-            current={current}
-            onSelect={onSelect}
-            busy={busy}
-            nights={nights}
-            loadedUntil={end}
-            onToday={onToday}
-            onCalendar={onCalendar}
-            leading={
-              <WeekArrow
-                back
-                end={end}
-                current={days[current].date}
-                busy={busy}
-                onJump={onJump}
-              />
-            }
-            trailing={
-              <WeekArrow
-                end={end}
-                current={days[current].date}
-                busy={busy}
-                onJump={onJump}
-              />
-            }
-          />
+          <OpenReportDay.Provider
+            value={busy ? undefined : (date) => onJump(date, date)}
+          >
+            <DayPager
+              loads={loads}
+              key={String(width) + "-" + revision}
+              width={width}
+              days={days}
+              current={current}
+              onSelect={onSelect}
+              busy={busy}
+              nights={nights}
+              loadedUntil={end}
+              onToday={onToday}
+              onCalendar={onCalendar}
+              leading={
+                <WeekArrow
+                  back
+                  end={end}
+                  current={days[current].date}
+                  busy={busy}
+                  onJump={onJump}
+                />
+              }
+              trailing={
+                <WeekArrow
+                  end={end}
+                  current={days[current].date}
+                  busy={busy}
+                  onJump={onJump}
+                />
+              }
+            />
+          </OpenReportDay.Provider>
         ))}
       <DayCalendar
         month={calendar}
