@@ -274,3 +274,57 @@ test("a one-time import grants no ongoing AI access and one switch withdraws bot
     db.close();
   }
 });
+
+test("offline edits coalesce, lost acknowledgements reuse revisions and history stays readable", async () => {
+  const { db, options, run, notes, sync, read } = await fixture();
+  try {
+    const day = "2026-12-18";
+    notes.clear();
+    notes.set(day, saved(day));
+    const cloud = new Map();
+    let writes = 0,
+      offline = true,
+      drop = true;
+    options.send = async (_, init) => {
+      if (offline) throw Error("offline");
+      const { operation, items } = JSON.parse(init.body);
+      for (const { id, revision } of items) {
+        if (operation === "delete") cloud.delete(id);
+        else if ((cloud.get(id) ?? 0) < revision) {
+          cloud.set(id, revision);
+          writes++;
+        }
+      }
+      if (drop) {
+        drop = false;
+        throw Error("lost acknowledgement");
+      }
+      return { status: 204 };
+    };
+    await expect(run("approve")).rejects.toThrow("offline");
+    await openHistory(adapter(db));
+    expect((await read(day)).note).toBe("Fikcyjny wpis");
+    expect(db.query("SELECT count(*) AS n FROM reports").get().n).toBe(0);
+    notes.set(day, {
+      ...saved(day),
+      updatedAt: new Date(day + "T09:00:00").toISOString(),
+      note: "Korekta",
+    });
+    offline = false;
+    await expect(run("resume")).rejects.toThrow("lost acknowledgement");
+    options.queue = async () => morningSync(adapter(db), options.uuid, read);
+    expect(await run("resume")).toBe(1);
+    expect([...cloud.values()]).toEqual([2]);
+    expect(writes).toBe(1);
+    offline = true;
+    notes.clear();
+    await expect(run("resume")).rejects.toThrow("offline");
+    expect((await sync.pending())[0].operation).toBe("delete");
+    offline = false;
+    await run("resume");
+    expect(cloud.size).toBe(0);
+    expect(await sync.pending()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});

@@ -16,7 +16,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
-| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.6 shared consent and synchronization |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | v6.2.7 verified offline |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
@@ -86,6 +86,8 @@ The [persistent collection](../../README.md#check-qdrant-cloud-on-the-mac) was c
 [Phone import](../../deja-vu-app/src/sync/import.ts) verified with fictional notes through the HTTPS listener using simulated providers. Tests cover local counting, separate approval, retry, cancellation, revocation and cleanup. 297 app tests, typecheck, iOS export and Storybook build passed. All 11 panel states passed at 375 px in Chrome. Historical transfer confirmed on iPhone and Qdrant.
 
 **v6.2.6** · One AI choice replaces the separate controls. [Synchronization](../../deja-vu-app/src/sync/device.ts) runs on consent changes, foreground and check-in mutations. 299 app tests, 43 BFF tests, typechecks, iOS export and eight privacy stories passed. Verify ongoing offline recovery in v6.2.7.
+
+**v6.2.7** · [Offline regression](../../deja-vu-app/src/sync/__tests__/import.test.js) covers an edit during outage, reopening after lost acknowledgement, one write per revision, local reads and deletion after reconnect. 300 app tests and typecheck passed. Device outage not simulated.
 
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 
