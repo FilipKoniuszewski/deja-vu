@@ -7,9 +7,9 @@ import { shiftDay } from "./dayNavigation";
 import { plot, trendPoints, spans, type Span, type TrendDay } from "./trends";
 type Props = {
   days: TrendDay[];
-  selected: number;
+  /** Daily's day when Trends opens. Chart selection stays in Trends. */
+  initial: number;
   width: number;
-  onSelect: (date: number) => void;
 };
 type Points = ReturnType<typeof trendPoints>;
 type ChartProps = {
@@ -277,7 +277,8 @@ function Chart({ days, current, width, onSelect, metric, span }: ChartProps) {
   );
 }
 
-export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
+export function WeeklyTrends({ days, initial, width }: Props) {
+  const [selected, setSelected] = useState(initial);
   const [span, setSpan] = useState<Span>(7);
   const [extra, setExtra] = useState<{
     base: TrendDay[];
@@ -348,11 +349,11 @@ export function WeeklyTrends({ days, selected, width, onSelect }: Props) {
       points={points}
       current={current}
       width={width}
-      onSelect={onSelect}
+      onSelect={setSelected}
       span={span}
       onSpan={(n) => {
         if (selected < shiftDay(days[days.length - 1].date, 1 - n))
-          onSelect(days[days.length - 1].date);
+          setSelected(days[days.length - 1].date);
         setSpan(n);
       }}
       history={loading ? (failed ? "failed" : "loading") : "ready"}

@@ -236,9 +236,8 @@ function Week({
         (mode === "Trends" ? (
           <WeeklyTrends
             days={history}
-            selected={selected ?? days[current].date}
+            initial={days[current].date}
             width={width}
-            onSelect={onSelect}
           />
         ) : (
           <DayPager
@@ -819,9 +818,6 @@ export function HealthPanel({
   function switchMode(tab: "Daily" | "Trends") {
     if (tab === mode) return;
     onTabChange();
-    const earliest = rows[rows.length - 1]?.date;
-    if (tab === "Daily" && selected !== null && selected < earliest)
-      void load(selected, selected);
     setMode(tab);
   }
   useEffect(() => {
