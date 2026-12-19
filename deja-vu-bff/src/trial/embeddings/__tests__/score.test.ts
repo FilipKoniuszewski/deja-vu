@@ -33,3 +33,20 @@ test("reject incomplete, inconsistent or unusable embeddings", () => {
 test("blank notes never reach Ollama", async () => {
   await expect(embedLocal(["   "])).rejects.toThrow("Empty embedding input");
 });
+
+test("fresh queries and their candidates are distinct from the original pool", async () => {
+  const fresh = await import("../fresh");
+  const original = new Set<string>([...pool, ...queries]);
+  const all = [...fresh.pool, ...fresh.queries];
+  expect(all.some(text => original.has(text))).toBe(false);
+  expect(new Set(all).size).toBe(all.length);
+  expect(fresh.pool.length).toBe(2 * fresh.cases.length);
+  expect(fresh.queries.slice(fresh.cases.length)).toEqual(fresh.unmatched);
+});
+
+test("scoring uses the supplied pool boundary and leaves unmatched queries unranked", () => {
+  const fixture = { cases: [1], pool: ["a", "b"], queries: ["c", "d"] };
+  const rows = score([[1, 0], [0, 1], [1, 0], [0, 1]], fixture);
+  expect(rows[0]).toMatchObject({ index: 0, rank: 1 });
+  expect(rows[1]).toEqual({ index: 1, cosine: 1 });
+});

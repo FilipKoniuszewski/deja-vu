@@ -1,6 +1,11 @@
-import { cases, pool, queries } from "./cases";
+import * as original from "./cases";
 
-export function score(batch: number[][]) {
+export function score(batch: number[][], fixture: {
+  pool: readonly string[];
+  queries: readonly string[];
+  cases: readonly unknown[];
+} = original) {
+  const { cases, pool, queries } = fixture;
   const size = batch[0]?.length;
   if (!size || batch.length !== pool.length + queries.length) throw Error("Incomplete batch");
   const unit = batch.map(vector => {
