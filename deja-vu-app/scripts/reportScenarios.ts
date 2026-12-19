@@ -4,15 +4,13 @@ import { loadBefore } from "../src/health/recentLoad";
 import { reportContext } from "../src/recall/reportContext";
 import { fictionalProfile } from "./fictionalProfiles";
 
-export const scenarios = [
-  "doubles",
-  "highHrv",
-  "shortSleep",
-  "motivation",
-  "missing",
-  "mixed",
-] as const;
-export type Scenario = (typeof scenarios)[number];
+type Scenario =
+  | "doubles"
+  | "highHrv"
+  | "shortSleep"
+  | "motivation"
+  | "missing"
+  | "mixed";
 
 const scenarioInstructions = [
   "Write a natural English morning report for an endurance athlete. Use second person, two short paragraphs, at most 85 words. No headings or lists.",
@@ -23,7 +21,7 @@ const scenarioInstructions = [
   "Respect limits. State small samples and missing coverage naturally. Omit unsupported outcomes. No advice, predictions, causal claims or guesses about matching.",
 ].join(" ");
 
-export function scenarioData(name: Scenario) {
+function scenarioData(name: Scenario) {
   const input = fictionalProfile("established");
   const { reference, history } = input;
   const scores = new Map(input.scores);

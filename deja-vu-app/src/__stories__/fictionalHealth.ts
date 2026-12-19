@@ -236,7 +236,7 @@ export function quantitySamples(identifier: string, from: number, to: number) {
   return out;
 }
 
-export type FictionalWorkout = ReturnType<typeof workout>;
+type FictionalWorkout = ReturnType<typeof workout>;
 
 function workout(k: number, plan: Plan, n: number) {
   const start = at(k, plan.hour);
@@ -332,7 +332,7 @@ function localDay(time: number) {
 }
 const clamp = (n: number) => Math.min(5, Math.max(1, Math.round(n)));
 
-export function fictionalStore({ checkIns = true, startup = true } = {}) {
+function fictionalStore({ checkIns = true, startup = true } = {}) {
   const entries = new Map<string, string>([
     ...(startup ? [["dejavu.daily.startup.v1", "1"] as const] : []),
     ["dejavu.zones.v1." + WorkoutActivityType.cycling, "[130,145,160,172]"],

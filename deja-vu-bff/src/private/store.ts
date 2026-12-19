@@ -24,7 +24,7 @@ type Usage = {
 };
 
 // Content-free validation finding: a rejected draft or a warning on a shown one.
-export type FindingRow = {
+type FindingRow = {
   promptVersion: string;
   severity?: "rejected" | "warning";
   reason: string;

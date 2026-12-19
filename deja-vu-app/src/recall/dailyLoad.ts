@@ -3,7 +3,7 @@ import type { LoadRecord } from "../health/recentLoad";
 import type { Outcomes } from "./outcomes";
 
 export const loadWindow = 42;
-export const minimumTrainingDays = 12;
+const minimumTrainingDays = 12;
 const bands = [
   "No workouts found",
   "Low load",

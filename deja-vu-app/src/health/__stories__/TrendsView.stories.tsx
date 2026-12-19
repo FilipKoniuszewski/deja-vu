@@ -21,7 +21,7 @@ const history: TrendDay[] = Array.from({ length: total }, (_, i) => ({
 // Watch VO₂ max estimates arrive every few days, with a gap in spring.
 const fitness = new Map(
   history
-    .filter((d, i) => i % 6 === 0 && (i < 300 || i > 360))
+    .filter((_, i) => i % 6 === 0 && (i < 300 || i > 360))
     .map((d, i) => [d.date, 44 + Math.sin(i / 6) + i / 40] as const),
 );
 

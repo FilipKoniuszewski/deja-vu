@@ -4,8 +4,8 @@ import { loadBefore, type LoadRecord } from "../health/recentLoad";
 import { fields, type Scores } from "../checkin/morning";
 
 export const historyDays = 365;
-export const minimumScore = 75;
-export const maxMatches = 20;
+const minimumScore = 75;
+const maxMatches = 20;
 export type Morning = {
   date: number;
   minutes: number | null;
@@ -16,7 +16,7 @@ export type Morning = {
   sleepingCount?: number;
 };
 type Complete = Morning & { hrv: number; minutes: number };
-export type Context = {
+type Context = {
   sleepingRates?: Map<number, number>;
   rates?: Map<number, number | null>;
   scores?: Map<number, Scores>;

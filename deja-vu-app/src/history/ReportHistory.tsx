@@ -66,7 +66,7 @@ function VoteIcon({ value }: { value: Vote }) {
   );
 }
 
-export function VoteRow({
+function VoteRow({
   vote,
   choose,
 }: {

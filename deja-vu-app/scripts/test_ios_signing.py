@@ -88,7 +88,8 @@ class RenewalTest(unittest.TestCase):
         self.save.assert_not_called()
 
     def test_reuse_ready_candidate(self):
-        sign.renew(self.target, False)
+        with patch("builtins.print"):
+            sign.renew(self.target, False)
         self.assertTrue(self.target["installed"])
         self.assertEqual(sign.expiry(self.target), self.now + dt.timedelta(days=7))
         self.build.assert_not_called()

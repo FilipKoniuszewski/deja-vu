@@ -43,7 +43,7 @@ const hit = z.object({
 });
 const path = morningIndex.collection + "/points";
 const verdict = z.enum(["match", "conflict", "other"]);
-export function comparison(current: string, candidates: string[]): Prompt {
+function comparison(current: string, candidates: string[]): Prompt {
   const labels = candidates.map((_, i) => "ABCDE"[i]);
   return {
     promptVersion: "memory-verdict-1",

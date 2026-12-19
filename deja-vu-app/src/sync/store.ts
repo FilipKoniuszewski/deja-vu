@@ -2,7 +2,7 @@ import { eligibleMorning, localDay, type Entry } from "../checkin/morning";
 import type { SQL } from "../history/store";
 
 // One historical backfill only. Never use late edits for morning matching.
-export function historicalEdit(
+function historicalEdit(
   entry: Entry | null,
   day: string,
   limit: number,

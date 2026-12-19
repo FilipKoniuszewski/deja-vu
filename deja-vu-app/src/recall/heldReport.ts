@@ -1,7 +1,7 @@
 import type { DailyPreview } from "./dailyReport";
 import type { ReportView } from "./reportSession";
 
-export type Key = { date: number | null; access: string; checkIn: number };
+type Key = { date: number | null; access: string; checkIn: number };
 /** The last thing Daily could show, kept while a new snapshot is prepared. */
 export type Held = {
   date: number;
