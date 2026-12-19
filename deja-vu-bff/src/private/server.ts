@@ -1,3 +1,4 @@
+import { recall } from "./recall";
 import { memoryHandler, type MemoryProvider } from "./memory";
 import { report } from "./report";
 import type { Provider } from "./generate";
@@ -57,6 +58,10 @@ export function servePrivate(
       const token = /^Bearer ([a-f0-9]{64})$/.exec(
         request.headers.get("authorization") ?? "",
       )?.[1];
+      if (url.pathname === "/v1/recall" && options.memory)
+        return token
+          ? recall(request, store, options.memory, token)
+          : reply(401);
       if (url.pathname === "/v1/memory" && memory)
         return reply(token ? await memory(request, token) : 401);
       if (url.pathname === "/v1/reports" && options.provider) {

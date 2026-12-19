@@ -23,7 +23,7 @@ import type { evidence } from "./writer";
 export type Provider = { send: Transport; key: string; limits: Limits };
 export const verifier = "gpt-5.4-mini-2026-03-17";
 
-function estimate(prompt: Prompt, selected: Model) {
+export function estimate(prompt: Prompt, selected: Model) {
   return Math.ceil(
     metrics(
       {

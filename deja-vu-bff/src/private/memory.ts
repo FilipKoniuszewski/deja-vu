@@ -47,7 +47,7 @@ const nanoPerToken = 130;
 const path = morningIndex.collection + "/points";
 
 // The installation secret stays out of Qdrant. Distinct scopes cannot target each other's IDs.
-function pointId(scope: string, id: string) {
+export function pointId(scope: string, id: string) {
   const hex = createHash("sha256")
     .update(scope + "/" + id)
     .digest("hex");

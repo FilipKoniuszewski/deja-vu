@@ -17,8 +17,9 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
 | **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | v6.2.7 verified offline |
-| **v6.3** | Semantic search and enrichment of AI report context | Planned |
+| **v6.3** | Semantic search and enrichment of AI report context | Search verified, report integration in v6.5 |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
+| **v6.5** | Connect verified day evidence to Daily AI reports | Planned |
 
 ### v6.0 · Private reports
 
@@ -96,6 +97,8 @@ The [persistent collection](../../README.md#check-qdrant-cloud-on-the-mac) was c
 Retrieve relevant experiences from approved notes for the selected athlete and reference date. Keep semantic results separate from physiological matches and their denominators. Resolve source evidence locally. Generated prose cannot establish a historical fact.
 
 **Done when** a fictional paraphrase retrieves the intended experience, later observations cannot affect matching, and missing results or an unavailable index leave the existing report path usable.
+
+[Held-out check](../../deja-vu-bff/src/trial/embeddings/heldOut.ts) on 19 December 2026 selected both paraphrases ahead of opposite states and abstained on the absent experience. Four calls including setup cost $0.00291036. Search plus verification took 1.43–1.62 s. The temporary collection was removed. 301 app tests and 44 BFF tests passed.
 
 ### v6.4 · Evaluate RAG
 

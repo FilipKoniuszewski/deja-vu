@@ -24,6 +24,8 @@ For retrieval, require earlier dates and apply the [reference morning ratings cu
 
 Use OpenAI `text-embedding-3-large` for notes and queries. Search [3072-dimensional vectors with cosine similarity](../../deja-vu-bff/src/qdrant/morningIndex.ts). On [known fictional cases](../experiments/ai/semantic-mini.md), the first five contained 16/16 targets versus 12/16 with local embeddings. Validate on unseen cases before personal use.
 
+Reuse the indexed reference vector by ID. The phone supplies up to 700 recent eligible earlier IDs and revisions per search to fit the private request limit. The Mac restricts Qdrant to this installation’s derived IDs. No dates, outcomes or vectors cross the phone boundary during search. Missing reference vectors and stale hits cannot produce evidence.
+
 Check eligibility and revisions on the phone. Send the reference note and up to five eligible original notes to GPT-5.4 mini under temporary labels. Take the highest-ranked confirmed match. Abstain on uncertainty, invalid output or missing permission. Keep the existing report path available. [Sentence verification](0020-structured-report-verification.md) remains separate.
 
 ### Consent and transport

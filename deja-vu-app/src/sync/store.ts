@@ -162,6 +162,19 @@ export function morningSync(
         return null;
       return entry.note.trim() || null;
     },
+    async indexed(through: string) {
+      await tail;
+      return db.getAllAsync<{
+        id: string;
+        day: string;
+        revision: number;
+        recordedAt: string;
+        updatedAt: string;
+      }>(
+        "SELECT id,day,revision,recordedAt,updatedAt FROM morning_sync WHERE day<=? AND indexedRevision=revision ORDER BY day DESC",
+        through,
+      );
+    },
     // The day never belongs in the transport payload. Resolve only current revisions.
     async dayFor(
       id: string,

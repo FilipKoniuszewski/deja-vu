@@ -564,3 +564,15 @@ flowchart TD
 ```
 
 The [endpoint](../../deja-vu-bff/src/private/memory.ts) defaults to off. A failed operation leaves the phone responsible for retry. The Mac retains technical usage only.
+
+## v6.3 · Note retrieval
+
+```mermaid
+flowchart TD
+  Phone[Current indexed note and earlier eligible revisions] --> Mac[Paired HTTPS · /v1/recall]
+  Mac --> Query[Qdrant · query by point ID with scoped allowlist]
+  Query --> Resolve[iPhone checks up to five revisions and original entries]
+  Resolve --> Judge[Mac sends only labeled note text to GPT-5.4 mini]
+  Judge -->|First confirmed match| Source[Recheck original on device]
+  Judge -->|No match or unavailable| Base[Keep base evidence]
+```

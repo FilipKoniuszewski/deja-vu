@@ -328,3 +328,65 @@ test("offline edits coalesce, lost acknowledgements reuse revisions and history 
     db.close();
   }
 });
+
+test("semantic search gates by local clock, current revisions and permission before sharing notes", async () => {
+  const { findMemory } = await import("../recall");
+  const { db, vault, notes, sync, run, read, options } = await fixture();
+  try {
+    notes.clear();
+    for (const [d, t] of [
+      [17, "14:00:00"],
+      [18, "08:00:00"],
+      [29, "11:01:00"],
+      [30, "08:00:00"],
+    ]) {
+      const day = "2026-12-" + d;
+      notes.set(day, { ...saved(day, t), note: "test " + d });
+    }
+    await run("approve");
+    const rows = await sync.indexed("2026-12-30");
+    const ask = (exchange) =>
+      findMemory(
+        sync,
+        read,
+        vault,
+        address,
+        +new Date(2026, 11, 30),
+        now,
+        "test 30",
+        exchange,
+        options.signal,
+      );
+    let calls = 0;
+    const send = async (body) => {
+      calls++;
+      if (body.operation === "search") {
+        expect(body.candidates).toHaveLength(1);
+        expect(body.candidates[0].id).toBe(rows[2].id);
+        expect(JSON.stringify(body)).not.toContain("2026-");
+        return { candidates: body.candidates };
+      }
+      expect(body.candidates).toEqual(["test 18"]);
+      return { index: 0 };
+    };
+    expect(await ask(send)).toBeUndefined();
+    expect(calls).toBe(0);
+    await saveConsent(address, vault, aiConsent(true));
+    expect((await ask(send)).note).toBe("test 18");
+    expect(await ask(async () => ({ candidates: [rows[0]] }))).toBeUndefined();
+    expect(
+      await ask(async (body) =>
+        body.operation === "verify" ? { index: null } : send(body),
+      ),
+    ).toBeUndefined();
+    expect(
+      await ask(async (body) => {
+        const r = await send(body);
+        if (body.operation === "verify") notes.delete("2026-12-18");
+        return r;
+      }),
+    ).toBeUndefined();
+  } finally {
+    db.close();
+  }
+});
