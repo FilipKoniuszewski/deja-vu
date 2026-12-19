@@ -21,7 +21,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Off: Story = {};
 export const Preview: Story = {
-  args: { live: false, state: { mode: "off", count: 12 } },
+  args: {
+    live: false,
+    state: { mode: "off", count: 3, empty: 1, late: 2, skipped: 1 },
+  },
 };
 export const Confirm: Story = { args: { state: { mode: "off", count: 12 } } };
 export const Empty: Story = { args: { state: { mode: "off", count: 0 } } };

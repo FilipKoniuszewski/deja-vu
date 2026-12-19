@@ -61,7 +61,7 @@ export function SemanticMemory({
     try {
       if (action === "count") {
         reviewed.current = morningRevision();
-        await load({ count: await countNotes(readMorning, controller.signal) });
+        await load(await countNotes(readMorning, controller.signal));
       } else {
         if (
           action === "approve" &&

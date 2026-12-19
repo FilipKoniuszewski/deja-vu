@@ -8,9 +8,9 @@ Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [releas
 
 **v6.2.4 verified offline** · [Schema 2](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) preserves history and adds an empty sync table. No automatic check-in hooks or network dispatch. The Mac SQLCipher check used a synthetic database. Physical iPhone upgrade remains unverified.
 
-**v6.2.5 verified with fictional data** · [Manual import](../../README.md#preview-historical-import-on-iphone) covers all possible SecureStore days. Local preview is available after pairing. Both transfer flags remain off. The permanent collection was provisioned empty. The paid test used a disposable collection. Check the preview and encrypted migration on iPhone.
+**v6.2.5 verified with fictional data** · [Manual import](../../README.md#preview-historical-import-on-iphone) covers all possible SecureStore days. Local preview is available after pairing. The owner requested live import. Local flags are enabled and the private listener returned 401 to an unauthenticated HTTPS request. Only the owner can approve import in the app. The permanent collection was provisioned empty. The paid test used a disposable collection. Check the preview and encrypted migration on iPhone.
 
-**Next** · v6.2.6 should propagate creations, edits and deletions after separate consent. Keep local check-ins usable offline. Validate on unseen fictional cases and verify provider retention before personal use. No personal sync or new transfers are authorized. Keep earlier iPhone checks open.
+**Next** · v6.2.6 should propagate creations, edits and deletions after separate consent. Keep local check-ins usable offline. Validate on unseen fictional cases and verify provider retention before personal use. No agent-initiated personal transfers are authorized. Keep earlier iPhone checks open.
 
 ## What Filip means by “Something familiar”
 

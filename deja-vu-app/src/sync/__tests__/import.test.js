@@ -78,7 +78,13 @@ test("scan every possible local day through both clock changes without an annual
     new AbortController().signal,
     new Date(2028, 0, 1),
   );
-  expect(count).toBe(2);
+  expect(count).toEqual({
+    count: 2,
+    late: 1,
+    skipped: 1,
+    empty: 1,
+    invalid: 0,
+  });
   expect(new Set(keys).size).toBe(keys.length);
   expect(keys).toContain("2027-10-31");
   expect(keys.at(-1)).toBe("2026-12-12");
@@ -88,7 +94,7 @@ test("preview and report consent never allow imports or create mappings", async 
   const { db, sync, options, run, read, calls } = await fixture();
   try {
     await options.vault.save("reportConsent.live.v2." + owner, "notes");
-    expect(await countNotes(read, options.signal, now)).toBe(18);
+    expect((await countNotes(read, options.signal, now)).count).toBe(18);
     await expect(run("resume")).rejects.toThrow();
     options.live = false;
     await expect(run("approve")).rejects.toThrow();

@@ -36,12 +36,18 @@ export async function countNotes(
   signal: AbortSignal,
   now = new Date(),
 ) {
-  let total = 0;
+  const summary = { count: 0, empty: 0, skipped: 0, late: 0, invalid: 0 };
   await days(now, signal, async (day, date) => {
     const entry = await read(day);
-    if (eligibleMorning(entry, date, +now) && entry.note.trim()) total++;
+    if (!entry) return;
+    if (entry.status === "skipped") summary.skipped++;
+    else if (!entry.note.trim()) summary.empty++;
+    else if (Date.parse(entry.updatedAt) > new Date(date).setHours(12))
+      summary.late++;
+    else if (eligibleMorning(entry, date, +now)) summary.count++;
+    else summary.invalid++;
   });
-  return total;
+  return summary;
 }
 
 type Options = {

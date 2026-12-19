@@ -4,6 +4,10 @@ import { colors } from "../colors";
 export type MemoryState = {
   mode: "off" | "on" | "removing" | "unavailable";
   count?: number;
+  empty?: number;
+  late?: number;
+  skipped?: number;
+  invalid?: number;
   confirmed?: number;
   error?: boolean;
   task?: "count" | "approve" | "resume" | "withdraw";
@@ -112,6 +116,12 @@ export function MemoryPanel({
             <>
               <Text accessibilityLiveRegion="polite" style={s.body}>
                 {count} eligible {count === 1 ? "note" : "notes"}
+              </Text>
+              <Text style={s.muted}>
+                Morning check-ins only · No text {state.empty ?? 0} · Saved or
+                edited after noon {state.late ?? 0} · Skipped{" "}
+                {state.skipped ?? 0}
+                {state.invalid ? ` · Other time issues ${state.invalid}` : ""}
               </Text>
               {count > 0 && live && (
                 <>
