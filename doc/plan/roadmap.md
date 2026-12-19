@@ -8,6 +8,15 @@ Make the most useful historical observation easy to read on Daily. Keep workout 
 
 Use the [fictional target report](../product/morning-report.md) to review what the two-paragraph narrative adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
 
+## v6 milestone review
+
+Scope closed on 19 December 2026 through v6.5. The release table tracks verification separately. The proposed [v7 report](master-plan.md#versions) still needs scope agreement.
+
+- The owner approved the redesigned Overview. A one-time iPhone paraphrase ranked the intended earlier note first in Qdrant and mini confirmed it. The temporary screen and endpoint were removed. The test used a transient query vector and stopped before report generation.
+- The [paired fictional trials](../experiments/ai/paired-recall.md) support including one verified experience. Both enriched reports used the relevant prior day. Neither case establishes reliability across users. A planned swim did not establish a completed workout.
+- Offline checks passed with 306 app tests and 45 BFF tests in Europe/Warsaw, both typechecks, Storybook and the iOS export. [Search regression](../../deja-vu-app/src/sync/__tests__/import.test.js) covers reordered candidates and a stale revision. Fictional browser checks covered Daily after skipping, an earlier day, returning from Trends and a saved report with its local summary after a failed update.
+- [Device follow-up](../product/iphone-checks.md) includes HealthKit and accessibility checks, restoring today’s report, Useful filtering after relaunch, offline recovery and seeing a verified memory in a personal Daily report. Use disposable fictional records for deletion tests. No further personal trial is authorized.
+
 ## Release plan
 
 This table is the agreed sequence for Déjà Vu. Keep the version numbers and scope stable across sessions. Confirm changes to scope or order with Filip. Mark a release complete only after checking its criteria below and linking the verification evidence.
@@ -15,9 +24,9 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | Version | Scope | Status |
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
-| **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
+| **v6.1** | On-device report history and usefulness feedback | Implemented · relaunch and Useful filter checks open on iPhone |
 | **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | v6.2.7 verified offline |
-| **v6.3** | Semantic search and enrichment of AI report context | Search verified, report integration in v6.5 |
+| **v6.3** | Semantic search and enrichment of AI report context | [One iPhone paraphrase verified](#v6-milestone-review) · integration in v6.5 |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Paired check complete |
 | **v6.5** | Connect verified day evidence to Daily AI reports | Integrated · iPhone check pending |
 
@@ -51,11 +60,11 @@ Follow this order within v6.0. Keep each step independently verifiable. Confirm 
 | **v6.0.7c** | Verifier Structured Outputs | Dynamic sentence IDs, strict verdicts and reason codes verified offline and in 20 fictional calls. |
 | **v6.0.7d** | Compare small verifier models | [Fictional comparison](../experiments/ai/verification.md) complete. Select GPT-5.4 mini provisionally. |
 | **v6.0.7e** | Connect both stages in the BFF | Complete offline · [HTTPS integration](../../deja-vu-bff/src/private/__tests__/server.test.ts) and [two-stage accounting](../../deja-vu-bff/src/private/__tests__/generate.test.ts) passed with simulated responses. |
-| **v6.0.7f** | Filter failed sentences and verify personal display | Partial selection and [mobile response checks](../../deja-vu-app/src/recall/__tests__/reportSession.test.js) passed offline. On 18 December both models returned HTTP 200 with no recorded removals. The iPhone showed AI report and View local summary. Filip confirmed Include notes was on. Filip confirmed regeneration after editing. Three reports completed both provider stages without recorded removals. Still confirm opening the local disclosure and the notes-off setting on device. |
+| **v6.0.7f** | Filter failed sentences and verify personal display | Partial selection and [mobile response checks](../../deja-vu-app/src/recall/__tests__/reportSession.test.js) passed offline. On 18 December both models returned HTTP 200 with no recorded removals. The iPhone showed AI report and View local summary. Filip confirmed Include notes was on. Filip confirmed regeneration after editing. Three reports completed both provider stages without recorded removals. Still confirm opening the local disclosure on device. The separate notes switch was retired in v6.2.6. |
 
 The [identity and revision plan](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) covers retries, edits and deletion for later synchronization. Qdrant is outside this release.
 
-**Done when** an opted-in athlete can read a validated personal report on iPhone, with and without notes, reveal the original local summary, regenerate after a check-in edit and still see the local summary when generation fails.
+**Done when** an opted-in athlete can read a validated personal report on iPhone under the shared AI choice introduced in v6.2.6, reveal the original local summary, regenerate after a check-in edit and still see the local summary when generation fails.
 
 ### v6.1 · Local history and feedback
 

@@ -102,7 +102,7 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 | **v3** | Automatic observations · the first Déjà Vu report | ✅ |
 | **v4** | Recovery · how you felt and what your body did | ✅ |
 | **v5** | Morning report on Daily | ✅ |
-| **v6** | Private AI reports and semantic memory | 🟡 iPhone checks open |
+| **v6** | Private AI reports and semantic memory | ✅ Scope closed · device follow-up |
 | **v7** | The complete target report | 💡 Proposal |
 | **v8** | Beyond the morning | 💡 Proposal |
 | **v9** | Learning from feedback | 💡 Proposal |
@@ -137,12 +137,12 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 - Evidence rules: separate counts for days, workouts and paired readings, and honest handling of sparse data.
 - Fictional report trials and the choice of Sol as the writer.
 
-### v6 · Private AI reports and semantic memory 🟡
+### v6 · Private AI reports and semantic memory ✅
 
 - **v6.0–6.1:** Sol writes and GPT-5.4 mini verifies through the Mac BFF. Report history and votes are saved on the iPhone.
 - **v6.2–6.3:** notes are embedded and stored in Qdrant, kept in sync, and searched with mini verification.
 - **v6.4–6.5:** reports compared with and without recall, then one verified past experience added to Daily.
-- **To close:** the iPhone checks from the [handoff](../agent/current-state.md), then the milestone checklist in [AGENTS.md](../../AGENTS.md#major-milestone-only).
+- Scope closed on 19 December 2026. See the [milestone review](roadmap.md#v6-milestone-review) for device checks still open.
 
 ### v7 · The complete target report 💡
 

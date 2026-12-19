@@ -3,8 +3,9 @@
 ## Start here
 
 - Follow the **local** [AGENTS.md](../../AGENTS.md). Discuss the project in Polish. Keep code, copy and docs in English.
-- All work through the Overview redesign, the zone bar and the Pulse loop icon is committed and pushed to `origin/main`.
-- The [agreed roadmap](../plan/roadmap.md#release-plan) reaches **v6.5**. The [master plan](../plan/master-plan.md) shows the target morning report and proposed v7–v10 directions. Only v6 is agreed. Its v7 idea is to restructure the AI report into context, Training, Recovery and Something familiar, and to pass the locally chosen familiar mornings to the writer. No feature is queued. Follow Filip’s next request.
+- Filip closed the v6 scope through v6.5. See the [milestone review](../plan/roadmap.md#v6-milestone-review) for checks and limitations. The owner likes the current Overview. Keep it as the starting point.
+- Next discuss the [v7 proposal](../plan/master-plan.md#versions) with Filip. The proposed sections are context, Training, Recovery and Something familiar. The scope, order and any expansion of data sent to AI need agreement.
+- Trends starts on the selected Daily date and keeps its own selection. Returning to Daily preserves the original day. The fictional browser regression covers selection and reopening Trends.
 
 ## Latest changes to check on iPhone
 
@@ -19,9 +20,10 @@ The signed SQLCipher development build was rebuilt and installed on Filip's iPho
    - Code: [HealthPanel](../../deja-vu-app/src/health/HealthPanel.tsx), [DayStory](../../deja-vu-app/src/health/DayStory.tsx), [MorningReportCard](../../deja-vu-app/src/recall/SimilarMornings.tsx), and [useMorningCheckIn](../../deja-vu-app/src/checkin/MorningCheckIn.tsx), which now owns check-in state for both views.
 2. **Zone bar** · [Load records](../../deja-vu-app/src/health/workouts.ts) keep time in Z1–Z5 for scored workouts. Earlier days reuse the cached seven-day load reads. Today’s workouts are read on demand. No bar without zones or sufficient HR coverage.
 3. **Brand** · The Pulse loop mark replaces the old D in the header and as the app icon. The Lap alternative sits beside it in [assets/brand](../../deja-vu-app/assets/brand). To switch, change the two paths in `App.tsx` and `app.json` and copy the icon into the ignored iOS app icon set or run prebuild.
-4. **Earlier, still unconfirmed** · Restoring today’s saved report after relaunch (`d0cf2cc`), the Overview hierarchy before this redesign, and the sparkle icon.
 
-305 app tests, typecheck and Storybook visual checks of the new states passed on 19 December. Physical checks still open include the [Daily checklist](../product/iphone-checks.md#daily-and-navigation), the [history checklist](../product/iphone-checks.md#report-history), Useful filtering after relaunch, offline recovery and a verified recalled day in Daily. Do not delete personal history or disconnect the phone for testing.
+The iPhone paraphrase test confirmed first-place retrieval and verification for one earlier note. The temporary probe is gone. It did not exercise the ordinary indexed reference or Sol in Daily. Do not repeat it or start paid calls without fresh approval.
+
+Physical follow-up covers the [Daily checklist](../product/iphone-checks.md#daily-and-navigation), HealthKit, accessibility, the sparkle and local summary, today's saved report after relaunch, [history](../product/iphone-checks.md#report-history), Useful filtering, offline recovery and a recalled day in Daily. Do not delete personal history or disconnect the phone for testing.
 
 ## How it works
 

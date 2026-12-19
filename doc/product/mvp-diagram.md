@@ -578,7 +578,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  Gate[Approved new Daily request after cache and attempt checks] --> Note{Current morning note?}
+  Session[Daily report session] --> Cache{Reuse an existing report?}
+  Cache -->|In memory or eligible saved version| Display[Existing report without a new request]
+  Cache -->|New request permitted| Note{Current morning note?}
+  Cache -->|No request or saved report| Local[Local summary]
   Note -->|No| Base[Base report context]
   Note -->|Yes| Recall[Wait for sync and search within 10 seconds]
   Recall -->|No verified source or timeout| Base
@@ -587,5 +590,6 @@ flowchart TD
   Memory --> Report[Existing writer and sentence verifier]
   Base --> Report
   Report -->|Verified| Daily[Daily and local report history]
-  Report -->|Failure| Local[Local summary]
+  Report -->|Failure| Local
+  Report -->|Failed update with saved version| Display
 ```

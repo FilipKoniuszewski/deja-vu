@@ -2,6 +2,8 @@
 
 **Product vision** · The athlete can find a familiar situation, inspect why it matches and see what happened 1, 3 and 7 days later. The [implemented data flow](mvp-diagram.md) shows what the iPhone app and BFF do today.
 
+The [v6 milestone](../plan/roadmap.md#v6-milestone-review) supports one verified memory in the narrative. Separate sections with links to their sources remain a [v7 proposal](../plan/master-plan.md#versions).
+
 ## Everyday use
 
 The morning view should answer “Have I felt like this before? What did I do, and how did it go?” Before putting a number on the first screen, identify the decision it helps with. Keep the underlying measurements accessible.

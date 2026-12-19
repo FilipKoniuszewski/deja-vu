@@ -4,7 +4,7 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Planned | 2026-12-18 | Filip Koniuszewski |
+| Accepted | 2026-12-18 | Filip Koniuszewski |
 
 > **Decision** · Use separate SQLite databases on the Mac and iPhone for structured records and reserve Qdrant for semantic search.
 
@@ -28,7 +28,7 @@ Use [SQLCipher on iPhone](../../deja-vu-app/src/history/device.ts) with a random
 
 Use the random request UUID of a successful report as its immutable local version ID. Replaying a response cannot create a second version. Regeneration gets a new ID even when the words match. Group versions by the original local reference day. Link each vote and evidence snapshot to exactly one version. Delete linked records with their version.
 
-Schema 2 adds an independent [morning sync table](../../deja-vu-app/src/sync/store.ts) to the same encrypted database. Opening history creates no source rows. Clearing reports leaves sync state intact. Only reconcile approved days after [separate consent](0021-morning-note-embeddings.md). Assign each eligible source an opaque UUID on the phone. Store its local day, original and latest save timestamps, revision and last acknowledged revision. Keep note text and scores in Keychain. Persist a monotonically increasing revision for each change. The [in-memory counters](../../deja-vu-app/src/checkin/store.ts) reset on launch and cannot serve this purpose.
+Schema 2 adds an independent [morning sync table](../../deja-vu-app/src/sync/store.ts) to the same encrypted database. Opening history creates no source rows. Clearing reports leaves sync state intact. Only reconcile approved days after [shared AI consent](0021-morning-note-embeddings.md). Assign each eligible source an opaque UUID on the phone. Store its local day, original and latest save timestamps, revision and last acknowledged revision. Keep note text and scores in Keychain. Persist a monotonically increasing revision for each change. The [in-memory counters](../../deja-vu-app/src/checkin/store.ts) reset on launch and cannot serve this purpose.
 
 Re-read the original in order before reconciling. A failed read leaves the mapping intact. A changed first save time indicates a replacement. Retire the old ID and insert the new mapping atomically. Repeated reads of the same timestamp pair do nothing. This relies on saves updating the edit timestamp. Changes with identical timestamps cannot be distinguished. A ratings-only edit can cause a redundant refresh.
 

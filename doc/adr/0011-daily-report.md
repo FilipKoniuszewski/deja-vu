@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Provisional | 2026-12-16 | Filip Koniuszewski |
 
-> **Decision** · Show a local summary for today. Start historical searches on request and reuse completed work.
+> **Decision** · Ask for a check-in or skip before showing today’s report. Start historical searches on request and reuse completed work.
 
 ## Context
 
@@ -26,7 +26,8 @@ The athlete needs a useful first summary before workout metadata and longer comp
 
 1. After a successful manual read with current-week data, save a startup flag in SecureStore. Load that week automatically on subsequent launches.
 2. On return from the background after midnight, advance only if the selected date was today at load time. Use actual load time because the HealthKit cutoff may be historical.
-3. Render the selected eligible page before starting today’s search. Show the first summary before reading workout metadata in batches of up to 90 local dates.
+3. Render the selected eligible page before starting today’s search. Keep the check-in prompt visible until save or skip. If the check-in read fails, keep the summary and retry available. The visible summary can update as workout metadata arrives in batches of up to 90 local dates.
+4. Initialize Trends from Daily on each opening. Keep chart selection local to Trends so browsing older readings cannot move Daily to another week.
 
 ### Training and the next morning
 
