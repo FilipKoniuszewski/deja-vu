@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="760" viewBox="0 0 1160 760" role="img" aria-labelledby="title desc">
+  <title id="title">Déjà Vu · Proposed cloud deployment</title>
+  <desc id="desc">The iPhone app reads HealthKit and stores data locally. It connects over private HTTPS via Tailscale to a Bun server with persistent SQLite. The server calls OpenAI and Qdrant Cloud. GitHub Actions deploys the server.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto-start-reverse"><path d="M1 1L6 4L1 7" fill="none" stroke="#87c4fa" stroke-width="1.5"/></marker>
+    <style>
+      text {font-family: -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; fill:#f3f6fa}
+      .label {font-size:13px;font-weight:700;letter-spacing:2px;fill:#87c4fa}
+      .name {font-size:20px;font-weight:650}
+      .note {font-size:15px;fill:#b5c5d5}
+      .link {fill:none;stroke:#87c4fa;stroke-width:2;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1160" height="760" fill="#090e16"/>
+  <text x="44" y="46" style="fill:#ff865a" class="label">DÉJÀ VU  /  PROPOSED ARCHITECTURE</text>
+  <text x="44" y="93" font-size="35" font-weight="700">Cloud deployment</text>
+  <text x="44" y="124" class="note">Daily works offline. AI reports and semantic search use a private connection from the iPhone.</text>
+  <rect x="44" y="161" width="294" height="518" rx="22" fill="#101d2a" stroke="#283d50"/>
+  <text x="64" y="199" class="label">01   IPHONE</text>
+  <rect x="433" y="161" width="294" height="518" rx="22" fill="#101d2a" stroke="#283d50"/>
+  <text x="453" y="199" class="label">02   CLOUD SERVER · EU</text>
+  <rect x="822" y="161" width="294" height="518" rx="22" fill="#101d2a" stroke="#283d50"/>
+  <text x="842" y="199" class="label">03   EXTERNAL SERVICES</text>
+  <g transform="translate(191 272)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#334c61" stroke-width="1.5"/>
+    <text class="name" y="-4">Apple HealthKit</text>
+    <text class="note" y="22">Sleep, heart rate and workouts</text>
+  </g>
+  <g transform="translate(191 436)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#ff865a" stroke-width="1.5"/>
+    <text class="name" y="-4">Déjà Vu</text>
+    <text class="note" y="22">Standalone iOS app</text>
+  </g>
+  <g transform="translate(191 600)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#334c61" stroke-width="1.5"/>
+    <text class="name" y="-4">SQLCipher + Keychain</text>
+    <text class="note" y="22">Local history, notes and tokens</text>
+  </g>
+  <g transform="translate(580 272)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#334c61" stroke-width="1.5"/>
+    <text class="name" y="-4">Tailscale Serve</text>
+    <text class="note" y="22">Private HTTPS access</text>
+  </g>
+  <g transform="translate(580 436)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#ff865a" stroke-width="1.5"/>
+    <text class="name" y="-4">Bun backend</text>
+    <text class="note" y="22">Docker container</text>
+  </g>
+  <g transform="translate(580 600)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#334c61" stroke-width="1.5"/>
+    <text class="name" y="-4">SQLite</text>
+    <text class="note" y="22">Persistent volume on the VPS</text>
+  </g>
+  <g transform="translate(969 272)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#334c61" stroke-width="1.5"/>
+    <text class="name" y="-4">GitHub Actions</text>
+    <text class="note" y="22">Build, test and deploy</text>
+  </g>
+  <g transform="translate(969 436)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#334c61" stroke-width="1.5"/>
+    <text class="name" y="-4">OpenAI API</text>
+    <text class="note" y="22">Reports and embeddings</text>
+  </g>
+  <g transform="translate(969 600)" text-anchor="middle">
+    <rect x="-131" y="-46" width="262" height="92" rx="15" fill="#0a111c" stroke="#334c61" stroke-width="1.5"/>
+    <text class="name" y="-4">Qdrant Cloud</text>
+    <text class="note" y="22">Vector search</text>
+  </g>
+  <path class="link" d="M191 319V387"/>
+  <path class="link" marker-start="url(#arrow)" d="M191 485V551"/>
+  <path class="link" d="M324 436H385V272H446"/>
+  <text x="372" y="354" text-anchor="middle" class="note" transform="rotate(-90 372 354)">LTE / Wi-Fi</text>
+  <path class="link" d="M580 319V387"/>
+  <path class="link" marker-start="url(#arrow)" d="M580 485V551"/>
+  <path class="link" stroke-dasharray="6 6" d="M836 272H774V407H714"/>
+  <path class="link" d="M712 436H835"/>
+  <path class="link" d="M712 465H774V600H835"/>
+  <path class="link" d="M46 721H100"/>
+  <text class="note" x="117" y="726">Data access</text>
+  <path class="link" stroke-dasharray="6 6" d="M249 721H303"/>
+  <text class="note" x="320" y="726">Deployment</text>
+  <text class="note" x="1116" y="726" text-anchor="end">The Mac can stay offline.</text>
+</svg>
