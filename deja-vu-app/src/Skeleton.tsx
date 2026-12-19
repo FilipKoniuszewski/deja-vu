@@ -2,42 +2,8 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
 import { colors as c } from "./colors";
 
-/** Reserves the final layout while a delayed section loads, then fades in its content. Pulses only without reduced motion. */
-export function Skeleton({
-  loading,
-  label,
-  children,
-  variant = "metric",
-}: {
-  loading: boolean;
-  label: string;
-  children: ReactElement | ReactElement[] | null;
-  variant?:
-    | "metric"
-    | "cards"
-    | "zones"
-    | "trends"
-    | "search"
-    | "workout"
-    | "title"
-    | "line"
-    | "report"
-    | "chart"
-    | "overview";
-}) {
-  const gap = {
-    metric: 5,
-    cards: 9,
-    zones: 16,
-    trends: 12,
-    search: 14,
-    workout: 9,
-    title: 0,
-    line: 0,
-    report: 0,
-    chart: 0,
-    overview: 0,
-  }[variant];
+/** Opacity that pulses while loading and settles at 1. Steady with reduced motion. */
+export function usePulse(loading: boolean) {
   const opacity = useRef(new Animated.Value(loading ? 0.65 : 1)).current;
   const motion = useRef(false);
   useEffect(() => {
@@ -79,7 +45,48 @@ export function Skeleton({
       opacity.stopAnimation();
     };
   }, [loading, opacity]);
+  return opacity;
+}
 
+/** Reserves the final layout while a delayed section loads, then fades in its content. Pulses only without reduced motion. */
+export function Skeleton({
+  loading,
+  label,
+  children,
+  variant = "metric",
+}: {
+  loading: boolean;
+  label: string;
+  children: ReactElement | ReactElement[] | null;
+  variant?:
+    | "metric"
+    | "cards"
+    | "zones"
+    | "trends"
+    | "search"
+    | "workout"
+    | "title"
+    | "line"
+    | "prose"
+    | "report"
+    | "chart"
+    | "overview";
+}) {
+  const gap = {
+    metric: 5,
+    cards: 9,
+    zones: 16,
+    trends: 12,
+    search: 14,
+    workout: 9,
+    title: 0,
+    line: 0,
+    prose: 0,
+    report: 0,
+    chart: 0,
+    overview: 0,
+  }[variant];
+  const opacity = usePulse(loading);
   return (
     <Animated.View style={{ opacity, gap }}>
       {loading ? (
@@ -93,6 +100,13 @@ export function Skeleton({
             <View style={[s.bar, { width: "40%", height: 16 }]} />
           ) : variant === "line" ? (
             <View style={[s.bar, { width: "64%", height: 12 }]} />
+          ) : variant === "prose" ? (
+            // Bars on the 24-point line pitch of a story sentence.
+            <View style={{ gap: 14, paddingVertical: 7 }}>
+              <View style={[s.bar, { width: "94%" }]} />
+              <View style={s.bar} />
+              <View style={[s.bar, { width: "58%" }]} />
+            </View>
           ) : variant === "overview" ? (
             <View style={{ gap: 16 }}>
               <View style={[s.bar, { height: 44, opacity: 0.6 }]} />
@@ -109,7 +123,9 @@ export function Skeleton({
             </View>
           ) : variant === "report" ? (
             <View style={{ gap: 10 }}>
-              <View style={{ flexDirection: "row", gap: 12, marginVertical: 4 }}>
+              <View
+                style={{ flexDirection: "row", gap: 12, marginVertical: 4 }}
+              >
                 <View style={[s.bar, { width: "34%", height: 12 }]} />
                 <View style={[s.bar, { width: "44%", height: 12 }]} />
               </View>

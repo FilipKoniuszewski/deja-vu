@@ -26,7 +26,7 @@ import { dailyCard } from "../dailyCard";
 import { useReportMotion } from "../recall/ReportControls";
 import { ReportTools, type ReportTool } from "../recall/ReportTools";
 import { Skeleton } from "../Skeleton";
-import { StoryStep } from "../StoryStep";
+import { StoryStep, StoryText } from "../StoryStep";
 import { shiftDay } from "./dayNavigation";
 import {
   dayTitle,
@@ -112,23 +112,6 @@ function useFeedback(sessions: readonly Session[] | null) {
   return ratings;
 }
 
-// Figures between asterisks are bold and stay on one line.
-function Prose({ children }: { children: string }) {
-  return (
-    <Text style={s.prose}>
-      {children.split(/\*(.+?)\*/g).map((part, i) =>
-        i % 2 ? (
-          <Text key={i} style={{ fontWeight: "700" }}>
-            {part.replace(/ /g, "\u00A0")}
-          </Text>
-        ) : (
-          part
-        ),
-      )}
-    </Text>
-  );
-}
-
 function Morning({ checkIn }: { checkIn: MorningCheckInState }) {
   const { entry, error, busy, retry } = checkIn;
   if (error)
@@ -140,13 +123,13 @@ function Morning({ checkIn }: { checkIn: MorningCheckInState }) {
   if (busy && !entry) return <Loading label="Loading morning check-in" />;
   if (entry?.status !== "saved")
     return (
-      <Prose>
+      <StoryText>
         {entry ? "You skipped the check-in." : "No check-in was saved."}
-      </Prose>
+      </StoryText>
     );
   return (
     <>
-      <Prose>{morningText(entry.scores)}</Prose>
+      <StoryText>{morningText(entry.scores)}</StoryText>
       {!!entry.note && (
         <Text style={[s.note, { color: c.easier }]}>“{entry.note}”</Text>
       )}
@@ -174,8 +157,9 @@ function Training({
   /** Unrated workouts ask here unless their details are open below. */
   asking: boolean;
 }) {
-  if (!sessions) return <Prose>Workouts couldn’t be read.</Prose>;
-  if (!sessions.length) return <Prose>No workouts were recorded.</Prose>;
+  if (!sessions) return <StoryText>Workouts couldn’t be read.</StoryText>;
+  if (!sessions.length)
+    return <StoryText>No workouts were recorded.</StoryText>;
   return (
     <View style={{ gap: 14 }}>
       {sessions.map((session) => {
@@ -184,11 +168,11 @@ function Training({
         const note = feedback?.status === "saved" ? feedback.note : "";
         return (
           <View key={session.id} style={{ gap: 6 }}>
-            <Prose>
+            <StoryText>
               {[workoutText(session), feedbackText(feedback)]
                 .filter(Boolean)
                 .join(" ")}
-            </Prose>
+            </StoryText>
             {!!note && (
               <Text style={[s.note, { color: c.accentText }]}>“{note}”</Text>
             )}
@@ -227,7 +211,7 @@ function NextMorning({
       {night === undefined || entry === undefined ? (
         <Loading label="Loading the next morning" />
       ) : (
-        <Prose>
+        <StoryText>
           {nextMorningText({
             hrv: night?.hrv ?? null,
             partial: !!night?.partial,
@@ -242,7 +226,7 @@ function NextMorning({
               : null,
             late: entry?.status === "saved" && rested === null,
           })}
-        </Prose>
+        </StoryText>
       )}
     </StoryStep>
   );
@@ -350,7 +334,6 @@ export function DayStory({
 }
 
 const s = StyleSheet.create({
-  prose: { color: c.text, fontSize: 16, lineHeight: 24 },
   note: { fontSize: 15, lineHeight: 21 },
   small: { color: c.muted, fontSize: 13, lineHeight: 18 },
 });

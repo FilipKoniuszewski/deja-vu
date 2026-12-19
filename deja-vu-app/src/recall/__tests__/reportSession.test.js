@@ -60,8 +60,16 @@ async function setup(storage) {
       }),
       ...opts,
     });
+  const peek = (opts = {}) =>
+    session.peek({
+      date,
+      signal: new AbortController().signal,
+      current: () => config.valid,
+      ...opts,
+    });
   return {
     run,
+    peek,
     values,
     vault,
     calls,
@@ -382,4 +390,62 @@ test("reject mixed, empty or ungrounded report sections", async () => {
     });
     expect(await run()).toEqual({ status: "rejected" });
   }
+});
+
+test("a local look shows today's saved report or announces the first one, without sending", async () => {
+  const rows = [];
+  const { run, peek, restart, vault, config, calls, values } = await setup(
+    async () => ({
+      save: async (row) => rows.push(row),
+      latest: async (day) => rows.findLast((r) => r.day === day),
+    }),
+  );
+  await saveConsent(address, vault, { reports: true, notes: true });
+  config.reply = (id) => ({
+    ...answer(id),
+    writer: { model: "fictional", promptVersion: "V2" },
+  });
+  // Nothing written today yet: the first automatic report is on its way.
+  expect(await peek()).toEqual({ status: "loading" });
+  expect(calls).toHaveLength(0);
+  const first = await run();
+  expect(await peek()).toEqual(first);
+  restart();
+  const [{ id: versionId, savedAt: restoredAt }] = rows;
+  const saved = { status: "changed", text: shown, versionId, restoredAt };
+  expect(await peek()).toEqual(saved);
+  // The full check then agrees, so the card does not change under the reader.
+  expect(await run()).toEqual(saved);
+  // A finished attempt without a saved report leaves the local summary.
+  rows.pop();
+  restart();
+  expect(await peek()).toBeUndefined();
+  expect(calls).toHaveLength(1);
+
+  expect(await peek({ date: date - 864e5 })).toBeUndefined();
+  config.valid = false;
+  expect(await peek()).toBeUndefined();
+  config.valid = true;
+  await saveConsent(address, vault, off);
+  values.delete("daily.v1." + tokenKey(address));
+  expect(await peek()).toBeUndefined();
+  await saveConsent(address, vault, { reports: true, notes: true });
+  values.delete(tokenKey(address));
+  expect(await peek()).toBeUndefined();
+  expect(calls).toHaveLength(1);
+});
+
+test("a local look keeps earlier reports private once notes are off, and waits out an unfinished attempt", async () => {
+  const rows = [{ id: "v1", day: "", text: shown, savedAt: 1 }];
+  const { run, peek, vault, config, calls } = await setup(async () => ({
+    save: async (row) => rows.push(row),
+    latest: async () => rows[0],
+  }));
+  config.status = 0;
+  expect(await run()).toEqual({ status: "offline" });
+  expect(calls).toHaveLength(1);
+  expect(await peek()).toEqual({ status: "loading" });
+  await saveConsent(address, vault, { reports: true, notes: true });
+  expect(await peek()).toMatchObject({ status: "changed", versionId: "v1" });
+  expect(calls).toHaveLength(1);
 });

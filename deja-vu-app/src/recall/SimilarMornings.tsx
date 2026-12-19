@@ -3,6 +3,7 @@ import { Chevron } from "../Chevron";
 import { useDailyAI } from "./useDailyAI";
 import type { Snapshot } from "./dailySnapshot";
 import { DailySummary } from "./DailySummary";
+import { announced, awaitingReport, matchCount } from "./heldReport";
 import { checkInTool, ReportTools } from "./ReportTools";
 import { useReportMotion } from "./ReportControls";
 import {
@@ -13,7 +14,7 @@ import {
 import { useToday } from "../useToday";
 import { localDay } from "../checkin/morning";
 import { comparableSleepingHR } from "../health/metrics";
-import { Skeleton } from "../Skeleton";
+import { Skeleton, usePulse } from "../Skeleton";
 import { morningReport } from "./morningReport";
 import { TrainingOutcomes } from "./TrainingOutcomes";
 import {
@@ -57,8 +58,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  Animated,
   Modal,
-  Image,
   Pressable,
   FlatList,
   StyleSheet,
@@ -444,7 +445,11 @@ export function SimilarMornings({
     revision,
     feedback,
   ]);
-  const ai = useDailyAI(snapshot);
+  const usable = !day.partial && !!day.hrv && !!day.minutes;
+  const ai = announced(
+    useDailyAI(snapshot, active && today && usable ? day.date : null),
+    preview,
+  );
 
   if (day.partial || !day.hrv || !day.minutes)
     return today && checkIn ? (
@@ -682,7 +687,12 @@ export function MorningReportCard({
       : checkIn.busy
         ? "loading"
         : "prompt";
-  const count = preview && /^(\d+) (similar mornings?)$/.exec(preview.headline);
+  const count = matchCount(preview?.headline);
+  const awaiting = awaitingReport(ai, preview, failed);
+  // Keep the header's height while mornings are still being compared.
+  const searching = !preview && !failed && !unavailable;
+  const pulse = usePulse(awaiting);
+  const wait = usePulse(searching);
   const [first] = ai?.text?.split("\n\n") ?? [];
   const glance = first ?? preview?.training ?? preview?.recovery;
   function toggle() {
@@ -697,12 +707,17 @@ export function MorningReportCard({
         <Text style={[dailyCard.kicker, { flex: 1 }]}>
           DÉJÀ VU · MORNING REPORT
         </Text>
-        {!!ai?.text && (
-          <Image
-            accessible
+        {!gate && (!!ai?.text || awaiting) && (
+          <Animated.Image
+            accessible={!awaiting}
             accessibilityLabel="AI-generated report"
             source={require("../../assets/icons/sparkles.png")}
-            style={{ width: 23, height: 23, tintColor: c.accentText }}
+            style={{
+              width: 23,
+              height: 23,
+              tintColor: c.accentText,
+              opacity: pulse,
+            }}
           />
         )}
         {!gate && !unavailable && (
@@ -718,10 +733,16 @@ export function MorningReportCard({
           </Pressable>
         )}
       </View>
-      {!gate && !collapsed && !!count && (
+      {/* A saved report exists only when mornings matched, so it can keep the title. */}
+      {!gate && !collapsed && (!!count || !!ai?.text) && (
         <Text accessibilityRole="header" style={[dailyCard.title, s.heroTitle]}>
           You’ve been here before
         </Text>
+      )}
+      {!gate && !collapsed && searching && !ai?.text && (
+        <Animated.View style={[s.heroTitle, s.titleSpace, { opacity: wait }]}>
+          <View style={[s.bar, { width: 210, height: 16 }]} />
+        </Animated.View>
       )}
       {gate === "loading" ? (
         <Skeleton loading variant="report" label="Loading morning check-in">
@@ -756,14 +777,26 @@ export function MorningReportCard({
         <>
           {count ? (
             <View style={s.countRow}>
-              <Text style={s.count}>{count[1]}</Text>
+              <Text style={s.count}>{count.count}</Text>
               <View style={{ flex: 1 }}>
-                <Text style={s.countText}>{count[2]}</Text>
+                <Text style={s.countText}>{count.noun}</Text>
                 {!!preview?.workoutSummary && (
                   <Text style={s.note}>{preview.workoutSummary}</Text>
                 )}
               </View>
             </View>
+          ) : searching ? (
+            <Animated.View
+              accessible
+              accessibilityLabel="Finding similar mornings"
+              style={[s.countRow, { minHeight: 50, opacity: wait }]}
+            >
+              <View style={[s.bar, { width: 50, height: 34 }]} />
+              <View style={{ flex: 1, gap: 10 }}>
+                <View style={[s.bar, { width: 120 }]} />
+                <View style={[s.bar, { width: 170 }]} />
+              </View>
+            </Animated.View>
           ) : preview ? (
             <View style={{ gap: 4 }}>
               <Text style={s.headline}>{preview.headline}</Text>
@@ -989,6 +1022,8 @@ const s = StyleSheet.create({
   },
   // Sits close under the kicker row despite the card gap.
   heroTitle: { marginTop: -14 },
+  titleSpace: { height: 27, justifyContent: "center" },
+  bar: { height: 10, borderRadius: 5, backgroundColor: c.tileEdge },
   collapse: {
     width: 28,
     height: 28,

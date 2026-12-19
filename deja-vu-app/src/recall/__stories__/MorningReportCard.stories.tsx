@@ -86,6 +86,28 @@ export const Saved: Story = {
     },
   },
 };
+/** The first report of the day: today is written from the check-in while the past is read. */
+export const Writing: Story = { args: { ai: { status: "loading" } } };
+/** The same wait before mornings have been compared. */
+export const WritingWhileComparing: Story = {
+  args: { preview: undefined, busy: true, ai: { status: "loading" } },
+};
+/** Writing takes longer than usual, so the local summary is shown meanwhile. */
+export const WritingSlowly: Story = {
+  args: { ai: { status: "loading", slow: true } },
+};
+/** A report saved earlier today appears at once, while mornings are still being compared. */
+export const SavedWhileComparing: Story = {
+  args: {
+    preview: undefined,
+    busy: true,
+    ai: {
+      status: "changed",
+      restoredAt: +new Date(2026, 5, 12, 8, 35),
+      text: "You slept 6 h 5 min. Your energy was low despite strong motivation.\n\nOn a similar morning, you went for an easy ride and felt more rested the next day.",
+    },
+  },
+};
 /** The AI sections read as one timeline, like an earlier day. */
 export const Sections: Story = {
   args: {

@@ -44,6 +44,23 @@ export function StoryStep({
   );
 }
 
+/** Body text for a step. Figures between *asterisks* are bold and stay on one line. */
+export function StoryText({ children }: { children: string }) {
+  return (
+    <Text style={s.text}>
+      {children.split(/\*(.+?)\*/g).map((part, i) =>
+        i % 2 ? (
+          <Text key={i} style={{ fontWeight: "700" }}>
+            {part.replace(/ /g, "\u00A0")}
+          </Text>
+        ) : (
+          part
+        ),
+      )}
+    </Text>
+  );
+}
+
 const s = StyleSheet.create({
   step: { flexDirection: "row", gap: 12 },
   rail: { width: 14, alignItems: "center" },
@@ -66,4 +83,5 @@ const s = StyleSheet.create({
     textTransform: "uppercase",
   },
   detail: { color: c.muted, fontSize: 13, lineHeight: labelLine },
+  text: { color: c.text, fontSize: 16, lineHeight: 24 },
 });

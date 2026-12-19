@@ -3,7 +3,6 @@ import { clock } from "../health/formatWorkout";
 import { DailyVote } from "../history/ReportHistory";
 import { useState, type ReactNode } from "react";
 import {
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,8 +12,12 @@ import {
 import { Chevron } from "../Chevron";
 import { colors as c } from "../colors";
 import { Skeleton } from "../Skeleton";
-import type { MorningCheckInState } from "../checkin/MorningCheckIn";
-import { StoryStep } from "../StoryStep";
+import {
+  checkInTime,
+  type MorningCheckInState,
+} from "../checkin/MorningCheckIn";
+import { morningText } from "../health/dayText";
+import { StoryStep, StoryText } from "../StoryStep";
 import {
   checkInTool,
   ReportTools,
@@ -22,7 +25,7 @@ import {
   type ReportTool,
 } from "./ReportTools";
 import { BaselineValues } from "./BaselineComparison";
-import type { ReportView } from "./reportSession";
+import { awaitingReport, matchCount, type DailyReport } from "./heldReport";
 import type { DailyPreview } from "./dailyReport";
 import { useReportMotion } from "./ReportControls";
 
@@ -46,78 +49,45 @@ function emphasized(text: string) {
     );
 }
 
-function Observation({
-  title,
-  body,
-  color,
-  last,
+// Today is known from the check-in, so it is written at once. The past follows.
+function Awaiting({
+  checkIn,
+  preview,
 }: {
-  title: string;
-  body: string;
-  color: string;
-  last: boolean;
+  checkIn?: MorningCheckInState;
+  preview?: DailyPreview;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [overflow, setOverflow] = useState(false);
-  const animate = useReportMotion();
-  const lines = 3;
-  const content = emphasized(body);
+  const entry = checkIn?.entry;
+  const found = matchCount(preview?.headline);
   return (
-    <Pressable
-      disabled={!overflow}
-      accessibilityRole={overflow ? "button" : "text"}
-      accessibilityLabel={title + ". " + body}
-      accessibilityState={overflow ? { expanded } : undefined}
-      accessibilityHint={
-        overflow
-          ? expanded
-            ? "Collapse observation"
-            : "Read full observation"
-          : undefined
-      }
-      onPress={() => {
-        animate();
-        setExpanded(!expanded);
-      }}
-      style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
-    >
-      <StoryStep
-        label={title}
-        color={color}
-        last={last}
-        detail={overflow && <Chevron expanded={expanded} />}
-      >
-        <View>
-          {/* Web previews show full copy because line measurement is native. */}
-          {Platform.OS !== "web" && (
-            <Text
-              accessible={false}
-              accessibilityElementsHidden
-              pointerEvents="none"
-              style={[
-                s.observation,
-                { position: "absolute", left: 0, right: 0, opacity: 0 },
-              ]}
-              onTextLayout={(e) => {
-                const longer = e.nativeEvent.lines.length > lines;
-                setOverflow(longer);
-                if (!longer) setExpanded(false);
-              }}
-            >
-              {content}
-            </Text>
-          )}
-          <Text
-            style={s.observation}
-            numberOfLines={
-              Platform.OS === "web" || expanded ? undefined : lines
-            }
-          >
-            {content}
-          </Text>
-        </View>
+    <View>
+      {entry && (
+        <StoryStep
+          label="Today"
+          detail={checkInTime(entry)}
+          color={c.unchanged}
+        >
+          <StoryText>
+            {entry.status === "saved"
+              ? morningText(entry.scores)
+              : "You skipped the check-in."}
+          </StoryText>
+        </StoryStep>
+      )}
+      <StoryStep label="Looking back" color={c.fitness} last>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[s.observation, { color: c.muted }]}
+        >
+          {found
+            ? `Reading ${found.count} ${found.noun}…`
+            : "Finding similar mornings…"}
+        </Text>
+        <Skeleton loading variant="prose" label="Writing your AI report">
+          {null}
+        </Skeleton>
       </StoryStep>
-    </Pressable>
+    </View>
   );
 }
 
@@ -132,15 +102,17 @@ export function DailySummary({
   checkIn?: MorningCheckInState;
   /** Main action, shown directly below the report and above its tools. */
   action?: ReactNode;
-  ai?: ReportView & { regenerate: () => void };
+  ai?: DailyReport;
   preview?: DailyPreview;
   failed: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
-  const loading = !preview && !failed;
+  const awaiting = awaitingReport(ai, preview, failed);
+  const loading = !preview && !failed && !ai?.text && !awaiting;
   const local = !!(preview?.training || preview?.recovery);
-  const [disclosed, disclose] = useState<string>();
-  const expanded = !!ai?.text && disclosed === ai.text;
+  const [disclosed, disclose] = useState(false);
+  const aside = !!ai?.text || awaiting;
+  const expanded = aside && disclosed;
   const { context: today, sections } = reportSections(ai?.text ?? "");
   const [context, showContext] = useState(false);
   const metric = preview?.nextVsPrior
@@ -153,7 +125,9 @@ export function DailySummary({
   const value = preview?.nextVsPrior ?? preview?.averageHrv;
   const animate = useReportMotion();
   const tools: ReportTool[] = checkIn ? [checkInTool(checkIn)] : [];
-  if (ai?.text && (local || preview?.averageHrv))
+  // Hold the local summary's place while mornings are still being compared.
+  const comparing = !preview && !failed;
+  if (aside && (comparing || local || preview?.averageHrv))
     tools.push({
       id: "local",
       icon: toolIcons.local,
@@ -161,12 +135,13 @@ export function DailySummary({
       wide: expanded ? "Hide local summary" : "View local summary",
       spoken: expanded ? "Hide local summary" : "View local summary",
       expanded,
+      disabled: comparing,
       onPress: () => {
         animate();
-        disclose(expanded ? undefined : ai.text);
+        disclose(!expanded);
       },
     });
-  if (ai && ai.status !== "ready" && ai.status !== "limit") {
+  if (ai && !awaiting && ai.status !== "ready" && ai.status !== "limit") {
     const spoken = ai.text ? "Update AI report" : "Generate AI report";
     tools.push({
       id: "ai",
@@ -174,8 +149,8 @@ export function DailySummary({
       label: ai.text ? "Update" : "Generate",
       wide: spoken,
       spoken,
-      disabled: ai.status === "loading",
-      onPress: ai.regenerate,
+      disabled: ai.status === "loading" || !ai.regenerate,
+      onPress: () => ai.regenerate?.(),
     });
   }
   const status =
@@ -183,7 +158,7 @@ export function DailySummary({
     {
       ready: null,
       changed: ai.text ? null : "No saved report for today.",
-      loading: "Writing your AI report…",
+      loading: awaiting ? null : "Writing your AI report…",
       offline: ai.text
         ? "Couldn’t update the report."
         : "AI report unavailable.",
@@ -200,20 +175,18 @@ export function DailySummary({
   const localReport = (
     <View>
       {preview?.training && (
-        <Observation
-          title="Training"
-          body={preview.training}
+        <StoryStep
+          label="Training"
           color={c.accentText}
           last={!preview.recovery}
-        />
+        >
+          <Text style={s.observation}>{emphasized(preview.training)}</Text>
+        </StoryStep>
       )}
       {preview?.recovery && (
-        <Observation
-          title="The next morning"
-          body={preview.recovery}
-          color={c.easier}
-          last
-        />
+        <StoryStep label="The next morning" color={c.easier} last>
+          <Text style={s.observation}>{emphasized(preview.recovery)}</Text>
+        </StoryStep>
       )}
       {preview?.averageHrv && (
         <>
@@ -271,8 +244,7 @@ export function DailySummary({
       )}
     </View>
   );
-  const hasBody =
-    loading || failed || !!ai?.text || local || !!preview?.averageHrv;
+  const hasBody = loading || failed || aside || local || !!preview?.averageHrv;
   return (
     <View style={{ gap: 16 }}>
       {hasBody && (
@@ -318,6 +290,8 @@ export function DailySummary({
                     </StoryStep>
                   ))}
                 </>
+              ) : awaiting ? (
+                <Awaiting checkIn={checkIn} preview={preview} />
               ) : (
                 localReport
               )}

@@ -58,13 +58,53 @@ export function createReportSession(
   >,
 ) {
   const origin = privateOrigin(address);
-  let cache: { identity: string; view: ReportView } | undefined;
+  let cache: { day: string; identity: string; view: ReportView } | undefined;
   let dispatched: { day: string; identity: string } | undefined;
   let active: AbortController | undefined;
   function clear() {
     cache = undefined;
     dispatched = undefined;
     active?.abort();
+  }
+  async function latest(day: string) {
+    const row = await storage?.()
+      .then((db) => db.latest?.(day))
+      .catch(() => undefined);
+    return (
+      row && { text: row.text, versionId: row.id, restoredAt: row.savedAt }
+    );
+  }
+  // Local reads only, so Daily need not wait for its comparisons. Returns
+  // today's saved report, "loading" when the first one is still to be written,
+  // or nothing when the local summary is the answer.
+  async function peek({
+    date,
+    signal,
+    current,
+  }: Pick<Run, "date" | "signal" | "current">): Promise<
+    ReportView | undefined
+  > {
+    const day = localDay(new Date(date));
+    const stale = () =>
+      signal.aborted || !current() || day !== localDay(new Date());
+    if (!origin || stale()) return;
+    try {
+      const consent = await readConsent(origin, vault);
+      const key = tokenKey(origin);
+      const token = consent.reports ? await vault.read(key) : null;
+      if (!token || !/^[a-f0-9]{64}$/.test(token) || stale()) return;
+      if (cache?.day === day && cache.view.text) return cache.view;
+      const saved = await vault.read("daily.v1." + key);
+      const previous: Attempt | null = saved ? JSON.parse(saved) : null;
+      if (stale()) return;
+      if (previous?.day !== day) return { status: "loading" };
+      const report = consent.notes ? await latest(day) : undefined;
+      if (stale()) return;
+      if (report) return { status: "changed", ...report };
+      return previous.done ? undefined : { status: "loading" };
+    } catch {
+      return;
+    }
   }
   async function run({
     date,
@@ -101,18 +141,10 @@ export function createReportSession(
         status: ReportView["status"],
       ): Promise<ReportView | undefined> {
         if (stopped()) return;
-        if (storage && same && consent.notes) {
-          const row = await storage()
-            .then((db) => db.latest?.(day))
-            .catch(() => undefined);
+        if (same && consent.notes) {
+          const report = await latest(day);
           if (stopped()) return;
-          if (row)
-            return {
-              status,
-              text: row.text,
-              versionId: row.id,
-              restoredAt: row.savedAt,
-            };
+          if (report) return { status, ...report };
         }
         return { status };
       }
@@ -128,7 +160,7 @@ export function createReportSession(
       if (mode === "automatic" && cache?.identity === identity)
         return cache.view;
       function remember(view: ReportView) {
-        cache = { identity, view };
+        cache = { day, identity, view };
         return view;
       }
       if (
@@ -272,5 +304,5 @@ export function createReportSession(
       if (active === controller) active = undefined;
     }
   }
-  return { run, clear };
+  return { run, peek, clear };
 }
