@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!package.json
+!bun.lock
+!src/
+!src/openai.ts
+!src/private/
+!src/private/*.ts
+!src/qdrant/
+!src/qdrant/cloud.ts
+!src/qdrant/morningIndex.ts
+!deploy/
+!deploy/probe.ts

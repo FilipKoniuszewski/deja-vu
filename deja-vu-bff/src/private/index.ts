@@ -1,19 +1,17 @@
 import { cloudClient } from "../qdrant/cloud";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { reportLimits } from "./limits";
 import { servePrivate } from "./server";
 import { formatStats } from "./stats";
 import { openStore } from "./store";
 
 process.umask(0o077);
-const directory = join(
-  homedir(),
-  "Library",
-  "Application Support",
-  "DejaVuBFF",
-);
+const directory =
+  process.env.PRIVATE_DATA_DIR ??
+  join(homedir(), "Library", "Application Support", "DejaVuBFF");
+if (!isAbsolute(directory)) throw Error("PRIVATE_DATA_DIR must be absolute");
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const store = openStore(join(directory, "private.sqlite"));
 const command = process.argv[2];

@@ -1,0 +1,38 @@
+name: deja-vu
+services:
+  backend:
+    build: .
+    image: deja-vu-private:${RELEASE_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:3443:3443"
+    environment:
+      PRIVATE_HOST: 0.0.0.0
+      PRIVATE_PORT: "3443"
+      TLS_CERT_FILE: /run/tls/localhost.crt
+      TLS_KEY_FILE: /run/tls/localhost.key
+      PRIVATE_REPORTS_ENABLED: "false"
+      PRIVATE_MEMORY_ENABLED: "false"
+    volumes:
+      - state:/data
+      - type: bind
+        source: ${DEJAVU_TLS_DIR:?Set an absolute directory for the local TLS files}
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "bun", "probe.ts"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  state:
