@@ -24,6 +24,8 @@ Follow the [release sequence](../plan/roadmap.md#release-plan). HealthKit remain
 
 Use [SQLCipher on iPhone](../../deja-vu-app/src/history/device.ts) with a random key in device-only Keychain, available when unlocked. Require cipher support before creating tables. A key lost during device migration leaves the database unreadable. Keep [report versions and their choices](../../deja-vu-app/src/history/store.ts) together. Local history remains accessible with AI disabled. History failures leave the verified narrative readable and never trigger another provider call. An app-level deletion cannot erase provider logs or existing backups.
 
+Schema 3 adds nullable `sourceDays` to each report version. The phone keeps supporting dates grouped by metric and horizon. Repeated training dates preserve distinct sessions. Restore the newest saved version for the local day. Older reports without a date index remain readable. A link opens the current record for that date, which can change after the report was saved.
+
 ### Identity and revisions
 
 Use the random request UUID of a successful report as its immutable local version ID. Replaying a response cannot create a second version. Regeneration gets a new ID even when the words match. Group versions by the original local reference day. Link each vote and evidence snapshot to exactly one version. Delete linked records with their version.

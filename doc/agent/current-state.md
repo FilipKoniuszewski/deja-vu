@@ -3,8 +3,8 @@
 ## Start here
 
 - Follow the **local** [AGENTS.md](../../AGENTS.md). Discuss the project in Polish. Keep code, copy and docs in English.
-- v6 is closed. See the [milestone review](../plan/roadmap.md#v6-milestone-review). **v7.0–v7.2 are implemented, committed and pushed** from the [v7 proposal](../plan/master-plan.md#versions), which Filip approved step by step.
-- **Next: v7.3.** A claim in the report opens the days, workouts and notes behind it. Start from the dated morning in **Something familiar**, then link Training and Recovery to their dates. After that, the plan lists 3- and 7-day outcomes in the report (v7.4) and automatic match refinement (v7.5).
+- Scope is closed through v7.5. Read the [v7 review](../plan/roadmap.md#v7-milestone-review) for coverage and device gaps.
+- **Next proposal** · [v8](../plan/master-plan.md#versions) starts with similar workouts. Agree on the first comparison before extending the report or AI scope.
 - After changing the report contract on either side, restart the Mac service: `launchctl kickstart -k gui/$(id -u)/local.dejavu.memory.bff`. An old process returns valid reports that the phone rejects with “Couldn’t verify an update.”
 
 | Step | Scope | Status |
@@ -12,7 +12,9 @@
 | **v7.0** | Sol writes context, Training, Recovery and Something familiar. Each sentence is verified within its own section. | Done · reports generated on iPhone |
 | **v7.1** | Up to five mornings chosen by Explore join the Qdrant recall as candidates. | Done |
 | **v7.2** | The phone adds the local date to the chosen morning. | Done · Filip confirmed an update after the service restart |
-| **v7.3** | Claims open their sources. | Next |
+| **v7.3** | Training and Recovery open grouped dates. Something familiar opens the selected day. | Implemented |
+| **v7.4** | Optional 3- and 7-day comparisons with separate pair counts. | Implemented · compact layout checked in Storybook |
+| **v7.5** | Automatic refinement before report generation. | Implemented · measure on iPhone |
 
 ## Interface
 
@@ -31,7 +33,7 @@ Filip chose each layout from Storybook variants on 19 December. Keep these as th
 - The [Daily checklist](../product/iphone-checks.md#daily-and-navigation), HealthKit, accessibility, today’s saved report after relaunch, [history](../product/iphone-checks.md#report-history), Useful filtering, offline recovery and a recalled day in Daily.
 - Do not delete personal history or disconnect the phone for testing. Do not start paid calls without fresh approval.
 
-314 app tests, 49 BFF tests and both typechecks passed on 19 December. The browser checks used fictional data.
+337 app tests, 51 BFF tests and both typechecks passed on 19 December. The browser checks used fictional data.
 
 ## How it works
 
@@ -40,7 +42,7 @@ The product question is “Have I felt like this before? What did I do, and how 
 - **v6.0–6.1** · GPT-6.2 Sol writes the report. GPT-5.4 mini checks sentences against the same evidence. The app keeps a local summary available. [SQLCipher history](../../deja-vu-app/src/history/store.ts) stores versions and per-version votes. Useful retains a limited snapshot. Not useful and Dismiss discard it. Deleting reports leaves original check-ins, workout feedback, HealthKit and vectors intact. Original notes stay in SecureStore. A future fine-tuned local sentence verifier is an idea only.
 - **v6.2** · The owner-requested one-time import completed with six distinct normalized 3072-dimensional vectors and revision-only payloads. Do not repeat the import. Entries saved or edited after local noon remain ineligible for morning matching. [Sync](../../deja-vu-app/src/sync/device.ts) runs on foreground, consent changes and check-in changes.
 - **v6.3–6.5** · [Semantic retrieval](../../deja-vu-app/src/sync/recall.ts) reuses the current indexed OpenAI text-embedding-3-large vector. Qdrant searches up to 700 eligible earlier revisions. Mini verifies up to five original notes. [Day context](../../deja-vu-app/src/recall/recallDay.ts) adds readings, workouts, feedback and eligible next-morning ratings only after selection. One verified experience can enrich Daily. Missing data, abstention or a 10-second recall timeout leave the base report path available. Personal end-to-end recall remains unconfirmed.
-- **AI context today** · The writer receives this morning’s evidence, one training group, next-morning HRV and ratings, the previous seven days of load, up to five mornings from Explore and at most one Qdrant memory. Other notes from matched days reach the Mac as background and are not forwarded to the models. See the [approved scope](../adr/0019-private-ai-reports.md#consent-and-scope).
+- **AI context today** · The writer receives this morning’s evidence, one training group, next-morning HRV and ratings, optional aggregate changes at 3 and 7 days, the previous seven days of load, up to five mornings from Explore and at most one Qdrant memory. Other notes from matched days reach the Mac as background and are not forwarded to the models. See the [approved scope](../adr/0019-private-ai-reports.md#consent-and-scope).
 - **Similar mornings** uses physiological matching and optional ratings. Semantic recall is separate and never changes group counts. Keep later outcomes out of ranking. Hybrid ranking and embedding the entire day were not approved.
 
 ## Runtime and authorization

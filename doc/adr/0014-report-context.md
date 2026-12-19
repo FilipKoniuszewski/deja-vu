@@ -50,6 +50,8 @@ Morning tokens identify matches, check-in tokens distinguish shared entries on a
 
 See the [paired note trial](../experiments/ai/note-trial.md). The [Daily adapter](../../deja-vu-app/src/recall/dailySnapshot.ts) extends the cached groups for the same search revision. It reads additional ratings and notes in batches when an individual experience or approved note is needed. It never reclassifies training from partial workout metadata.
 
+Optional `followUps` summarize changes from fixed matched dates to exactly 3 or 7 local days later, strictly before the reference date. Each horizon has its own selected group. Count higher, lower and unchanged pairs separately for each eligible metric. Require three or more pairs covering at least half the eligible group. Preserve estimated load qualifiers. Never infer overlap between windows.
+
 ### Acceptance examples
 
 - **New athlete** · Three matched mornings have HRV pairs. Mention the small sample if using HRV. One paired check-in and one rated session cannot support patterns.

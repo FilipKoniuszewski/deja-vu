@@ -186,7 +186,7 @@ flowchart TD
   D --> E[Read 365 days and extra history for prior baselines]
   E --> F[Require sleep and complete overnight HRV]
   F --> G[Compare relative HRV, morning resting HR and sleep]
-  F --> Details[Open similar mornings]
+  F --> Details[Start automatic refinement for the active search]
   Details --> H{Reference has complete 3D or 7D load?}
   Details -->|At least three reference readings| Q[Read overnight HR in batches]
   Q --> R[Compare Sleeping HR for nights with at least three readings]
@@ -202,7 +202,10 @@ flowchart TD
   K --> W[Read workout metadata in batches]
   W --> L
   W -->|Today| Counts[Group matched days by recorded workout count]
-  K --> Pairs[Pair next-morning ratings and HRV separately]
+  K --> Stable[Use refined ranking or freeze initial dates after six seconds]
+  Stable --> Pairs[Pair next-morning ratings and HRV separately]
+  Stable --> Later[Count exact 3-day and 7-day changes separately]
+  Later -->|Sharing enabled| LocalContext
   Counts --> Context[Choose by pair coverage or use all matches]
   Pairs --> Context
   Counts --> Eligible{Enough pairs for a headline or two HRV groups?}
@@ -453,8 +456,8 @@ flowchart TD
   Verify -->|Failure or unknown usage| Unavailable
   Verify -->|Usage reported| Filter[Record usage and check all verdicts and explicit quantities]
   Filter -->|Access revoked| Unauthorized
-  Filter -->|Incomplete verdicts or empty section| Rejected
-  Filter -->|Supported sentences in both sections| Report[200 · ID, match count and sentence arrays]
+  Filter -->|Incomplete verdicts or missing context or history| Rejected
+  Filter -->|Context and supported history| Report[200 · ID, match count and sentence arrays]
 ```
 
 [The endpoint](../../README.md#private-report-endpoint) is off by default. Both calls disable response storage. One attempt can incur two charges. The Mac records content-free reasons for removed sentences and rejected drafts. SQLite never stores report content, prompts, notes or health data.
@@ -506,7 +509,9 @@ flowchart TD
   Save -->|No| Unsaved[Display report with unsaved notice]
   Save -->|Yes| DB[(iPhone SQLCipher · version and limited evidence)]
   DB --> History[Settings · Report history]
-  DB --> Daily[Daily · current report]
+  DB --> Daily[Daily · latest saved version for this day]
+  Daily --> Sources[Open local Training or Recovery dates or one familiar morning]
+  Sources --> Day[Current readings and entries for the selected date]
   History --> Ask{Unanswered version?}
   Daily --> Ask
   Ask -->|Yes| Choice[Useful, Not useful or Dismiss]

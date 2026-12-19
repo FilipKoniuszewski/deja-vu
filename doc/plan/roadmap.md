@@ -4,13 +4,22 @@ See the [current app](../../README.md), [implemented data flow](../product/mvp-d
 
 ## Morning report direction
 
-Make the most useful historical observation easy to read on Daily. Keep workout and day counts distinct. Keep dates and individual sessions in Explore. Preserve a useful local summary when ratings or measurements are missing.
+Make the most useful historical observation easy to read on Daily. Keep workout and day counts distinct. Open dated evidence from Daily and keep detailed comparisons in Explore. Preserve a useful local summary when ratings or measurements are missing.
 
-Use the [fictional target report](../product/morning-report.md) to review what the two-paragraph narrative adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
+Use the [fictional target report](../product/morning-report.md) to review what each section adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
+
+## v7 milestone review
+
+Scope closed through v7.5 on 19 December 2026. [Daily](../../deja-vu-app/src/recall/SimilarMornings.tsx) prepares a local ranking before requesting a new report. The initial result survives a failed or slow extra pass. A saved report keeps its original dates. Semantic recall can select a different experience from the closest physiological match.
+
+- [Source tests](../../deja-vu-app/src/recall/__tests__/reportSources.test.js) check version-specific local dates. [Follow-up tests](../../deja-vu-app/src/recall/__tests__/followUps.test.js) cover the clock change, partial days, missing exact dates and late edits. [Ranking tests](../../deja-vu-app/src/recall/__tests__/dailyReport.test.js) cover cancellation, timeout and late results.
+- Offline review reproduced a false positive with a simulated verifier. A day-three HRV claim borrowed the energy count. The [regression test](../../deja-vu-bff/src/private/__tests__/report.test.ts) checks metric, direction and denominator in short comparisons. Free-form claims still rely on semantic verification. Historical [prompt trials](../experiments/ai/openai-prompts.md) inform the checks but predate this format. No live model calls or new cost and latency measurements.
+- 337 app tests and 51 BFF tests passed in Europe/Warsaw, along with both typechecks, Storybook and the iOS export. Fictional browser checks covered the report, separate time windows, Training and Recovery source sheets, history, Explore and narrower screens.
+- [Open device checks](../product/iphone-checks.md#daily-and-navigation) include HealthKit timing, large text, VoiceOver and source navigation after relaunch. The earlier v6 device follow-up remains open.
 
 ## v6 milestone review
 
-Scope closed on 19 December 2026 through v6.5. The release table tracks verification separately. The proposed [v7 report](master-plan.md#versions) still needs scope agreement.
+Scope closed on 19 December 2026 through v6.5. The release table tracks verification separately.
 
 - The owner approved the redesigned Overview. A one-time iPhone paraphrase ranked the intended earlier note first in Qdrant and mini confirmed it. The temporary screen and endpoint were removed. The test used a transient query vector and stopped before report generation.
 - The [paired fictional trials](../experiments/ai/paired-recall.md) support including one verified experience. Both enriched reports used the relevant prior day. Neither case establishes reliability across users. A planned swim did not establish a completed workout.
@@ -29,6 +38,8 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | **v6.3** | Semantic search and enrichment of AI report context | [One iPhone paraphrase verified](#v6-milestone-review) · integration in v6.5 |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Paired check complete |
 | **v6.5** | Connect verified day evidence to Daily AI reports | Integrated · iPhone check pending |
+| **v7.0–7.2** | Verified sections, local candidates and one dated experience | Generated on iPhone |
+| **v7.3–7.5** | Linked dates, longer follow-ups and automatic ranking | [Offline checks passed](#v7-milestone-review) · device checks open |
 
 ### v6.0 · Private reports
 

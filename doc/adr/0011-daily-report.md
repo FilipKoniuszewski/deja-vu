@@ -59,7 +59,7 @@ Show day counts and use one [HRV display unit](0012-hrv-recovery-context.md#disp
 | Saved morning entry or zone edit | Invalidate the ranking. Keep the summary visible during check-in updates. |
 | Refresh | Replace the health snapshot. |
 | Exploration opens | Freeze the ranking until dismissal. Then apply completed changes and use the latest version for the next search. |
-| Partial read | Keep usable check-ins. Retry incomplete reads on a later visit and unavailable refinement on reopening. |
+| Partial read | Keep usable check-ins. Retry incomplete check-ins on a later visit. Refresh the snapshot to retry a timed-out ranking. |
 
 Use the [two cutoffs](0005-personalized-morning-similarity.md#eligibility-and-time-boundaries) from morning similarity. Cancel pending batches when leaving the active page and discard in-flight results.
 
@@ -71,5 +71,5 @@ Use the [two cutoffs](0005-personalized-morning-similarity.md#eligibility-and-ti
 
 ### Harder
 
-- Reserve space during loading. Supporting dates, ranking refinement, full comparisons and notes stay in Explore similar mornings.
+- Reserve space during loading. Settle the [automatic ranking](0005-personalized-morning-similarity.md#refinement-and-reuse) before deriving the new report. Daily links to dates. Explore holds the full comparisons.
 - Earlier days search only on request. Verify cold launch and check-in latency on iPhone.

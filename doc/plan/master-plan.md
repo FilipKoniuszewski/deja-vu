@@ -103,7 +103,7 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 | **v4** | Recovery · how you felt and what your body did | ✅ |
 | **v5** | Morning report on Daily | ✅ |
 | **v6** | Private AI reports and semantic memory | ✅ Scope closed · device follow-up |
-| **v7** | The complete target report | 💡 Proposal |
+| **v7** | The complete target report | ✅ Scope closed · device follow-up |
 | **v8** | Beyond the morning | 💡 Proposal |
 | **v9** | Learning from feedback | 💡 Proposal |
 | **v10** | Reports anywhere | 💡 Proposal |
@@ -144,13 +144,13 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 - **v6.4–6.5:** reports compared with and without recall, then one verified past experience added to Daily.
 - Scope closed on 19 December 2026. See the [milestone review](roadmap.md#v6-milestone-review) for device checks still open.
 
-### v7 · The complete target report 💡
+### v7 · The complete target report ✅
 
-Bring Daily to the target above.
+Scope closed through v7.5 on 19 December 2026. See the [review and device checks](roadmap.md#v7-milestone-review).
 
 - **Report structure:** the AI writes the target sections (context, **Training**, **Recovery**, **Something familiar**) instead of two generic paragraphs. Leave out any section without evidence.
 - **Something familiar on Daily:** the AI receives the same locally chosen familiar mornings shown in Explore, including workouts without notes, alongside the Qdrant recall. Daily shows one dated experience, clearly marked as a single memory.
-- **Proof on tap:** each claim opens the days, workouts and notes behind it.
+- **Proof on tap:** Training and Recovery open the supporting dates grouped by section. Something familiar opens the chosen morning.
 - **Longer follow-ups:** 3- and 7-day outcomes in the report when coverage allows.
 - **Calm UI:** key numbers lead and technical detail lives in Explore. Match refinement becomes automatic.
 

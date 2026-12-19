@@ -35,6 +35,8 @@ The same choice also covers up to five earlier mornings that Explore selects as 
 - one featured workout with its activity, rating and note, including a workout without a note
 - available next-morning changes in energy and HRV
 
+The approved v7.4 extension adds only aggregate HRV and rating counts for exact 3- and 7-day comparisons under the same sharing choice. Keep the paired dates, later notes and individual later readings on the phone.
+
 Send these mornings under labels such as `m3`, without dates or identifiers. Drop a local morning that [semantic recall](0021-morning-note-embeddings.md) already returned for the same day. Sol picks one source for **Something familiar**, and the verifier sees that day alone. The phone maps the returned label to the local date and saves it with the report text. Reject a label that does not match an eligible day.
 
 ### Transport and storage

@@ -87,9 +87,9 @@ The possible weight is the paired weight of the reference compared with itself. 
 ### Refinement and reuse
 
 - **Initial results** · Return the ranking before reading workout heart series, with one-line summaries from metadata. Before refinement both training weights are zero.
-- **Background pass** · Opening Similar mornings rescores every eligible date, including those outside the initial 20. Daily alone does not start it. Skip it when the reference has neither usable Sleeping HR nor a complete training window.
+- **Background pass** · Daily automatically rescores every eligible date, including those outside the initial 20. Historical searches start on demand. Allow six seconds for this additional pass, then keep the initial ranking for the current snapshot. Skip it when the reference has neither usable Sleeping HR nor a complete training window.
 - **Freeze dates** · Apply the refined ranking until the report or morning list opens, then keep the dates fixed. Follow-up horizons never rerank.
-- **Cache** · Cancel batches on dismissal. Reuse session scores by UUID and zone revision until health data reloads, and a completed refinement on reopening.
+- **Cache** · Cancel pending batches when the search becomes inactive. Reuse session scores by UUID and zone revision until health data reloads, and a completed refinement on reopening.
 
 ### Worked example
 
