@@ -103,3 +103,23 @@ test("invalid settings fail closed and zero disables spending", () => {
     }),
   ).toEqual({ monthlyNanoUsd: 250000000, automatic: 0, manual: 2 });
 });
+
+test("unlimited manual updates retain the automatic limit, deduplication and monthly budget", () => {
+  const limits = reportLimits({
+    REPORT_DAILY_MANUAL: "unlimited",
+    REPORT_MONTHLY_USD: "0.0000007",
+  });
+  const store = openStore(":memory:");
+  const day = localDay(new Date());
+  const run = (id: string, mode: Attempt["mode"] = "manual") =>
+    store.reserve({ mode, id, day }, limits, 100);
+  try {
+    expect(run("first", "automatic")).toBeObject();
+    expect(run("second", "automatic")).toBe("daily");
+    for (let i = 0; i < 6; i++) expect(run(String(i))).toBeObject();
+    expect(run("5")).toBe("duplicate");
+    expect(run("6")).toBe("budget");
+  } finally {
+    store.close();
+  }
+});

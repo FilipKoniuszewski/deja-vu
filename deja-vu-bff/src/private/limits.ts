@@ -24,7 +24,10 @@ export function reportLimits(env: Record<string, string | undefined>): Limits {
   }
   return {
     automatic: read("REPORT_DAILY_AUTO", 1),
-    manual: read("REPORT_DAILY_MANUAL", 4),
+    manual:
+      env.REPORT_DAILY_MANUAL === "unlimited"
+        ? Infinity
+        : read("REPORT_DAILY_MANUAL", 4),
     monthlyNanoUsd: read("REPORT_MONTHLY_USD", 5, 1e9),
   };
 }
