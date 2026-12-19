@@ -3,6 +3,8 @@ import * as original from "./cases";
 import * as fresh from "./fresh";
 import { score } from "./score";
 
+export const queryInstruction = "Instruct: Given a Polish morning check-in, retrieve a previous morning note describing the same experience and preserve negation.\nQuery: ";
+
 const dimensions = {
   "qwen3-embedding:0.6b": 1024,
   "qwen3-embedding:4b": 2560,
@@ -39,7 +41,7 @@ if (import.meta.main) {
   const port = Number(process.env.OLLAMA_PORT ?? 11434);
   const started = performance.now();
   const prefix = process.argv.includes("--instruct")
-    ? "Instruct: Given a Polish morning check-in, retrieve a previous morning note describing the same experience and preserve negation.\nQuery: "
+    ? queryInstruction
     : "";
   const vectors = await embedLocal([...pool, ...queries.map(q => prefix + q)], port, model);
   const ms = Math.round(performance.now() - started);

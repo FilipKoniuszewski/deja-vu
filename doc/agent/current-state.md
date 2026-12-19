@@ -1,6 +1,6 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2.3a model choice
+## Start here · v6.2.3b results
 
 Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
@@ -8,7 +8,7 @@ Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [releas
 
 **v6.2.2 verified** · The [Mac probe](../../README.md#check-qdrant-cloud-on-the-mac) passed against the replacement cloud cluster and left it empty. The persistent collection awaits model selection. Verify provider logging, retention and deletion before personal use. Keep the remaining iPhone checks open.
 
-**v6.2.3a complete · model open** · [Fresh fictional comparison](../experiments/ai/embeddings-4b.md). Raw 4B missed the preference rule. With an instruction on queries only, local 4B placed 27/32 intended memories in the first three across two pools versus 29/32 for OpenAI. Each placed 11/32 first. Recommend testing local instructed retrieval with separate contradiction and no-match checks on unseen cases before committing to a model. Ollama and both Qwen3 models are installed. Temporary server stopped. No external personal embedding permission.
+**v6.2.3b complete · model open** · [Local verification trial](../experiments/ai/semantic-verification.md) followed the [embedding comparison](../experiments/ai/embeddings-4b.md). Instructed local 4B retrieved 12/16 intended memories in five candidates. Neither local chat variant safely rejected absent matches. Keep both out of reports. Recommend testing a stronger reference verifier on fresh fictional pairs independently of retrieval. Ollama, two embedding models and qwen3:4b are installed. Temporary server stopped and probe deleted. No personal sync or external embedding authorization.
 
 ## What Filip means by “Something familiar”
 
@@ -29,6 +29,7 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 | 6.2.2 | Mac BFF cloud connection and isolated collection verified. |
 | 6.2.3 | Original benchmark complete. |
 | 6.2.3a | Larger local model tested. Resolve model choice before creating the collection. |
+| 6.2.3b | Local verification trial complete. Neither variant passed. |
 | 6.2.4 | Add persistent synchronization state to iPhone SQLite. |
 | 6.2.5 | Import approved historical entries. |
 | 6.2.6 | Propagate creations, edits and deletions. |
