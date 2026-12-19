@@ -52,6 +52,7 @@ import {
 } from "react";
 import {
   Modal,
+  Image,
   Pressable,
   FlatList,
   StyleSheet,
@@ -652,7 +653,14 @@ export function MorningReportCard({
         >
           Morning report
         </Text>
-        {!!ai?.text && <Text style={s.tag}>AI</Text>}
+        {!!ai?.text && (
+          <Image
+            accessible
+            accessibilityLabel="AI-generated report"
+            source={require("../../assets/icons/sparkles.png")}
+            style={{ width: 23, height: 23, tintColor: c.accentText }}
+          />
+        )}
       </View>
       <DailySummary preview={preview} failed={failed} ai={ai} />
       <SearchAction today busy={busy} failed={failed} onPress={onSearch} />
