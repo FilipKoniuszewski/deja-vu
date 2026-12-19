@@ -545,3 +545,22 @@ flowchart TD
 ```
 
 The [device adapter](../../deja-vu-app/src/history/device.ts) prepares storage lazily. Only tests exercise reconciliation and acknowledgements. Opening history does not read notes, import records or contact a provider.
+
+## v6.2.5 · Optional private import endpoint
+
+```mermaid
+flowchart TD
+  Batch[Paired HTTPS request] --> Gate{Memory endpoint enabled and authorized?}
+  Gate -->|No| Reject[Reject]
+  Gate -->|Yes| Mode{Batch}
+  Mode -->|Delete IDs| Remove[Remove from Qdrant and wait]
+  Mode -->|Approved notes| Read[Check revisions in Qdrant]
+  Read -->|Already stored| Done[Confirm batch]
+  Read -->|Pending| Budget[Reserve monthly budget]
+  Budget --> Embed[OpenAI text-embedding-3-large · note text only]
+  Embed --> Write[Check pairing and write vectors with opaque IDs and revisions]
+  Write --> Done
+  Remove --> Done
+```
+
+The [endpoint](../../deja-vu-bff/src/private/memory.ts) defaults to off. A failed operation leaves the phone responsible for retry. The Mac retains technical usage only.

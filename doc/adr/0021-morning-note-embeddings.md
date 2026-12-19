@@ -32,6 +32,10 @@ Default Semantic memory to off. Require explicit opt-in covering OpenAI processi
 
 Use the revocable paired device token over trusted HTTPS to the Mac. Restrict access to the paired owner. Keep text transient and service keys server-side. Require HTTPS without redirects to providers. Send only note text as embedding input. Send Qdrant only vectors, opaque IDs and minimal synchronization metadata. Keep dates and record mappings local. Exclude content, vectors, credentials and source IDs from logs. Apply [technical retention](0018-sqlite-and-semantic-recall.md#decision) and account for each provider call against the BFF budget.
 
+### Import batches
+
+The [private endpoint](../../deja-vu-bff/src/private/memory.ts) accepts up to 16 notes per authenticated request with explicit versioned consent. A random installation secret and source UUID derive each opaque point ID. Only the revision accompanies its vector. Run one listener and serialize writes. Check stored revisions before embedding. A repeat after a lost acknowledgement skips completed writes. Failure between embedding and storage can incur another charge. Reserve the shared monthly budget separately from daily report attempts. Unknown usage stays reserved. Deletion needs no note or paid call.
+
 ### Withdrawal
 
 Retain vectors while consent and eligible originals remain. On withdrawal stop searches and uploads immediately. Queue removal until acknowledged, including after offline periods. Preserve originals. Rebuild on renewed consent after cleanup or after index loss.

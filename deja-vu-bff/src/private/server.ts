@@ -1,3 +1,4 @@
+import { memoryHandler, type MemoryProvider } from "./memory";
 import { report } from "./report";
 import type { Provider } from "./generate";
 import type { PrivateStore } from "./store";
@@ -18,17 +19,19 @@ export function servePrivate(
     cert: string;
     key: string;
     provider?: Provider;
+    memory?: MemoryProvider;
   },
 ) {
   const { hostname, port, cert, key } = options;
   if (!cert.trim() || !key.trim())
     throw new Error("TLS certificate and key required");
+  const memory = options.memory && memoryHandler(store, options.memory);
   return Bun.serve({
     hostname,
     port,
     tls: { cert, key },
     development: false,
-    maxRequestBodySize: options.provider ? 64 * 1024 : 1024,
+    maxRequestBodySize: options.provider || memory ? 64 * 1024 : 1024,
     idleTimeout: 75,
     error: () => reply(500),
     async fetch(request) {
@@ -54,6 +57,8 @@ export function servePrivate(
       const token = /^Bearer ([a-f0-9]{64})$/.exec(
         request.headers.get("authorization") ?? "",
       )?.[1];
+      if (url.pathname === "/v1/memory" && memory)
+        return reply(token ? await memory(request, token) : 401);
       if (url.pathname === "/v1/reports" && options.provider) {
         if (!token || !store.accepts(token)) return reply(401);
         return report(request, store, options.provider, token);

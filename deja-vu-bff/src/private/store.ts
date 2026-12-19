@@ -52,7 +52,7 @@ export function openStore(path: string, clock = Date.now) {
       const { user_version: version } = db
         .query("PRAGMA user_version")
         .get() as { user_version: number };
-      if (version > 4) throw new Error("Unsupported private database version");
+      if (version > 5) throw new Error("Unsupported private database version");
       if (version < 1) {
         db.exec(`
           CREATE TABLE pairing (
@@ -112,6 +112,20 @@ export function openStore(path: string, clock = Date.now) {
           DROP INDEX rejections_time;
           CREATE INDEX findings_time ON findings(recorded_at);
           PRAGMA user_version = 4;
+        `);
+      }
+      if (version < 5) {
+        db.exec(`
+          ALTER TABLE attempts RENAME TO report_attempts;
+          CREATE TABLE attempts (
+            request_hash TEXT PRIMARY KEY NOT NULL,
+            started_at INTEGER NOT NULL,
+            mode TEXT NOT NULL CHECK(mode IN ('automatic','manual','embedding')),
+            reserved INTEGER NOT NULL CHECK(reserved >= 0)
+          );
+          INSERT INTO attempts SELECT * FROM report_attempts;
+          DROP TABLE report_attempts;
+          PRAGMA user_version = 5;
         `);
       }
       sweep();
@@ -255,6 +269,21 @@ export function openStore(path: string, clock = Date.now) {
     reserve(attempt: Attempt, limits: Limits, estimate: number) {
       return db
         .transaction(() => reserve(db, clock(), attempt, limits, estimate))
+        .immediate();
+    },
+    reserveEmbedding(limits: Limits, estimate: number) {
+      return db
+        .transaction(() => {
+          const now = clock();
+          if (!canSpend(db, now, limits, estimate)) return null;
+          const hash = randomBytes(32).toString("hex");
+          db.run("INSERT INTO attempts VALUES (?,?,'embedding',?)", [
+            hash,
+            now,
+            estimate,
+          ]);
+          return hash;
+        })
         .immediate();
     },
     settle(

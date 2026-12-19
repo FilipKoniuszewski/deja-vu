@@ -1,3 +1,4 @@
+import { cloudClient } from "../qdrant/cloud";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -24,8 +25,21 @@ if (command === "serve") {
   // Pairing alone never enables paid requests or authorizes data transfers.
   const enabled = process.env.PRIVATE_REPORTS_ENABLED === "true";
   const key = process.env.OPENAI_API_KEY?.trim();
-  if (enabled && !key) throw Error("Missing OpenAI configuration");
+  const memory = process.env.PRIVATE_MEMORY_ENABLED === "true";
+  if ((enabled || memory) && !key) throw Error("Missing OpenAI configuration");
   const server = servePrivate(store, {
+    memory:
+      memory && key
+        ? {
+            key,
+            limits: reportLimits(process.env),
+            send: fetch,
+            cloud: cloudClient(
+              process.env.QDRANT_URL,
+              process.env.QDRANT_API_KEY,
+            ),
+          }
+        : undefined,
     provider:
       enabled && key
         ? { key, limits: reportLimits(process.env), send: fetch }

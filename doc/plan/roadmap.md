@@ -81,6 +81,8 @@ The [persistent collection](../../README.md#check-qdrant-cloud-on-the-mac) was c
 
 **v6.2.4** · [Local synchronization state](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) verified offline on 19 December 2026. [SQLite tests](../../deja-vu-app/src/sync/__tests__/store.test.js) cover v1 migration, reopening, eligibility, replacement, stale acknowledgements, withdrawal and independent deletion. Expo’s bundled SQLCipher compiled on Mac reopened an encrypted fictional database after migration with its vote and deletion intact. 290 app tests, typecheck and iOS export passed. Physical upgrade pending. No import or network dispatch.
 
+**v6.2.5** · [Private import endpoint](../../deja-vu-bff/src/private/memory.ts) verified 19 December 2026. A disposable Qdrant collection held two fictional points after two identical batches, then zero after deletion. One OpenAI embedding call used 50 tokens ($0.00000650 estimated). Probe removed. Loopback HTTPS, 43 BFF tests and typecheck passed. Personal import disabled.
+
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 
 ### v6.3 · Semantic recall

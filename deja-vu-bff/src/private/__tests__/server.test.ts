@@ -88,7 +88,46 @@ subjectAltName=IP:127.0.0.1
       const { token } = (await response.json()) as { token: string };
       expect((await pair(code)).status).toBe(401);
       expect((await device(token)).status).toBe(204);
-      store.revokeAll();
+      expect(
+        (await fetch(url + "memory", { tls, method: "POST" })).status,
+      ).toBe(404);
+      const memory = servePrivate(store, {
+        ...bind,
+        cert,
+        key: readFileSync(join(dir, "key.pem"), "utf8"),
+        memory: {
+          key: "fixture",
+          limits: reportLimits({}),
+          send: async () => {
+            throw Error("Deletion must not call OpenAI");
+          },
+          cloud: async () => ({ status: "completed" }),
+        },
+      });
+      try {
+        const remove = (value: string) =>
+          fetch("https://127.0.0.1:" + memory.port + "/v1/memory", {
+            method: "POST",
+            tls,
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + value,
+            },
+            body: JSON.stringify({
+              operation: "delete",
+              scope: crypto.randomUUID(),
+              items: [{ id: crypto.randomUUID(), revision: 2 }],
+            }),
+          });
+        expect((await remove("bad")).status).toBe(401);
+        const deleted = await remove(token);
+        expect(deleted.status).toBe(204);
+        expect(deleted.headers.get("cache-control")).toBe("no-store");
+        store.revokeAll();
+        expect((await remove(token)).status).toBe(401);
+      } finally {
+        memory.stop(true);
+      }
       expect((await device(token)).status).toBe(401);
 
       // Exercise the mobile protocol against the real listener with a temporary CA.
