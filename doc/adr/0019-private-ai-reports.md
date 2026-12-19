@@ -4,19 +4,19 @@
 
 | Status | Date | Author(s) |
 | --- | --- | --- |
-| Planned | 2026-12-18 | Filip Koniuszewski |
+| Accepted | 2026-12-18 | Filip Koniuszewski |
 
 > **Decision** · Replace only the Daily narrative with a validated AI report and keep the local summary available on demand.
 
 ## Context
 
-The athlete wants a concise interpretation of personal experience without losing access to the underlying observations. The [current BFF](0002-mobile-bff.md) serves fictional data. This plan does not authorize personal transfers or paid trials.
+The athlete wants a concise interpretation of personal experience without losing access to the underlying observations. The [HTTP demo](0002-mobile-bff.md) serves fictional data. This decision does not authorize agent-initiated personal transfers or paid trials.
 
 ## Decision
 
 ### Display
 
-Show the [local summary](0011-daily-report.md) immediately and throughout generation. Check the response against the current snapshot, permissions, counts, units, time windows and shared evidence. Only a valid, current response replaces the narrative. Keep the match and workout counts, HRV controls and Explore in place. Offer the local narrative through a disclosure without repeating the shared controls.
+Show the [local summary](0011-daily-report.md) once the athlete saves or skips today’s check-in, and throughout generation. Check the response against the current snapshot, permissions, counts, units, time windows and shared evidence. Only a valid, current response replaces the narrative. Keep the match and workout counts, HRV controls and Explore in place. Offer the local narrative through a disclosure without repeating the shared controls.
 
 Keep local content when offline, blocked by limits or missing [eligible evidence](0015-report-writing.md#fallback). Discard invalid or stale responses. After a check-in edit, offer manual regeneration. Follow the [generation and retry rules](../plan/roadmap.md#v60--private-reports).
 
@@ -27,6 +27,15 @@ The [mobile session](../../deja-vu-app/src/recall/reportSession.ts) reuses the l
 One [device-only choice](../../deja-vu-app/src/pairing/privacy.ts) per paired HTTPS origin covers summaries, notes, [report verification](0020-structured-report-verification.md) and [note indexing](0021-morning-note-embeddings.md). Start off. Never upgrade preview, prior report or indexing choices. Keep explicit verification in the request. Forgetting, revocation and pairing again clear access. Failed reads grant nothing. Withdrawal stops future sharing and queues vector removal. Local history remains independent.
 
 Extend the [local context](0014-report-context.md) with approved notes from today’s check-in, matched mornings, their workouts and exact next mornings before the reference date. Exclude unrelated weekly notes, raw HealthKit records, workout identifiers and date lookups. Keep each note tied to its source.
+
+The same choice also covers up to five earlier mornings that Explore selects as **Something familiar**, which the owner approved on 19 December 2026. Each one carries:
+
+- sleep and HRV
+- eligible check-in ratings and the note
+- one featured workout with its activity, rating and note, including a workout without a note
+- available next-morning changes in energy and HRV
+
+Send these mornings under labels such as `m3`, without dates or identifiers. Drop a local morning that [semantic recall](0021-morning-note-embeddings.md) already returned for the same day. Sol picks one source for **Something familiar**, and the verifier sees that day alone. The phone maps the returned label to the local date and saves it with the report text. Reject a label that does not match an eligible day.
 
 ### Transport and storage
 
