@@ -1,3 +1,4 @@
+import { watchNotes } from "./src/sync/device";
 import { SettingsButton } from "./src/settings/Settings";
 import { Skeleton } from "./src/Skeleton";
 import { colors } from "./src/colors";
@@ -29,6 +30,7 @@ const labels = {
 };
 
 export default function App() {
+  useEffect(() => watchNotes(privateAddress), []);
   const bottom = useRef(0);
   const [minHeight, setMinHeight] = useState(0);
   function trackPosition({

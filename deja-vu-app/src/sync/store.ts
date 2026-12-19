@@ -14,7 +14,7 @@ export function historicalEdit(
   const edited = Date.parse(entry.updatedAt);
   return (
     saved >= +new Date(day + "T00:00:00") &&
-    saved <= noon &&
+    saved <= edited &&
     edited > noon &&
     edited <= limit &&
     localDay(new Date(edited)) === day

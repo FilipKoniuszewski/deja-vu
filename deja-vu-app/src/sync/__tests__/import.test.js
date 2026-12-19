@@ -3,10 +3,11 @@ import { test, expect } from "bun:test";
 import { adapter } from "../../__tests__/sqliteAdapter";
 import { localDay, makeEntry } from "../../checkin/morning";
 import { openHistory } from "../../history/store";
+import { saveConsent, readConsent, aiConsent } from "../../pairing/privacy";
 import { forget } from "../../pairing/client";
 import { tokenKey } from "../../pairing/origin";
 import { memoryChoice, revokeMemory } from "../permission";
-import { countNotes, importNotes } from "../import";
+import { importNotes } from "../import";
 import { morningSync } from "../store";
 
 const address = "https://fictional.local:3443";
@@ -70,33 +71,26 @@ test("scan every possible local day through both clock changes without an annual
     ["2027-11-02", { status: "skipped" }],
     ["2027-12-15", { ...saved("2027-12-15"), note: "  " }],
   ]);
-  const count = await countNotes(
-    async (day) => {
+  const { db, options } = await fixture();
+  try {
+    const sync = morningSync(adapter(db), options.uuid, async (day) => {
       keys.push(day);
       return entries.get(day) ?? null;
-    },
-    new AbortController().signal,
-    new Date(2028, 0, 1),
-  );
-  expect(count).toEqual({
-    count: 2,
-    late: 1,
-    skipped: 1,
-    empty: 1,
-    invalid: 0,
-    includedEdits: [],
-    excludedLate: ["2027-10-31"],
-  });
-  expect(new Set(keys).size).toBe(keys.length);
-  expect(keys).toContain("2027-10-31");
-  expect(keys.at(-1)).toBe("2026-12-12");
+    });
+    options.queue = async () => sync;
+    expect(await importNotes(options, "approve", new Date(2028, 0, 1))).toBe(2);
+    expect(keys.slice(0, -2)).toContain("2027-10-31");
+    expect(keys.at(-3)).toBe("2026-12-12");
+  } finally {
+    db.close();
+  }
 });
 
 test("preview and report consent never allow imports or create mappings", async () => {
   const { db, sync, options, run, read, calls } = await fixture();
   try {
     await options.vault.save("reportConsent.live.v2." + owner, "notes");
-    expect((await countNotes(read, options.signal, now)).count).toBe(18);
+
     await expect(run("resume")).rejects.toThrow();
     options.live = false;
     await expect(run("approve")).rejects.toThrow();
@@ -244,23 +238,38 @@ test("historical morning edits survive retry without changing future mornings or
       ...saved("2026-12-16"),
       updatedAt: new Date("2026-12-17T01:00:00").toISOString(),
     });
-    expect(await countNotes(read, options.signal, now)).toMatchObject({
-      count: 1,
-      includedEdits: ["2026-12-18"],
-      excludedLate: ["2026-12-19", "2026-12-17", "2026-12-16"],
-    });
     const send = options.send;
     options.send = async () => ({ status: 503 });
     await expect(run("approve")).rejects.toThrow();
     options.send = send;
-    expect(await run("resume")).toBe(1);
+    expect(await run("resume")).toBe(2);
     expect(await run("resume")).toBe(0);
     expect(calls).toHaveLength(1);
-    const [{ id, revision }] = calls[0].body.items;
-    expect(await sync.dayFor(id, revision)).toBeUndefined();
+    for (const { id, revision } of calls[0].body.items)
+      expect(await sync.dayFor(id, revision)).toBeUndefined();
     notes.clear();
     await run("resume");
     expect(calls[1].body.operation).toBe("delete");
+  } finally {
+    db.close();
+  }
+});
+
+test("a one-time import grants no ongoing AI access and one switch withdraws both", async () => {
+  const { db, vault, run, calls } = await fixture();
+  try {
+    await run("approve");
+    expect(await readConsent(address, vault)).toEqual(aiConsent(false));
+    await saveConsent(address, vault, aiConsent(true));
+    expect(await run("resume")).toBe(0);
+    await saveConsent(address, vault, aiConsent(false));
+    expect(await readConsent(address, vault)).toEqual(aiConsent(false));
+    expect((await memoryChoice(vault)).mode).toBe("removing");
+    await run("resume");
+    expect(calls.slice(2).map((c) => c.body.operation)).toEqual([
+      "delete",
+      "delete",
+    ]);
   } finally {
     db.close();
   }

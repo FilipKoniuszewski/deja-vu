@@ -1,3 +1,4 @@
+import { revokeMemory } from "../sync/permission";
 import { changeAccess } from "./access";
 import type { Vault } from "./client";
 import { privateOrigin, tokenKey, preferenceKey } from "./origin";
@@ -5,16 +6,8 @@ import { privateOrigin, tokenKey, preferenceKey } from "./origin";
 export type Consent = Readonly<{ reports: boolean; notes: boolean }>;
 export const off: Consent = { reports: false, notes: false };
 
-export function changeConsent(
-  current: Consent,
-  field: keyof Consent,
-  enabled: boolean,
-): Consent {
-  if (field === "reports")
-    return enabled
-      ? { reports: true, notes: current.reports && current.notes }
-      : off;
-  return current.reports ? { reports: true, notes: enabled } : off;
+export function aiConsent(enabled: boolean): Consent {
+  return enabled ? { reports: true, notes: true } : off;
 }
 
 function key(address: string) {
@@ -39,9 +32,11 @@ export async function saveConsent(
   value: Consent,
 ) {
   const name = key(address);
-  await changeAccess(() =>
-    value.reports
-      ? vault.save(name, value.notes ? "notes" : "summaries")
-      : vault.remove(name),
-  );
+  await changeAccess(async () => {
+    if (value.reports)
+      await vault.save(name, value.notes ? "notes" : "summaries");
+    else await vault.remove(name);
+    if (!value.notes)
+      await revokeMemory(vault, tokenKey(privateOrigin(address)!));
+  });
 }

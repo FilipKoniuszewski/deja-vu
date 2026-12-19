@@ -1,4 +1,5 @@
-import { SemanticMemory } from "../sync/SemanticMemory";
+import { memoryChoice } from "../sync/permission";
+import { tokenKey } from "./origin";
 import { fetch } from "expo/fetch";
 import { vault } from "./vault";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { type Action, type State, connect, privateOrigin } from "./client";
 import { PairingPanel } from "./PairingPanel";
 import { ReportPrivacy, type PrivacyState } from "./ReportPrivacy";
 import {
-  changeConsent,
+  aiConsent,
   off,
   readConsent,
   saveConsent,
@@ -18,7 +19,7 @@ import {
 
 export function MacConnection({ address }: { address: string }) {
   const [state, setState] = useState<State>();
-  const [working, setWorking] = useState(false);
+
   const [paired, setPaired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [privacy, setPrivacy] = useState<PrivacyState>({ value: off });
@@ -43,7 +44,14 @@ export function MacConnection({ address }: { address: string }) {
       if (next) await saveConsent(address, vault, next);
       const value = next ?? (await readConsent(address, vault));
       pending.current = null;
-      setPrivacy({ value });
+      const memory = await memoryChoice(vault);
+      setPrivacy({
+        value,
+        imported:
+          memory?.owner === tokenKey(privateOrigin(address)!) &&
+          memory?.mode === "on" &&
+          !value.notes,
+      });
     } catch {
       pending.current = next ?? null;
       setPrivacy({ value: off, error: next ? "write" : "read" });
@@ -96,23 +104,14 @@ export function MacConnection({ address }: { address: string }) {
     );
   return (
     <PairingPanel
-      {...{ origin, state, paired, busy: busy || working, run }}
+      {...{ origin, state, paired, busy, run }}
       privacy={
-        <>
-          <ReportPrivacy
-            {...privacy}
-            busy={busy || working}
-            change={(field, enabled) =>
-              void update(changeConsent(privacy.value, field, enabled))
-            }
-            retry={() => void update(pending.current ?? undefined)}
-          />
-          <SemanticMemory
-            origin={origin}
-            disabled={busy}
-            setWorking={setWorking}
-          />
-        </>
+        <ReportPrivacy
+          {...privacy}
+          busy={busy}
+          change={(enabled) => void update(aiConsent(enabled))}
+          retry={() => void update(pending.current ?? undefined)}
+        />
       }
     />
   );

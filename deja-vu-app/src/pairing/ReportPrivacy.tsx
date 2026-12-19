@@ -5,71 +5,64 @@ import type { Consent } from "./privacy";
 
 export type PrivacyState = {
   value: Consent;
+  imported?: boolean;
   error?: "read" | "write";
 };
 
 type Props = PrivacyState & {
   busy: boolean;
   live?: boolean;
-  change: (field: keyof Consent, enabled: boolean) => void;
+  change: (enabled: boolean) => void;
   retry: () => void;
 };
 
 export function ReportPrivacy({
   value,
+  imported,
   error,
   busy,
   change,
   retry,
   live = reportsEnabled,
 }: Props) {
-  function setting(field: keyof Consent, label: string, description: string) {
-    const disabled = busy || !!error || (field === "notes" && !value.reports);
-    return (
-      <View style={s.setting}>
-        <View style={s.row}>
-          <Text
-            style={[s.label, field === "notes" && !value.reports && s.muted]}
-          >
-            {label}
-          </Text>
-          <Switch
-            accessibilityLabel={label}
-            accessibilityHint={description}
-            disabled={disabled}
-            value={value[field]}
-            trackColor={{
-              false: colors.tileEdge,
-              true: colors.improved,
-            }}
-            onValueChange={(enabled) => change(field, enabled)}
-          />
-        </View>
-        <Text style={s.muted}>{description}</Text>
-      </View>
-    );
-  }
   return (
     <View style={s.group}>
       <Text accessibilityRole="header" style={s.title}>
-        AI report privacy
+        AI privacy
       </Text>
-      <Text style={s.notice}>
-        {live
-          ? "Your Mac sends approved data to OpenAI to write the report, then sends the same data and draft to a second OpenAI model for verification. Both steps can incur charges. Reports are saved on this iPhone. You can delete them in Report history."
-          : "Preview only. No data leaves this iPhone for AI reports."}
-      </Text>
-      {setting(
-        "reports",
-        "AI reports",
-        "Allow your Mac to send sleep, heart, training and check-in summaries to OpenAI. Turning this off also disables notes.",
+      <View style={s.row}>
+        <Text style={s.label}>Share data with AI</Text>
+        <Switch
+          accessibilityLabel="Share data with AI"
+          disabled={busy || !!error || !live}
+          value={value.reports && value.notes}
+          onValueChange={change}
+          trackColor={{ false: colors.tileEdge, true: colors.improved }}
+        />
+      </View>
+      {!live && (
+        <Text style={s.notice}>AI sharing is unavailable in this build.</Text>
       )}
-      {setting(
-        "notes",
-        "Include notes",
-        value.reports
-          ? "Share today’s note and selected notes from similar mornings, their workouts and the following mornings with OpenAI."
-          : "Turn on AI reports first. Notes need separate permission.",
+      <Text style={s.muted}>
+        Your paired Mac sends sleep, heart, training and check-in summaries,
+        selected notes and report drafts to OpenAI for reports and verification.
+        It also sends past and new morning notes for search. API charges apply.
+      </Text>
+      <Text style={s.muted}>
+        Qdrant Cloud stores note vectors and technical IDs. Turning this off
+        stops sharing and queues vector removal. Originals stay here. OpenAI
+        logs may last 30 days or longer by exception. Backups may outlast
+        deletion.
+      </Text>
+      {imported && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={() => change(false)}
+          style={s.button}
+        >
+          <Text style={s.action}>Remove previously imported data</Text>
+        </Pressable>
       )}
       {error && (
         <View style={s.setting}>

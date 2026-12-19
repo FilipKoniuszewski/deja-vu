@@ -25,6 +25,8 @@ async function clearPermissions(vault: Vault, key: string) {
   await revokeMemory(vault, key);
   await vault.remove(preferenceKey(key, true));
   await vault.remove("reportConsent.live.v1." + key);
+  await vault.remove("reportConsent.live.v2." + key);
+  await vault.remove("reportConsent.v1." + key);
   await vault.remove(preferenceKey(key, false));
 }
 

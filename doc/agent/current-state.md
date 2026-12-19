@@ -1,6 +1,6 @@
 # Déjà Vu handoff · 19 December 2026
 
-## Start here · v6.2.5 manual import
+## Start here · v6.2.6 shared AI choice
 
 Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [release plan](../plan/roadmap.md#release-plan). Discuss in Polish and keep updates short.
 
@@ -8,9 +8,9 @@ Read [AGENTS.md](../../AGENTS.md), [working context](context.md) and the [releas
 
 **v6.2.4 verified offline** · [Schema 2](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) preserves history and adds an empty sync table. No automatic check-in hooks or network dispatch. The Mac SQLCipher check used a synthetic database. Physical iPhone upgrade remains unverified.
 
-**v6.2.5 verified with fictional data** · [Manual import](../../README.md#preview-historical-import-on-iphone) covers all possible SecureStore days. Local preview is available after pairing. The owner requested live import. Local flags are enabled and the private listener returned 401 to an unauthenticated HTTPS request. Only the owner can approve import in the app. The permanent collection was provisioned empty. The paid test used a disposable collection. Check the preview and encrypted migration on iPhone.
+**v6.2.6** · Owner-requested one-time import confirmed on iPhone and Qdrant. No pending changes. Ongoing AI access remains off. [Share data with AI](../../README.md#ai-report-privacy-on-iphone) covers reports and synchronization. Both local service flags are enabled. Older choices do not carry over.
 
-**Next** · v6.2.6 should propagate creations, edits and deletions after separate consent. Keep local check-ins usable offline. Validate on unseen fictional cases and verify provider retention before personal use. No agent-initiated personal transfers are authorized. Keep earlier iPhone checks open.
+**Next** · v6.2.7 offline and retry checks. Do not repeat the one-time transfer or enable ongoing sharing for the owner.
 
 ## What Filip means by “Something familiar”
 
@@ -34,8 +34,8 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 | 6.2.3b | Local verification trial complete. Neither variant passed. |
 | 6.2.3c | Paired verification complete. OpenAI selected for embedding and semantic verification. |
 | 6.2.4 | Local SQLite queue complete and tested offline. |
-| 6.2.5 | Manual historical import tested on fictional entries. Device check pending. |
-| 6.2.6 | Propagate creations, edits and deletions. |
+| 6.2.5 | Historical import confirmed on device. |
+| 6.2.6 | Foreground and check-in synchronization implemented. |
 | 6.2.7 | Verify idempotent retries, revision ordering, deletion and offline operation. Daily and history must remain usable without Qdrant. |
 
 [ADR 0018](../adr/0018-sqlite-and-semantic-recall.md#identity-and-revisions) already covers opaque source UUIDs, durable revisions, pending changes, deletion acknowledgement and recovery. The [check-in store](../../deja-vu-app/src/checkin/store.ts) uses SecureStore and in-memory revision counters. The [history database](../../deja-vu-app/src/history/store.ts) exposes a separate [sync queue](../../deja-vu-app/src/sync/store.ts) through the iPhone adapter. Keep original records on the phone. No migration of check-ins or workout feedback has been agreed.
@@ -46,7 +46,7 @@ The following v6.2 breakdown was proposed in chat. The [roadmap](../plan/roadmap
 
 - The signed v6.1 development build with SQLCipher was installed over the existing iPhone app and launched with Metro. The later icon change only needs a JS refresh. Preserve pairing, Keychain entries and existing history. See [Mac setup](../../README.md#private-bff-pairing-on-the-mac).
 - On 19 December Metro was listening on 8081. The temporary HTTPS listener on 3443 was gone. Its app flag had remained on, so it was restored to `EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED=false` in the ignored local environment. Reload to apply. Recheck live state before testing.
-- All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). A report permission does not grant permission to embed, index, export or train on personal data. Implement and verify ADR 0021 before enabling personal synchronization.
+- All previously authorized personal trials are exhausted. The last two v6.1 trials each used both calls. No ongoing personal trial is authorized. Respect [AGENTS.md](../../AGENTS.md) and [ADR 0019](../adr/0019-private-ai-reports.md). The shared AI choice grants no permission for training or unrelated exports.
 - The BFF local environment has entries for `OPENAI_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`. Keep values server-side. No personal Qdrant sync or training has been implemented.
 
 ## Delivered and still to verify

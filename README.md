@@ -153,15 +153,11 @@ The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. 
 
 ## Planned semantic recall
 
-[ADR 0021](doc/adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini for candidate verification. The Mac needs no local model for this pipeline. Personal synchronization is still disabled. Pairing and AI report settings grant no indexing permission.
+[ADR 0021](doc/adr/0021-morning-note-embeddings.md) selects OpenAI `text-embedding-3-large`, Qdrant Cloud and GPT-5.4 mini for candidate verification. The Mac needs no local model for this pipeline. Pairing alone grants no indexing permission.
 
-### Preview historical import on iPhone
+### Morning note import
 
-With a paired Mac, open **Settings → Mac connection → Semantic memory → Count eligible notes**. The count stays on the phone and includes nonempty morning notes created and last edited by local noon. With transfers disabled there is no import button.
-
-Keep both flags off for personal use pending new fictional evaluation and provider retention checks. For an isolated fictional setup, configure the paired HTTPS listener with `OPENAI_API_KEY`, `QDRANT_URL` and a collection-scoped read/write `QDRANT_API_KEY`. Set `PRIVATE_MEMORY_ENABLED=true` on the Mac and restart the listener. Set `EXPO_PUBLIC_PRIVATE_MEMORY_ENABLED=true` alongside `EXPO_PUBLIC_PRIVATE_BFF_URL` in the app and reload JavaScript. Keep service keys on the Mac.
-
-After counting, **Allow and import** separately authorizes paid processing. Use **Import changes** to reconcile edits and deletions manually. **Stop** interrupts work without withdrawing permission. Use **Turn off and remove vectors** and wait for completion before forgetting the Mac. If offline, reconnect and choose **Retry removal**. If already unpaired, pair again with the same Mac first. Originals remain available for a later full import. Automatic updates and semantic reports are still planned.
+[AI sharing](#ai-report-privacy-on-iphone) includes eligible historical notes. Configure the paired listener with `OPENAI_API_KEY`, `QDRANT_URL` and a collection-scoped read/write `QDRANT_API_KEY`. Enable `PRIVATE_MEMORY_ENABLED` and `PRIVATE_REPORTS_ENABLED` on the Mac and both matching `EXPO_PUBLIC_` flags on iPhone. Restart the listener and reload JavaScript. Keep service keys on the Mac.
 
 ## Check Qdrant Cloud on the Mac
 
@@ -204,14 +200,7 @@ Bun creates `~/Library/Application Support/DejaVuBFF/private.sqlite` on first us
 
 ### AI report privacy on iPhone
 
-After pairing, open **Settings → Mac connection → AI report privacy**. Both switches start off. This preview stores preferences in Keychain on this iPhone. Changing a switch makes no network request. Daily continues to use the local summary.
-
-1. Enable **AI reports** to allow numerical summaries. **Include notes** becomes available and stays off.
-2. Enable notes, close the app and reopen the same panel to verify persistence.
-3. Disable notes. AI reports should remain enabled. Enable notes again, then turn off AI reports. Both switches should turn off. Enabling reports again must leave notes off.
-4. If a change fails, unlock the phone and retry saving before closing. A failed write can leave the previous preference in storage.
-
-Forgetting the Mac or detecting a revoked token clears these preferences. Changing either switch preserves pairing and existing records. No native rebuild is required for a development client that already has SecureStore.
+After pairing, **Settings → Mac connection → AI privacy → Share data with AI** covers reports, verification and morning note indexing. Older preferences grant no access. Turning it off preserves originals and queues cloud vector deletion. Reconnect to the same Mac and open the app to retry. A one-time import grants no ongoing permission. Use **Remove previously imported data** to remove those vectors while sharing is off.
 
 ### Morning Report integration
 

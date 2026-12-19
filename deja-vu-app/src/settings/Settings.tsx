@@ -154,7 +154,7 @@ export function Settings({
             {address && (
               <View style={s.group}>
                 <Text style={s.caption}>CONNECTIONS</Text>
-                {row("Mac connection", "Pairing, AI reports and semantic memory")}
+                {row("Mac connection", "Pairing and AI privacy")}
               </View>
             )}
           </>

@@ -2,14 +2,20 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { useState } from "react";
 import { View } from "react-native";
 import { colors } from "../../colors";
-import { changeConsent, off } from "../privacy";
+import { aiConsent, off } from "../privacy";
 import { PairingPanel } from "../PairingPanel";
 import { ReportPrivacy } from "../ReportPrivacy";
 
 const meta = {
-  title: "Settings/AI report privacy",
+  title: "Settings/AI privacy",
   component: ReportPrivacy,
-  args: { value: off, busy: false, change: () => {}, retry: () => {} },
+  args: {
+    live: true,
+    value: off,
+    busy: false,
+    change: () => {},
+    retry: () => {},
+  },
   decorators: [
     (Story) => (
       <View
@@ -29,15 +35,13 @@ export const Off: Story = {
       <ReportPrivacy
         {...args}
         value={value}
-        change={(field, enabled) =>
-          setValue(changeConsent(value, field, enabled))
-        }
+        change={(enabled) => setValue(aiConsent(enabled))}
       />
     );
   },
 };
-export const Summaries: Story = {
-  args: { value: { reports: true, notes: false } },
+export const Imported: Story = {
+  args: { imported: true },
 };
 export const WithNotes: Story = {
   args: { value: { reports: true, notes: true } },
@@ -59,4 +63,4 @@ export const Paired: Story = {
   ),
 };
 
-export const VerifiedReports: Story = { args: { live: true } };
+export const Unavailable: Story = { args: { live: false } };

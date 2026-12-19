@@ -1,11 +1,10 @@
 import { morningRevision } from "../checkin/store";
-import { eligibleMorning, localDay, type Entry } from "../checkin/morning";
+import { localDay } from "../checkin/morning";
 import type { Vault } from "../pairing/client";
 import { privateOrigin, tokenKey } from "../pairing/origin";
 import { memoryChoice, saveMemoryChoice, revokeMemory } from "./permission";
-import { historicalEdit, type morningSync } from "./store";
+import type { morningSync } from "./store";
 
-type Read = (day: string) => Promise<Entry | null>;
 type Queue = ReturnType<typeof morningSync>;
 type Send = (url: string, init: RequestInit) => Promise<{ status: number }>;
 
@@ -31,37 +30,6 @@ async function days(
   check(signal);
 }
 
-export async function countNotes(
-  read: Read,
-  signal: AbortSignal,
-  now = new Date(),
-) {
-  const summary = {
-    count: 0,
-    empty: 0,
-    skipped: 0,
-    late: 0,
-    invalid: 0,
-    includedEdits: [] as string[],
-    excludedLate: [] as string[],
-  };
-  await days(now, signal, async (day, date) => {
-    const entry = await read(day);
-    if (!entry) return;
-    if (entry.status === "skipped") summary.skipped++;
-    else if (!entry.note.trim()) summary.empty++;
-    else if (historicalEdit(entry, day, +now)) {
-      summary.count++;
-      summary.includedEdits.push(day);
-    } else if (Date.parse(entry.updatedAt) > new Date(date).setHours(12)) {
-      summary.late++;
-      summary.excludedLate.push(day);
-    } else if (eligibleMorning(entry, date, +now)) summary.count++;
-    else summary.invalid++;
-  });
-  return summary;
-}
-
 type Options = {
   address: string;
   vault: Vault;
@@ -70,7 +38,6 @@ type Options = {
   uuid: () => string;
   signal: AbortSignal;
   live: boolean;
-  progress?: (confirmed: number) => void;
 };
 
 export async function importNotes(
@@ -185,7 +152,6 @@ export async function importNotes(
         if (!(await sync.acknowledge(change))) throw Error("Queue changed");
       }
       if (operation === "upsert") confirmed += batch.length;
-      options.progress?.(confirmed);
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", cancel);

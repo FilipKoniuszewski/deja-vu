@@ -12,7 +12,7 @@ export function privateOrigin(value: string) {
 export const reportsEnabled =
   process.env.EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED === "true";
 export function preferenceKey(tokenKey: string, live = reportsEnabled) {
-  return (live ? "reportConsent.live.v2." : "reportConsent.v1.") + tokenKey;
+  return (live ? "aiConsent.live.v3." : "aiConsent.preview.v3.") + tokenKey;
 }
 
 export function tokenKey(origin: string) {

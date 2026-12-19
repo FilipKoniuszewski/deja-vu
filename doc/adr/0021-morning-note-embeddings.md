@@ -1,4 +1,4 @@
-# Index morning notes with separate consent
+# Index morning notes with AI consent
 
 [All decisions](README.md) · **ADR 0021**
 
@@ -28,15 +28,13 @@ Check eligibility and revisions on the phone. Send the reference note and up to 
 
 ### Consent and transport
 
-Default Semantic memory to off. Require explicit opt-in covering OpenAI processing of the full eligible history, ongoing changes, queries, candidate verification and Qdrant storage. [Report permissions](0019-private-ai-reports.md#consent-and-scope) cannot grant this access. Require report and note permissions too before enriching a report. A model decision authorizes no personal transfers.
+Require the [shared AI choice](0019-private-ai-reports.md#consent-and-scope) for ongoing synchronization and report use. It covers historical notes, edits, search, verification and vector storage. A separately requested one-time historical import does not enable ongoing sharing.
 
 Use the revocable paired device token over trusted HTTPS to the Mac. Restrict access to the paired owner. Keep text transient and service keys server-side. Require HTTPS without redirects to providers. Send only note text as embedding input. Send Qdrant only vectors, opaque IDs and minimal synchronization metadata. Keep dates and record mappings local. Exclude content, vectors, credentials and source IDs from logs. Apply [technical retention](0018-sqlite-and-semantic-recall.md#decision) and account for each provider call against the BFF budget.
 
 ### Historical import on iPhone
 
-Count locally before offering consent. SecureStore keys are per local day. The first check-in build (`88aa717`, 13 December 2026) only accepted the current day. Scan back through 12 December to cover time zones, with no rolling cutoff. Revisit this bound if older entries become importable. Count only eligible nonempty notes. Recheck originals before sending.
-
-Keep versioned permission and a random namespace in device secure storage for one paired HTTPS origin. Independent app and server flags default to off. v6.2.5 requires manual runs. Stopping a run preserves consent. Forgetting the Mac or losing authorization switches existing consent to removal only. Pair with the same origin again if necessary and retry cleanup before granting fresh consent. Losing the local mapping or namespace can prevent targeted deletion.
+Scan SecureStore by local day from the first check-in build, including one extra day for time zones. Keep the installation namespace in device secure storage. Recheck originals before dispatch. Retry pending work on foreground or edit. Re-pair with the same origin to complete outstanding removal after losing access. Losing the local mapping or namespace can prevent targeted deletion.
 
 ### Import batches
 

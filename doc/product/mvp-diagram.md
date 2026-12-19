@@ -466,20 +466,13 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  Panel[Settings · Mac connection · AI report privacy] -->|Read local preference| Choice{Keychain value for this origin}
-  Choice -->|Missing or unknown| Off[Both off]
-  Choice -->|Read error| Block[Block changes and offer retry]
-  Choice -->|Summaries| Numbers[Numerical summaries only]
-  Choice -->|Notes| Notes[Summaries and selected notes]
-  Off -->|Enable reports| Numbers
-  Numbers -->|Enable notes| Notes
-  Notes -->|Disable notes| Numbers
-  Notes -->|Disable reports| Off
-  Numbers -->|Disable reports| Off
+  Panel[Settings · Mac connection · AI privacy] --> Choice{Share data with AI?}
+  Choice -->|Yes| On[Reports, verification and note indexing]
+  Choice -->|No| Off[Stop sharing and queue removal]
   Reset[Forget, revocation or new pairing] --> Off
 ```
 
-[Privacy settings](../../README.md#ai-report-privacy-on-iphone) write only to device Keychain. Changing them sends no request. A failed write shows a retry action because the previous choice can remain stored.
+[Privacy settings](../../README.md#ai-report-privacy-on-iphone) use a fresh Keychain choice per paired origin.
 
 ## v6.0.6 · Gated Daily report
 
@@ -533,11 +526,10 @@ flowchart TD
   Open[Open encrypted history] --> Schema[Create or migrate to schema 2]
   Schema --> Reports[(Report versions and feedback)]
   Schema --> Queue[(Independent morning sync table)]
-  Count[Count eligible notes locally] --> Review{Transfers enabled and user approves?}
-  Review -->|No| Stop[Keep preview local]
-  Review -->|Yes| Import[Manual import]
-  Retry[Import changes with active permission] --> Import
-  Import --> Read{Read original entry}
+  Sync[Foreground, edit or consent change] --> Review{AI sharing enabled?}
+  Review -->|Yes| Read{Read original entry}
+  Review -->|No| Stop[No upload]
+
   Withdraw[Withdraw permission] --> Delete[Queue all vector deletions]
   Delete --> Queue
   Read -->|Read failed| Keep[Preserve existing state]
@@ -546,7 +538,7 @@ flowchart TD
   Active --> Queue
   Remove --> Queue
   Queue --> Send[Send up to 16 changes over paired HTTPS]
-  Send -->|Unconfirmed| Pending[Keep for manual retry]
+  Send -->|Unconfirmed| Pending[Retry after reconnect and foreground]
   Send -->|HTTP 204| Ack{Acknowledged operation}
   Ack -->|Upsert| Advance[Advance only the acknowledged revision]
   Ack -->|Exact deletion| Forget[Remove pending deletion]

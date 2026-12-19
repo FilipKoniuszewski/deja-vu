@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
-import { changeConsent, off, readConsent, saveConsent } from "../privacy";
+import { aiConsent, off, readConsent, saveConsent } from "../privacy";
 import { connect } from "../client";
 import { reportContextV2 } from "../../recall/reportContextV2";
 import { fictionalNotes } from "../../../scripts/reportNotes";
 
 const address = "https://fictional.local:3443";
-const summaries = changeConsent(off, "reports", true);
-const notes = changeConsent(summaries, "notes", true);
+const notes = aiConsent(true);
 function setup() {
   const values = new Map();
   const vault = {
@@ -25,21 +24,21 @@ function setup() {
     );
   return { values, vault, run };
 }
-test("no implicit note permission when report consent is granted again", () => {
-  expect(changeConsent(off, "notes", true)).toEqual(off);
-  expect(summaries).toEqual({ reports: true, notes: false });
-  expect(notes).toEqual({ reports: true, notes: true });
-  expect(changeConsent(notes, "notes", false)).toEqual(summaries);
-  const disabled = changeConsent(notes, "reports", false);
-  expect(disabled).toEqual(off);
-  expect(changeConsent(disabled, "reports", true)).toEqual(summaries);
+test("one choice covers reports and notes, with no upgrade from earlier permissions", async () => {
+  const { vault, values } = setup();
+  const { tokenKey } = await import("../origin");
+  for (const prefix of ["reportConsent.v1.", "reportConsent.live.v2."])
+    values.set(prefix + tokenKey(address), "notes");
+  expect(await readConsent(address, vault)).toEqual(off);
+  expect(aiConsent(true)).toEqual({ reports: true, notes: true });
+  expect(aiConsent(false)).toEqual(off);
 });
-test("permissions persist independently and withdrawal removes all note text from fictional evidence", async () => {
+test("withdrawal removes all note text from fictional evidence", async () => {
   const { vault, run } = setup();
   await run("pair");
   expect(await readConsent(address, vault)).toEqual(off);
   const input = fictionalNotes();
-  for (const choice of [summaries, notes, summaries, off]) {
+  for (const choice of [notes, off]) {
     await saveConsent(address, vault, choice);
     const consent = await readConsent(address + "/", vault);
     expect(consent).toEqual(choice);

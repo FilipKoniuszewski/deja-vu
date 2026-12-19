@@ -44,13 +44,13 @@ export const Paired: Story = {
   beforeEach: () => {
     const key = tokenKey(address);
     secureValues.set(key, "a".repeat(64));
-    secureValues.set(preferenceKey(key), "summaries");
+    secureValues.set(preferenceKey(key), "notes");
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", { name: "Mac connection" }),
     );
-    await expect(await canvas.findByText("AI report privacy")).toBeVisible();
+    await expect(await canvas.findByText("AI privacy")).toBeVisible();
   },
 };

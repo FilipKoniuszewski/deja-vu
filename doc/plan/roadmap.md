@@ -16,7 +16,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | --- | --- | --- |
 | **v6.0** | First personal AI reports with optional note interpretation | Regeneration confirmed on iPhone · remaining checks below |
 | **v6.1** | On-device report history and usefulness feedback | In progress · owner requested moving ahead after successful regeneration |
-| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.5 manual import verified with fictional data |
+| **v6.2** | Qdrant, embeddings and synchronization of approved historical experiences | In progress · v6.2.6 shared consent and synchronization |
 | **v6.3** | Semantic search and enrichment of AI report context | Planned |
 | **v6.4** | Compare report quality with and without retrieval-augmented generation (RAG) | Planned |
 
@@ -83,7 +83,9 @@ The [persistent collection](../../README.md#check-qdrant-cloud-on-the-mac) was c
 
 **v6.2.5** · [Private import endpoint](../../deja-vu-bff/src/private/memory.ts) verified 19 December 2026. A disposable Qdrant collection held two fictional points after two identical batches, then zero after deletion. One OpenAI embedding call used 50 tokens ($0.00000650 estimated). Probe removed. Loopback HTTPS, 43 BFF tests and typecheck passed. Local manual import enabled after the fictional trial. Explicit on-device approval required.
 
-[Phone import](../../deja-vu-app/src/sync/import.ts) verified with fictional notes through the HTTPS listener using simulated providers. Tests cover local counting, separate approval, retry, cancellation, revocation and cleanup. 297 app tests, typecheck, iOS export and Storybook build passed. All 11 panel states passed at 375 px in Chrome. Physical iPhone verification pending. Next is v6.2.6 automatic propagation.
+[Phone import](../../deja-vu-app/src/sync/import.ts) verified with fictional notes through the HTTPS listener using simulated providers. Tests cover local counting, separate approval, retry, cancellation, revocation and cleanup. 297 app tests, typecheck, iOS export and Storybook build passed. All 11 panel states passed at 375 px in Chrome. Historical transfer confirmed on iPhone and Qdrant.
+
+**v6.2.6** · One AI choice replaces the separate controls. [Synchronization](../../deja-vu-app/src/sync/device.ts) runs on consent changes, foreground and check-in mutations. 299 app tests, 43 BFF tests, typechecks, iOS export and eight privacy stories passed. Verify ongoing offline recovery in v6.2.7.
 
 **Done when** a repeated sync produces no duplicates, corrections and deletions propagate, and Daily and local history remain usable with Qdrant offline.
 
