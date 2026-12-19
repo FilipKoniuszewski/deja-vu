@@ -1,3 +1,4 @@
+import { comparableSleepingHR } from "../health/metrics";
 import {
   assembleReportContext,
   type ReportContextInput,
@@ -79,6 +80,49 @@ export async function dailySearch(
   };
   saved.set(day, entry);
   return entry;
+}
+
+// Settle one ranking before reading outcomes or generating a report. A slow
+// optional HealthKit pass must not block Daily or change the dates afterwards.
+export async function finalizeRanking(
+  entry: SavedSearch,
+  day: Morning,
+  includeTraining: boolean,
+  signal: AbortSignal,
+  timeoutMs = 6000,
+) {
+  const initial = entry.search.result;
+  if (signal.aborted || !initial) return;
+  if (entry.final) return entry.final;
+  if (
+    !initial.available ||
+    (!includeTraining && comparableSleepingHR(day) === null)
+  ) {
+    entry.final = initial;
+    return initial;
+  }
+
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const stopped = new Promise<null>((resolve) => {
+    controller.signal.addEventListener("abort", () => resolve(null), {
+      once: true,
+    });
+  });
+  signal.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(cancel, timeoutMs);
+  try {
+    const next = await Promise.race([
+      entry.search.refine(controller.signal, includeTraining).catch(() => null),
+      stopped,
+    ]);
+    if (signal.aborted) return;
+    entry.final ??= next ?? initial;
+    return entry.final;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
 }
 
 export async function dailyWorkouts(

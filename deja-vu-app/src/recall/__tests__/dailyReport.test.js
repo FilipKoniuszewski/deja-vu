@@ -3,6 +3,7 @@ import { expect, test, mock } from "bun:test";
 import { values } from "../../__tests__/secureStoreMock";
 import {
   dailySearch,
+  finalizeRanking,
   dailyPreview,
   dailyReportQuality,
   dailyReportContext,
@@ -788,4 +789,95 @@ test("the established trial and Daily agree on exact overlap and HRV coverage", 
   expect(rested.withHrv.relativeToPrior.coverage.total).toBe(5);
   expect(context.nextMorning.hrv.coverage.total).toBe(7);
   expect(JSON.stringify(context)).not.toContain("private-");
+});
+
+test("Daily settles the refined dates before outcomes and reuses them in Explore", async () => {
+  const { run, day, controller } = sample();
+  const entry = await run();
+  const refined = {
+    available: 6,
+    matches: entry.search.result.matches.slice(1),
+  };
+  entry.search.refine = mock(async (_signal, includeTraining) => {
+    expect(includeTraining).toBe(true);
+    return refined;
+  });
+  const rank = () => finalizeRanking(entry, day, true, controller.signal);
+  expect(await rank()).toBe(refined);
+  expect(dailyPreview(await run(), day.date).headline).toBe(
+    "2 similar mornings",
+  );
+  expect(await rank()).toBe(refined);
+  expect(entry.search.refine).toHaveBeenCalledTimes(1);
+});
+
+test("sleep alone can refine, insufficient readings skip the extra pass", async () => {
+  for (const sleepingCount of [2, 3]) {
+    const { run, day, controller } = sample();
+    const entry = await run();
+    entry.search.refine = mock(async () => null);
+    expect(
+      await finalizeRanking(
+        entry,
+        { ...day, sleeping: 51, sleepingCount },
+        false,
+        controller.signal,
+      ),
+    ).toBe(entry.search.result);
+    expect(entry.search.refine).toHaveBeenCalledTimes(
+      sleepingCount === 3 ? 1 : 0,
+    );
+    if (sleepingCount === 3)
+      expect(entry.search.refine.mock.calls[0][1]).toBe(false);
+  }
+});
+
+test("cancellation leaves the ranking retryable, timeout freezes the initial dates", async () => {
+  for (const cancel of [true, false]) {
+    const { run, day, controller } = sample();
+    const entry = await run();
+    let finish;
+    entry.search.refine = mock(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const pending = finalizeRanking(
+      entry,
+      day,
+      true,
+      controller.signal,
+      cancel ? 6000 : 1,
+    );
+    if (cancel) controller.abort();
+    const expected = cancel ? undefined : entry.search.result;
+    expect(await pending).toBe(expected);
+    expect(entry.search.refine.mock.calls[0][0].aborted).toBe(true);
+    finish({ matches: [], available: 6 });
+    await Promise.resolve();
+    expect(entry.final).toBe(expected);
+  }
+});
+
+test("a failed optional read retains the local report", async () => {
+  const { run, day, controller } = sample();
+  const entry = await run();
+  entry.search.refine = async () => {
+    throw Error("unavailable");
+  };
+  expect(await finalizeRanking(entry, day, true, controller.signal)).toBe(
+    entry.search.result,
+  );
+  expect(dailyPreview(entry, day.date).headline).toBe("3 similar mornings");
+});
+
+test("late refinement cannot replace a ranking already selected for the report", async () => {
+  const { run, day, controller } = sample();
+  const entry = await run();
+  entry.search.refine = async () => ({ available: 6, matches: [] });
+  const pending = finalizeRanking(entry, day, true, controller.signal);
+  entry.final = entry.search.result;
+  expect(await pending).toBe(entry.search.result);
+  expect(entry.final).toBe(entry.search.result);
 });

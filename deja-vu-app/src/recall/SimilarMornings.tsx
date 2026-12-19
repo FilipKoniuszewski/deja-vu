@@ -13,7 +13,6 @@ import {
 
 import { useToday } from "../useToday";
 import { localDay } from "../checkin/morning";
-import { comparableSleepingHR } from "../health/metrics";
 import { Skeleton, usePulse } from "../Skeleton";
 import { morningReport } from "./morningReport";
 import { TrainingOutcomes } from "./TrainingOutcomes";
@@ -32,6 +31,7 @@ import {
   dailyTraining,
   dailyWorkouts,
   dailySearch,
+  finalizeRanking,
   dailyPreview,
   type DailyPreview,
   type SavedSearch,
@@ -178,9 +178,7 @@ export function SimilarMornings({
   const [expanded, setExpanded] = useState<number | null>(null);
   const [summaries, setSummaries] = useState<WorkoutSummaries | null>(null);
   const rankingLocked = useRef(false);
-  const [phase, setPhase] = useState<
-    "idle" | "checking" | "applied" | "unavailable"
-  >("idle");
+  const [ranked, setRanked] = useState<Result>();
   const saved = useRef<SavedSearch | null>(null);
   const morning = useSyncExternalStore(subscribeMorning, morningRevision);
   const feedback = useSyncExternalStore(subscribeFeedback, feedbackRevision);
@@ -250,54 +248,15 @@ export function SimilarMornings({
     setShowOutcomes(false);
     setShowMornings(false);
     setRates("idle");
+    rankingLocked.current = false;
     setSheetVersion(null);
     if (saved.current?.final && saved.current.version === revision) {
       setResult(saved.current.final);
       setPreview(dailyPreview(saved.current, day.date));
-      setPhase("applied");
+      setRanked(saved.current.final);
     }
   }
   const includeTraining = !!(load?.threeDays.complete || load?.week.complete);
-  const canRefine =
-    includeTraining ||
-    (load !== undefined && comparableSleepingHR(day) !== null);
-  const shouldRefine =
-    open &&
-    !busy &&
-    !failed &&
-    canRefine &&
-    (phase === "idle" || phase === "checking");
-  useEffect(() => {
-    if (!shouldRefine || !result?.available || !saved.current) return;
-    const controller = new AbortController();
-    const entry = saved.current;
-    setPhase("checking");
-    entry.search
-      .refine(controller.signal, includeTraining)
-      .then((next) => {
-        if (controller.signal.aborted) return;
-        if (
-          !next ||
-          (!next.matches.some((m) => m.load || m.sleepingDelta !== null) &&
-            next.matches.every((m, i) => result.matches[i]?.date === m.date) &&
-            next.matches.length === result.matches.length)
-        ) {
-          setPhase("unavailable");
-          return;
-        }
-        entry.final = next;
-        // Preserve the dates once the user starts exploring this search.
-        if (!rankingLocked.current) {
-          setResult(next);
-          setPreview(dailyPreview(entry, day.date));
-        }
-        setPhase("applied");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPhase("unavailable");
-      });
-    return () => controller.abort();
-  }, [shouldRefine, result, includeTraining]);
   const enabled =
     (open || (active && today)) && !day.partial && !!day.hrv && !!day.minutes;
   useEffect(() => {
@@ -309,7 +268,7 @@ export function SimilarMornings({
     setRates("idle");
     setBusy(true);
     setFailed(false);
-    setPhase("idle");
+    setRanked(undefined);
     async function run() {
       try {
         const { searchMornings } = await import("./search");
@@ -321,7 +280,7 @@ export function SimilarMornings({
         setResult(entry.final ?? entry.search.result);
         setHistory(reportHistory(entry.search.history));
         setPreview(dailyPreview(entry, day.date));
-        setPhase(entry.final ? "applied" : "idle");
+        setRanked(entry.final);
         if (!entry.summaries && entry.search.result?.available) {
           void dailyWorkouts(entry, signal, async (signal) => {
             const { workoutSummaries } = await import("../health/workouts");
@@ -356,6 +315,46 @@ export function SimilarMornings({
       request.current = null;
     };
   }, [enabled, day, version, attempt]);
+  const loadReady = load !== undefined;
+  useEffect(() => {
+    const entry = saved.current;
+    if (
+      !enabled ||
+      busy ||
+      failed ||
+      !loadReady ||
+      !result ||
+      ranked === result ||
+      !entry ||
+      entry.version !== version ||
+      entry.search.result !== result
+    )
+      return;
+    const controller = new AbortController();
+    void finalizeRanking(entry, day, includeTraining, controller.signal).then(
+      (next) => {
+        if (!next || controller.signal.aborted || saved.current !== entry)
+          return;
+        // An expanded list keeps its dates until close() applies the cached result.
+        if (rankingLocked.current) return;
+        setRanked(next);
+        setResult(next);
+        setPreview(dailyPreview(entry, day.date));
+      },
+    );
+    return () => controller.abort();
+  }, [
+    enabled,
+    busy,
+    failed,
+    loadReady,
+    result,
+    ranked,
+    version,
+    day,
+    includeTraining,
+  ]);
+
   useEffect(() => {
     const entry = saved.current;
     if (
@@ -363,6 +362,7 @@ export function SimilarMornings({
       !today ||
       !entry ||
       !result ||
+      ranked !== result ||
       busy ||
       failed ||
       open ||
@@ -408,6 +408,7 @@ export function SimilarMornings({
     today,
     day,
     result,
+    ranked,
     summaries,
     busy,
     failed,
@@ -427,6 +428,7 @@ export function SimilarMornings({
       load === undefined ||
       settled.day !== day ||
       settled.result !== result ||
+      ranked !== result ||
       settled.entry.version !== revision ||
       settled.feedback !== feedback
     )
@@ -442,6 +444,7 @@ export function SimilarMornings({
     load,
     day,
     result,
+    ranked,
     revision,
     feedback,
   ]);
@@ -473,7 +476,6 @@ export function SimilarMornings({
     setRates("idle");
     if (failed) retry((v) => v + 1);
     if (!today) setBusy(true);
-    if (!saved.current?.final && phase === "unavailable") setPhase("idle");
     setSheetVersion(revision);
   }
   function renderDay(match: Result["matches"][number]) {
