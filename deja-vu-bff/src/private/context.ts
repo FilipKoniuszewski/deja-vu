@@ -190,6 +190,42 @@ const localMemory = z
     }
     return !!(m.scores || m.workout?.difficulty || m.workout?.note);
   });
+const groupName = z.enum([
+  "All matched days",
+  "Low load",
+  "Typical load",
+  "High load",
+  "1 workout",
+  "2+ workouts",
+  "No workouts found",
+]);
+const followUp = z
+  .object({
+    horizon: z.union([z.literal(3), z.literal(7)]),
+    group: groupName,
+    possible: count.min(3).max(20),
+    observations: z
+      .array(
+        z
+          .object({
+            metric: z.enum([
+              "hrv",
+              "rested",
+              "energy",
+              "soreness",
+              "motivation",
+            ]),
+            higher: count,
+            lower: count,
+            unchanged: count,
+            estimated: z.boolean(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(5),
+  })
+  .strict();
 const context = z
   .object({
     version: z.literal(2),
@@ -235,17 +271,10 @@ const context = z
       })
       .strict(),
     training,
+    followUps: z.array(followUp).min(1).max(2).optional(),
     nextMorning: z
       .object({
-        group: z.enum([
-          "All matched days",
-          "Low load",
-          "Typical load",
-          "High load",
-          "1 workout",
-          "2+ workouts",
-          "No workouts found",
-        ]),
+        group: groupName,
         inRangeDays: count,
         hrv,
         ratings: z.array(rating).max(4),
@@ -413,7 +442,23 @@ function consistent(c: Context, notes: boolean) {
     )
       return false;
   }
-  return !!(t || h || n.ratings.length || items.length);
+  if (c.followUps) {
+    if (!notes || !unique(c.followUps.map((f) => String(f.horizon))))
+      return false;
+    for (const f of c.followUps) {
+      if (
+        f.possible > c.similarMornings ||
+        !unique(f.observations.map((o) => o.metric))
+      )
+        return false;
+      for (const o of f.observations) {
+        const total = o.higher + o.lower + o.unchanged;
+        if (total < 3 || total > f.possible || total * 2 < f.possible)
+          return false;
+      }
+    }
+  }
+  return !!(t || h || n.ratings.length || items.length || c.followUps?.length);
 }
 
 export const requestSchema = z

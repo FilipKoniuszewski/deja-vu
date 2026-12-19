@@ -13,9 +13,12 @@ const labels = {
   joint: "HRV and feeling rested",
 };
 type Metric = keyof typeof labels;
-export type SourceGroup = { metric: Metric; days: string[] };
+export type SourceGroup = { metric: Metric; horizon?: 3 | 7; days: string[] };
 export function sourceLabel(group: SourceGroup) {
-  return labels[group.metric];
+  return (
+    labels[group.metric] +
+    (group.horizon ? " · " + group.horizon + " days later" : "")
+  );
 }
 export type ReportSources = Partial<
   Record<"Training" | "Recovery", SourceGroup[]>
@@ -28,10 +31,12 @@ export function reportSources(
   dates: ReadonlyMap<string, number>,
   reference: number,
   text: string,
+  later: readonly SourceGroup[] = [],
 ): ReportSources | undefined {
   const sources: ReportSources = {};
   const start = new Date(reference).setHours(0, 0, 0, 0);
-  const visible = reportSections(text).sections.map((s) => s.title);
+  const { sections } = reportSections(text);
+  const visible = sections.map((s) => s.title);
   function add(metric: Metric, ids?: readonly string[]) {
     const section = metric === "training" ? "Training" : "Recovery";
     if (!ids?.length || !visible.includes(section)) return;
@@ -56,17 +61,28 @@ export function reportSources(
     add(rating.metric, rating.sources);
     if (rating.metric === "rested") add("joint", rating.withHrv?.sources);
   }
+  const recovery = sections.find((s) => s.title === "Recovery");
+  if (recovery) {
+    const lines = recovery.body.split("\n");
+    if (/^[37] days later · /.test(lines[0])) delete sources.Recovery;
+    for (const group of later)
+      if (
+        group.horizon &&
+        lines.some((l) => l.startsWith(group.horizon + " days later · "))
+      )
+        (sources.Recovery ??= []).push(group);
+  }
   return sources.Training || sources.Recovery ? sources : undefined;
 }
 
-export function sourceRows(days: string[]) {
+export function sourceRows(days: string[], horizon: 1 | 3 | 7 = 1) {
   const counts = new Map<string, number>();
   for (const day of days) counts.set(day, (counts.get(day) ?? 0) + 1);
   return [...counts]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([day, count]) => {
       const date = +new Date(day + "T00:00:00");
-      return { day, count, date, next: shiftDay(date, 1) };
+      return { day, count, date, next: shiftDay(date, horizon) };
     });
 }
 
@@ -83,7 +99,12 @@ export function readSources(
       const groups = value[section];
       if (!groups) continue;
       if (!Array.isArray(groups)) return;
-      for (const { metric, days } of groups) {
+      for (const { metric, days, horizon } of groups) {
+        if (
+          horizon !== undefined &&
+          (section !== "Recovery" || (horizon !== 3 && horizon !== 7))
+        )
+          return;
         if (
           !Object.hasOwn(labels, metric) ||
           (metric === "training") !== (section === "Training")
@@ -101,11 +122,15 @@ export function readSources(
           if (
             localDay(date) !== day ||
             (section === "Recovery" &&
-              localDay(new Date(shiftDay(+date, 1))) >= reference)
+              localDay(new Date(shiftDay(+date, horizon ?? 1))) >= reference)
           )
             return;
         }
-        (sources[section] ??= []).push({ metric, days });
+        (sources[section] ??= []).push({
+          metric,
+          days,
+          ...(horizon && { horizon }),
+        });
       }
     }
     return sources.Training || sources.Recovery ? sources : undefined;

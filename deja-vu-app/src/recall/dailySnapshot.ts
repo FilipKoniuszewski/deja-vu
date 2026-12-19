@@ -1,3 +1,5 @@
+import { followUps } from "./followUps";
+import { reportHistory } from "./outcomes";
 import {
   readFeedback,
   readMorning,
@@ -15,7 +17,12 @@ import {
   type SavedSearch,
 } from "./dailyReport";
 import { extendContext } from "./reportContextV2";
-import { savedRating, type SessionOutcome } from "./trainingSummary";
+import {
+  minimumPairedDays,
+  workoutCountBand,
+  savedRating,
+  type SessionOutcome,
+} from "./trainingSummary";
 
 export type Snapshot = {
   day: Parameters<typeof dailyReportContext>[0];
@@ -78,6 +85,7 @@ export async function dailySnapshot(
     SessionOutcome,
     "id" | "activity" | "start" | "rating" | "note"
   >[] = [];
+  const longer = consent.notes && result.matches.length >= minimumPairedDays;
   if (sparse || consent.notes) {
     const dates = new Set<number>();
     for (const { date } of result.matches) {
@@ -85,8 +93,21 @@ export async function dailySnapshot(
       const after = shiftDay(date, 1);
       if (after < day.date) dates.add(after);
     }
+    const required = new Set(dates);
+    if (longer)
+      for (const { date } of result.matches) {
+        for (const offset of [3, 7]) {
+          const after = shiftDay(date, offset);
+          if (after < day.date) dates.add(after);
+        }
+      }
     await batches([...dates], signal, async (date) => {
-      const entry = await readMorning(localDay(new Date(date)));
+      const entry = await readMorning(localDay(new Date(date))).catch(
+        (error) => {
+          if (required.has(date)) throw error;
+          return null;
+        },
+      );
       if (entry) entries.set(date, entry);
     });
     const workouts = result.matches.flatMap(
@@ -108,6 +129,16 @@ export async function dailySnapshot(
   }
   if (stale()) return null;
   sessions.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+  const later = longer
+    ? followUps(
+        result.matches,
+        reportHistory(entry.search.history),
+        day.date,
+        entries,
+        (date) => workoutCountBand(summaries.get(date)?.length ?? 0),
+        entry.loads?.result === result ? entry.loads.values : undefined,
+      )
+    : undefined;
   const data = extendContext(
     { reference: day, matches: result.matches, entries, sessions },
     consent,
@@ -118,16 +149,19 @@ export async function dailySnapshot(
           nextDay: nextDayReport(entry, result, day.date),
         }
       : undefined,
+    later?.summaries,
   );
   if (!data) return null;
   // Identifiers stay local, including when two different match sets yield equal counts.
   return {
     context: data.context,
     localDates: data.localDates,
+    followUpSources: later?.sources,
     identity: JSON.stringify([
       today.status === "saved" ? today.updatedAt : "skip",
       [...data.localDates],
       [...data.localWorkouts],
+      later?.sources,
       data.context,
     ]),
   };

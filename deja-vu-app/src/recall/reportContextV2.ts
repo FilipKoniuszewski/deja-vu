@@ -51,6 +51,7 @@ export function extendContext(
     scores: ReadonlyMap<number, ReturnType<typeof ratings>>,
   ) => ReturnType<typeof reportContext>,
   explore?: Pick<MemoryInputs, "matches" | "nextDay">,
+  followUps?: import("./followUps").FollowUp[],
 ) {
   if (consent.reports !== true || !input.matches.length) return null;
   const includeNotes = consent.notes === true;
@@ -152,7 +153,8 @@ export function extendContext(
       },
     ];
   });
-  if (sparse && !experiences.length) return null;
+  if (sparse && !experiences.length && !(includeNotes && followUps?.length))
+    return null;
   // Use Explore's selection on the same frozen matches. Send only the
   // featured session, never a native identifier, timestamp or lookup map.
   const sourceByDay = new Map(
@@ -189,6 +191,7 @@ export function extendContext(
       : [];
   const context = {
     ...(localMemories.length && { localMemories }),
+    ...(includeNotes && followUps?.length && { followUps }),
     ...base,
     version: 2 as const,
     reference: {

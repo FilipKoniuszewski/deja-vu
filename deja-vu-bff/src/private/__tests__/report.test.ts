@@ -157,7 +157,7 @@ const prose = {
     "You logged 800 sessions.",
   ],
 };
-const supported = { verdict: "supported", reason: "none" };
+const supported = { verdict: "supported", reason: "none" } as const;
 const valid = { sentences: { s1: supported, s2: supported, s3: supported } };
 function output(model: string, result: unknown, input = 100) {
   return Response.json({
@@ -410,4 +410,61 @@ test("local memories require notes consent, distinct eligible sources and one ch
     "Other workout",
   );
   expect(numericCheck(selected.items[1], selected.facts)).toBe(false);
+});
+
+test("later recovery facts cannot borrow a denominator, horizon or consent", async () => {
+  const { draftEvidence, selectSentences } = await import("../structured");
+  const input = fixture("twoSessions", false);
+  const three = {
+    horizon: 3,
+    group: "All matched days",
+    possible: 6,
+    observations: [
+      { metric: "hrv", higher: 5, lower: 1, unchanged: 0, estimated: false },
+    ],
+  };
+  const seven = {
+    ...three,
+    horizon: 7,
+    observations: [{ ...three.observations[0], higher: 2, lower: 2 }],
+  };
+  const parse = (followUps: unknown[], notes = true) =>
+    requestSchema.safeParse({
+      ...input,
+      consent: { ...input.consent, notes },
+      context: { ...input.context, followUps },
+    });
+  expect(parse([three], false).success).toBe(false);
+  for (const bad of [
+    [three, three],
+    [{ ...three, horizon: 5 }],
+    [{ ...three, possible: 3 }],
+    [{ ...seven, possible: 9 }],
+    [{ ...three, note: "No notes" }],
+    [{ ...three, observations: [{ ...three.observations[0], higher: 1 }] }],
+  ])
+    expect(parse(bad).success).toBe(false);
+  const inputData = parse([three, seven]);
+  if (!inputData.success) throw inputData.error;
+  const facts = evidence(inputData.data.context);
+  const valid = {
+    context: ["You slept 6 h 5 min."],
+    training: [],
+    recovery: [],
+    day3: ["HRV rose in 5 of 6 pairs."],
+    day7: ["HRV rose in 5 of 6 pairs."],
+    familiar: [],
+  };
+  const draft = draftEvidence(JSON.stringify(valid), facts)!;
+  const output = selectSentences(
+    draft.items,
+    { s1: supported, s2: supported, s3: supported },
+    draft.facts,
+  );
+  expect(output?.kept.day3).toEqual(valid.day3);
+  expect(output?.kept.day7).toBeUndefined();
+  expect(output?.usable).toBe(true);
+  expect(
+    draftEvidence(JSON.stringify({ ...valid, day7: undefined }), facts),
+  ).toBeNull();
 });

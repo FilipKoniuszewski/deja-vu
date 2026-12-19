@@ -12,6 +12,7 @@ type Input = {
   context: ReportContextV2;
   identity: string;
   localDates?: ReadonlyMap<string, number>;
+  followUpSources?: import("./reportSources").SourceGroup[];
 };
 export type ReportView = {
   sources?: ReportSources;
@@ -282,7 +283,13 @@ export function createReportSession(
       const text = reportText(body, id, context, dates, date);
       if (stale() || controller.signal.aborted) return;
       if (!text) return await failure("rejected");
-      const sources = reportSources(context, dates, date, text);
+      const sources = reportSources(
+        context,
+        dates,
+        date,
+        text,
+        data.followUpSources,
+      );
       const ready = {
         status: "ready" as const,
         text,

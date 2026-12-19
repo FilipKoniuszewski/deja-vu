@@ -42,7 +42,12 @@ export function reportText(
   const data = raw as Record<string, unknown>;
   if (data.id !== id || data.similarMornings !== facts.similarMornings) return;
   if ("today" in data || "history" in data) {
-    if (["context", "familiarSource", ...keys].some((k) => k in data)) return;
+    if (
+      ["context", "day3", "day7", "familiarSource", ...keys].some(
+        (k) => k in data,
+      )
+    )
+      return;
     const { today, history } = data;
     if (
       sentences(today, 8) &&
@@ -69,6 +74,21 @@ export function reportText(
   for (const key of keys) {
     const lines = data[key];
     if (!sentences(lines, 2)) return;
+    if (key === "recovery") {
+      if (lines.length && !recovery) return;
+      const parts = lines.length ? [lines.join(" ")] : [];
+      for (const horizon of [3, 7] as const) {
+        const later = data["day" + horizon];
+        if (later === undefined) continue;
+        if (!sentences(later, 1)) return;
+        if (!later.length) continue;
+        if (!facts.followUps?.some((f) => f.horizon === horizon)) return;
+        parts.push(horizon + " days later · " + later[0]);
+      }
+      if (parts.length)
+        paragraphs.push([headings.recovery, ...parts].join("\n"));
+      continue;
+    }
     if (!lines.length) {
       if (key === "familiar" && data.familiarSource !== undefined) return;
       continue;

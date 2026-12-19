@@ -290,6 +290,9 @@ subjectAltName=IP:127.0.0.1
                             recovery: [
                               "Your HRV rose on 3 of 6 paired mornings after single-workout days.",
                             ],
+                            day7: [
+                              "You felt more rested in 4 of 5 comparisons after matched days.",
+                            ],
                             familiarSource: "memory",
                             familiar: [
                               "On one earlier morning you described difficulty getting started after work.",
@@ -306,6 +309,7 @@ subjectAltName=IP:127.0.0.1
                               s2: { verdict: "supported", reason: "none" },
                               s4: { verdict: "supported", reason: "none" },
                               s5: { verdict: "supported", reason: "none" },
+                              s6: { verdict: "supported", reason: "none" },
                               s3: {
                                 verdict: "contradicted",
                                 reason: "incorrect_number",
@@ -411,6 +415,22 @@ subjectAltName=IP:127.0.0.1
             ]),
             context: {
               ...payload.context,
+              followUps: [
+                {
+                  horizon: 7 as const,
+                  group: "All matched days" as const,
+                  possible: 6,
+                  observations: [
+                    {
+                      metric: "rested" as const,
+                      higher: 4,
+                      lower: 1,
+                      unchanged: 0,
+                      estimated: false,
+                    },
+                  ],
+                },
+              ],
               localMemories: ["Duplicate", "Local ride"].map((note, i) => ({
                 source: "m" + (i + 1),
                 sleepMinutes: 400,
@@ -430,6 +450,9 @@ subjectAltName=IP:127.0.0.1
       expect(first?.text).toContain("Recovery\nYour HRV rose");
       expect(first?.text).toContain(
         "Something familiar\nSun, 30 Mar 2025 · One experience\nOn one earlier morning",
+      );
+      expect(first?.text).toContain(
+        "7 days later · You felt more rested in 4 of 5",
       );
       expect(first?.text).not.toContain("900 km");
       expect(cacheControl).toEqual(["no-store", "no-store", "no-store"]);

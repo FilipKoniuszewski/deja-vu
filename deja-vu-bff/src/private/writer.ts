@@ -1,7 +1,14 @@
 import type { Context } from "./context";
 
 type Evidence = {
-  section: "context" | "training" | "recovery" | "familiar" | "background";
+  section:
+    | "context"
+    | "training"
+    | "recovery"
+    | "day3"
+    | "day7"
+    | "familiar"
+    | "background";
   candidate?: string;
   fact: string;
   note?: string;
@@ -125,7 +132,7 @@ export function evidence(c: Context) {
       );
   }
   const n = c.nextMorning;
-  const group = {
+  const groups = {
     "All matched days": "matched days",
     "1 workout": "single-workout days",
     "2+ workouts": "multiple-workout days",
@@ -133,7 +140,42 @@ export function evidence(c: Context) {
     "Low load": "low-load days",
     "Typical load": "typical-load days",
     "High load": "high-load days",
-  }[n.group];
+  };
+  const group = groups[n.group];
+  for (const f of c.followUps ?? []) {
+    const section = f.horizon === 3 ? "day3" : "day7";
+    for (const o of f.observations) {
+      const total = o.higher + o.lower + o.unchanged;
+      const metric = {
+        hrv: "HRV",
+        energy: "energy",
+        soreness: "soreness",
+        motivation: "motivation",
+        rested: "feeling rested",
+      }[o.metric];
+      const counts = [
+        o.higher + " of " + total + " higher",
+        o.lower + " of " + total + " lower",
+        o.unchanged + " of " + total + " unchanged",
+      ];
+      past(
+        section,
+        section + "." + o.metric,
+        metric +
+          " " +
+          f.horizon +
+          " days later compared with the matched morning, " +
+          groups[f.group] +
+          (o.estimated ? " (estimated load)" : "") +
+          ". " +
+          total +
+          " paired dates among " +
+          f.possible +
+          " eligible days: " +
+          counts.join(", "),
+      );
+    }
+  }
   const heart = n.hrv;
   const rested = n.ratings.find((a) => a.metric === "rested");
   function outcome(

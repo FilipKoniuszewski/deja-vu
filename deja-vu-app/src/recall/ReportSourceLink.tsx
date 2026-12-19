@@ -101,10 +101,10 @@ export function ReportSourceLink({
                 workouts and notes.
               </Text>
               {groups.map((group) => {
-                const rows = sourceRows(group.days);
+                const rows = sourceRows(group.days, group.horizon);
                 const count = group.days.length;
                 return (
-                  <View style={{ gap: 10 }} key={group.metric}>
+                  <View style={{ gap: 10 }} key={sourceLabel(group)}>
                     <Text accessibilityRole="header" style={s.heading}>
                       {sourceLabel(group)}
                     </Text>
@@ -128,7 +128,13 @@ export function ReportSourceLink({
                                   ? " rated workout"
                                   : " rated workouts"),
                         )}
-                        {recovery && link(r.next, "Next morning")}
+                        {recovery &&
+                          link(
+                            r.next,
+                            group.horizon
+                              ? group.horizon + " days later"
+                              : "Next morning",
+                          )}
                       </View>
                     ))}
                   </View>
