@@ -3,6 +3,7 @@ import argparse
 from contextlib import contextmanager
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,8 @@ PROFILES = HOME / "Library/Developer/Xcode/UserData/Provisioning Profiles"
 LABEL = "local.dejavu.ios.renew"
 AGENT = HOME / "Library/LaunchAgents" / (LABEL + ".plist")
 BUNDLE = "com.dejavu.endurance"
+DEV = BUNDLE + ".dev"
+DEV_TARGET = STATE / "dev.json"
 WINDOW = dt.timedelta(hours=24)
 UTC = dt.timezone.utc
 
@@ -41,7 +44,7 @@ def validate(p, target):
     rights = p["Entitlements"]
     team = target["team"]
     if (p["TeamIdentifier"] != [team] or
-            rights["application-identifier"] != team + "." + BUNDLE or
+            rights["application-identifier"] != team + "." + target.get("bundle", BUNDLE) or
             not rights.get("com.apple.developer.healthkit") or
             not rights.get("get-task-allow") or
             target["device"] not in p["ProvisionedDevices"]):
@@ -50,22 +53,24 @@ def validate(p, target):
 
 
 def save(target):
-    temp = TARGET.with_suffix(".tmp")
+    path = DEV_TARGET if target.get("bundle") == DEV else TARGET
+    temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(target))
-    temp.replace(TARGET)
+    temp.replace(path)
 
 
 def setup():
-    builds = list(HOME.glob("Library/Developer/Xcode/DerivedData/DejaVu-*/Build/Products/Debug-iphoneos/DejaVu.app"))
+    builds = list(HOME.glob("Library/Developer/Xcode/DerivedData/DejaVu-*/Build/Products/Release-iphoneos/DejaVu.app"))
     if len(builds) != 1:
-        raise Pending("Expected one existing DejaVu Debug build in Xcode DerivedData.")
+        raise Pending("Expected one existing DejaVu Release build in Xcode DerivedData.")
     app = builds[0]
     p = profile(app)
     if len(p["ProvisionedDevices"]) != 1:
         raise Pending("Expected one device in the existing personal profile.")
-    target = dict(device=p["ProvisionedDevices"][0], team=p["TeamIdentifier"][0], app=str(app))
+    target = dict(configuration="Release", device=p["ProvisionedDevices"][0], team=p["TeamIdentifier"][0], app=str(app))
     target["expires"] = validate(p, target).isoformat()
     save(target)
+    print("Run bun run ios:renew release to install and pin the stable build.")
 
 
 def device(target, *args):
@@ -109,6 +114,7 @@ def refresh_profile(target, app):
 
 
 def build(target):
+    run("ruby", "scripts/ios_variants.rb")
     # Keep build diagnostics on the Mac. They can contain environment details.
     with (STATE / "build.log").open("w") as log:
         proc = subprocess.run([
@@ -129,6 +135,51 @@ def display(date):
     return date.astimezone().strftime("%Y-%m-%d %H:%M %Z")
 
 
+def snapshot(app):
+    # Keep only verified Release payloads outside DerivedData. An automatic
+    # renewal must never promote a development change into the stable app.
+    directory = Path(tempfile.mkdtemp(dir=STATE, prefix="release-"))
+    copy = directory / "DejaVu.app"
+    run("ditto", app, copy, timeout=120)
+    run("codesign", "--verify", "--deep", "--strict", copy, timeout=90)
+    return copy
+
+
+def resign(approved, fresh, target):
+    old = Path(approved)
+    validate(profile(old), target)
+    run("codesign", "--verify", "--deep", "--strict", old, timeout=90)
+    new = profile(fresh)
+    validate(new, target)
+    cert, = new["DeveloperCertificates"]
+    with tempfile.TemporaryDirectory(dir=STATE) as folder:
+        copy = Path(folder) / "DejaVu.app"
+        run("ditto", old, copy, timeout=120)
+        shutil.copyfile(fresh / "embedded.mobileprovision", copy / "embedded.mobileprovision")
+        run("codesign", "--force", "--sign", hashlib.sha1(cert).hexdigest(),
+            "--preserve-metadata=identifier,entitlements,flags,runtime", copy, timeout=90)
+        install(copy, target)
+
+
+def install(app, target, approve=False):
+    bundle = target.get("bundle", BUNDLE)
+    if target.get("configuration") == "Release":
+        js = app / "main.jsbundle"
+        if not js.is_file() or not js.stat().st_size:
+            raise Pending("Release is missing the embedded JavaScript bundle.")
+    run("codesign", "--verify", "--deep", "--strict", app, timeout=90)
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    if info["CFBundleIdentifier"] != bundle:
+        raise Pending("Unexpected application identifier.")
+    if device(target, "info", "lockState")["passcodeRequired"]:
+        raise Pending("Build ready. Unlock the iPhone for installation.")
+    if approve:
+        target["approved"] = str(snapshot(app))
+    result = device(target, "install", "app", str(app))
+    if not any(a.get("bundleIdentifier", a.get("bundleID")) == bundle for a in result.get("installedApplications", [])):
+        raise Pending("Could not confirm installation. Expiry unchanged.")
+
+
 def renew(target, automatic, configuration=None):
     now = dt.datetime.now(UTC)
     previous = expiry(target)
@@ -141,15 +192,18 @@ def renew(target, automatic, configuration=None):
         app = app.parents[1] / (configuration + "-iphoneos") / "DejaVu.app"
         # Commit the new renewal preference only after installation succeeds.
         target = dict(target, app=str(app), configuration=configuration)
-    apps = device(target, "info", "apps", "--bundle-id", BUNDLE)["apps"]
-    if not any(a["bundleIdentifier"] == BUNDLE and a.get("builtByDeveloper") for a in apps):
+    bundle = target.get("bundle", BUNDLE)
+    if configuration and (configuration == "Debug") != (bundle == DEV):
+        raise Pending("Use the separate Dev identifier for Debug builds.")
+    apps = device(target, "info", "apps", "--bundle-id", bundle)["apps"]
+    first_dev = bundle == DEV and configuration == "Debug" and not apps
+    if not first_dev and not any(a["bundleIdentifier"] == bundle and a.get("builtByDeveloper") for a in apps):
         raise Pending("Expected an existing development install. Refusing to replace another build.")
-    # Reuse a completed build if the phone was locked during the last attempt.
-    candidate = validate(profile(app), target) if (app / "embedded.mobileprovision").exists() else None
     if configuration:
         build(target)
-        candidate = validate(profile(app), target)
-    elif not candidate or candidate <= max(previous, now):
+    # Reuse a completed build if the phone was locked during the last attempt.
+    candidate = validate(profile(app), target) if configuration or (app / "embedded.mobileprovision").exists() else None
+    if not configuration and (not candidate or candidate <= max(previous, now)):
         if automatic and time.time() - target.get("attempt", 0) < 3 * 3600:
             return
         if automatic and run("git", "branch", "--show-current").strip() != b"main":
@@ -160,24 +214,17 @@ def renew(target, automatic, configuration=None):
             build(target)
         candidate = validate(profile(app), target)
     # An explicit install can reuse today's signature, never shorten it.
-    if candidate < previous or candidate <= dt.datetime.now(UTC) or (not configuration and candidate == previous):
+    if not candidate or candidate < previous or candidate <= dt.datetime.now(UTC) or (not configuration and candidate == previous):
         raise Pending("Xcode did not extend the profile. No install. Last expiry " + display(previous))
-    if target.get("configuration") == "Release":
-        bundle = app / "main.jsbundle"
-        if not bundle.is_file() or not bundle.stat().st_size:
-            raise Pending("Release is missing the embedded JavaScript bundle.")
-    run("codesign", "--verify", "--deep", "--strict", app, timeout=90)
-    info = plistlib.loads((app / "Info.plist").read_bytes())
-    if info["CFBundleIdentifier"] != BUNDLE:
-        raise Pending("Unexpected application identifier.")
-    if device(target, "info", "lockState")["passcodeRequired"]:
-        raise Pending("Build ready. Unlock the iPhone for installation.")
-    result = device(target, "install", "app", str(app))
-    if not any(a.get("bundleIdentifier", a.get("bundleID")) == BUNDLE for a in result.get("installedApplications", [])):
-        raise Pending("Could not confirm installation. Expiry unchanged.")
+    if not configuration and target.get("configuration") == "Release":
+        if not target.get("approved"):
+            raise Pending("Install the stable build explicitly before renewing.")
+        resign(target["approved"], app, target)
+    else:
+        install(app, target, approve=configuration == "Release")
     target.update(expires=candidate.isoformat(), installed=True, attempt=0)
     save(target)
-    message = "Installed Déjà Vu. Profile expires " + display(candidate)
+    message = "Installed " + bundle + ". Profile expires " + display(candidate)
     print(message)
     if automatic:
         subprocess.run(["osascript", "-e", 'display notification "' + message + '" with title "Déjà Vu"'],
@@ -225,13 +272,31 @@ def main():
             print("Renewal build:", target.get("configuration", "Debug"))
             print("Last installed expiry:" if target.get("installed") else "Initial local profile expiry:",
                   display(expiry(target)))
+            if DEV_TARGET.exists():
+                print("Dev expiry:", display(expiry(json.loads(DEV_TARGET.read_text()))))
             log = STATE / "renew.log"
             if log.exists() and log.stat().st_size:
                 print("Last scheduled result:", log.read_text().splitlines()[-1])
             return
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        install = command.capitalize() if command in ("debug", "release") else None
-        renew(json.loads(TARGET.read_text()), command == "auto", install)
+        target = json.loads(TARGET.read_text())
+        dev = json.loads(DEV_TARGET.read_text()) if DEV_TARGET.exists() else None
+        if command == "debug":
+            dev = dev or dict(team=target["team"], device=target["device"], app=target["app"],
+                              bundle=DEV, expires="1970-01-01T00:00:00Z")
+            renew(dev, False, "Debug")
+        elif command == "release":
+            renew(target, False, "Release")
+        else:
+            failed = []
+            for item in (target, dev):
+                if item:
+                    try:
+                        renew(item, command == "auto")
+                    except (Pending, subprocess.SubprocessError, OSError) as exc:
+                        failed.append(str(exc) if isinstance(exc, Pending) else "Signing failed")
+            if failed:
+                raise Pending(" / ".join(failed))
 
 
 if __name__ == "__main__":

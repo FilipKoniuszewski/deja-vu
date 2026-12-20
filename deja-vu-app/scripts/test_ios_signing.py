@@ -28,6 +28,9 @@ class RenewalTest(unittest.TestCase):
             mocked = patch.object(sign, name)
             setattr(self, name, mocked.start())
             self.addCleanup(mocked.stop)
+        snap = patch.object(sign, "snapshot", return_value=app / "approved.app")
+        self.snapshot = snap.start()
+        self.addCleanup(snap.stop)
         self.profile.return_value = self.profile_data
         self.run.return_value = b"main"
         self.device.side_effect = [
@@ -85,6 +88,39 @@ class RenewalTest(unittest.TestCase):
         with self.assertRaisesRegex(sign.Pending, "explicit"):
             sign.renew(self.target, True, "Release")
         self.device.assert_not_called()
+
+    def test_debug_cannot_overwrite_stable(self):
+        with self.assertRaisesRegex(sign.Pending, "separate Dev"):
+            sign.renew(self.target, False, "Debug")
+        self.device.assert_not_called()
+
+    def test_dev_can_be_installed_alongside_existing_release(self):
+        debug = self.release_fixture().parents[1] / "Debug-iphoneos/DejaVu.app"
+        debug.mkdir(parents=True)
+        (debug / "embedded.mobileprovision").touch()
+        (debug / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": sign.DEV}))
+        self.profile_data["Entitlements"]["application-identifier"] = "team." + sign.DEV
+        self.device.side_effect = [
+            {"apps": []}, {"passcodeRequired": False},
+            {"installedApplications": [{"bundleID": sign.DEV}]},
+        ]
+        with patch("builtins.print"):
+            sign.renew(dict(self.target, bundle=sign.DEV), False, "Debug")
+        self.assertEqual(self.save.call_args.args[0]["bundle"], sign.DEV)
+        self.snapshot.assert_not_called()
+
+    def test_dev_profile_cannot_replace_stable_app(self):
+        self.profile_data["Entitlements"]["application-identifier"] = "team." + sign.DEV
+        with self.assertRaisesRegex(sign.Pending, "mismatch"):
+            sign.renew(self.target, True)
+        self.save.assert_not_called()
+
+    def test_weekly_release_reuses_only_approved_payload(self):
+        self.target.update(configuration="Release", approved="stable.app")
+        with patch.object(sign, "resign") as resign, patch("builtins.print"):
+            sign.renew(self.target, False)
+        self.assertEqual(resign.call_args.args[0], "stable.app")
+        self.snapshot.assert_not_called()
 
     def test_not_due(self):
         self.target["expires"] = (self.now + dt.timedelta(days=2)).isoformat()
