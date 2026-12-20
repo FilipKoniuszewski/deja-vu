@@ -124,3 +124,20 @@ test("compare like weekdays only, with independent coverage for energy and HRV",
     delta: null,
   });
 });
+
+test("the last complete Mon–Sun week stays fixed until next Monday", () => {
+  const rows = [...week(-14), ...week(-7), ...week(0)];
+  for (let i = 0; i < 7; i++) {
+    const { current, matches } = similarWeeks(shiftDay(date, i), rows);
+    expect(current.start).toBe(shiftDay(date, -7));
+    expect(current.count).toBe(3);
+    expect(matches.map((m) => m.week.start)).toEqual([shiftDay(date, -14)]);
+  }
+  expect(similarWeeks(shiftDay(date, 7), rows).current.start).toBe(date);
+});
+
+test("keep only full weeks available throughout the selected week", () => {
+  const rows = [...week(-7), ...week(-357), ...week(-364)];
+  expect(similarWeeks(shiftDay(date, 1), rows).matches).toHaveLength(1);
+  expect(similarWeeks(shiftDay(date, 6), rows).matches).toHaveLength(1);
+});

@@ -10,7 +10,6 @@ import { colors as c } from "../colors";
 import { dailyCard } from "../dailyCard";
 import { StoryStep, StoryText } from "../StoryStep";
 import { Chevron } from "../Chevron";
-import { weeklyLoadText } from "../health/overview";
 import { RecentLoadRow } from "../health/RecentLoadRow";
 import { loadBefore, type RecentLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
@@ -141,14 +140,7 @@ function Recovery({ week }: { week: Week }) {
   const values = useRead(
     useCallback((signal: AbortSignal) => weekContext(week, signal), [week]),
   );
-  if (!values)
-    return (
-      <Text style={s.note}>
-        {values === undefined
-          ? "Reading mornings…"
-          : "Morning data unavailable"}
-      </Text>
-    );
+  if (!values) return null;
   const changes = (
     [
       ["HRV", values.hrv, " ms"],
@@ -161,13 +153,9 @@ function Recovery({ week }: { week: Week }) {
       `${label} ${value > 0 ? "+" : ""}${value}${unit} · ${pairs} paired days`,
     ];
   });
-  return (
-    <Text style={s.note}>
-      {changes.length
-        ? changes.join("\n")
-        : "Fewer than 3 paired mornings for HRV or energy."}
-    </Text>
-  );
+  return changes.length ? (
+    <Text style={s.note}>{changes.join("\n")}</Text>
+  ) : null;
 }
 
 function HistoricalLoad({ week }: { week: Week }) {
@@ -200,7 +188,7 @@ function HistoricalLoad({ week }: { week: Week }) {
   );
   return (
     <Text style={s.note}>
-      {week.count} workouts over {week.active} days{load ? " · " + load : ""}
+      {week.count} workouts · {week.active} days{load ? " · " + load : ""}
     </Text>
   );
 }
@@ -216,21 +204,14 @@ function Comparison({ match, scale }: { match: Match; scale: number }) {
       <Bars week={week} scale={scale} />
       <HistoricalLoad week={week} />
       <Text style={s.strong}>
-        Following week ·{" "}
-        {after ? duration(after.seconds) : "Volume unavailable"}
+        Following week · {after ? duration(after.seconds) : "Time unavailable"}
       </Text>
       <Recovery week={week} />
     </View>
   );
 }
 
-function WeekStory({
-  weeks,
-  summary,
-}: {
-  weeks: Weeks;
-  summary: ReturnType<typeof weeklyLoadText>;
-}) {
+function WeekStory({ weeks }: { weeks: Weeks }) {
   const [all, setAll] = useState(false);
   const { current, matches } = weeks;
   const [best, ...others] = matches;
@@ -240,45 +221,31 @@ function WeekStory({
   const lower = recorded.filter(
     ({ week, after }) => after.seconds < week.seconds,
   ).length;
-  const spanSeconds = matches.map((m) => m.week.seconds);
-  const low = Math.min(...spanSeconds),
-    high = Math.max(...spanSeconds);
-  const range =
-    low === high ? duration(low) : duration(low) + " to " + duration(high);
   const scale = Math.max(peak(current), ...matches.map((m) => peak(m.week)));
   return (
     <View style={dailyCard.report}>
       <View style={{ gap: 4 }}>
-        <Text style={dailyCard.kicker}>DÉJÀ VU · LAST 7 DAYS</Text>
         <Text accessibilityRole="header" style={dailyCard.title}>
           {best ? weekLabel(matches.length) : "Your training week"}
         </Text>
-        <Text style={s.note}>
-          Up to five earlier weeks with similar training time and sport mix.
-          Bars show recorded time by day.
-        </Text>
+        <Text style={s.note}>Training time by day and sport</Text>
       </View>
       <View>
-        <StoryStep label="This week" detail={span(current)} color={c.unchanged}>
+        <StoryStep
+          label="Last full week"
+          detail={span(current)}
+          color={c.unchanged}
+          last={!best}
+        >
           <View style={s.group}>
             <Bars week={current} scale={scale} />
-            <StoryText>{`You logged *${duration(current.seconds)}* across *${current.count} ${current.count === 1 ? "workout" : "workouts"}* on *${current.active} ${current.active === 1 ? "day" : "days"}*.`}</StoryText>
-            <Text style={s.note}>
-              {[summary.score, summary.detail].filter(Boolean).join(" · ")}
-            </Text>
+            <Text style={s.strong}>{duration(current.seconds)}</Text>
+            <HistoricalLoad week={current} />
           </View>
         </StoryStep>
-        <StoryStep label="Back then" color={c.accentText} last={!best}>
-          <StoryText>
-            {best
-              ? matches.length === 1
-                ? `You logged *${duration(best.week.seconds)}* in the week starting *${date.format(best.week.start)}*.`
-                : `Across these *${matches.length} weeks*, you logged ${range} of training per week.`
-              : current.active < 2
-                ? "Comparisons need workouts on at least two days in the selected week."
-                : "No similar seven-day blocks found in the previous 51 weeks."}
-          </StoryText>
-        </StoryStep>
+        {!best && (
+          <Text style={s.note}>No similar weeks found in the past year.</Text>
+        )}
         {best && (
           <>
             <StoryStep label="The week after" color={c.easier}>
@@ -286,8 +253,8 @@ function WeekStory({
                 {recorded.length === 1
                   ? `You logged *${duration(recorded[0].after.seconds)}* in the following week.`
                   : recorded.length
-                    ? `You logged less time after *${lower} of ${recorded.length}* weeks with follow-up workouts.`
-                    : "No complete training times were available for the following weeks."}
+                    ? `Training time fell after *${lower} of ${recorded.length}* similar weeks.`
+                    : "No follow-up training time recorded."}
               </StoryText>
             </StoryStep>
             <StoryStep label="Closest match" color={c.fitness} last>
@@ -315,17 +282,6 @@ function WeekStory({
             <Comparison match={m} scale={scale} />
           </View>
         ))}
-      <Text style={s.caption}>
-        Weeks use the same weekdays, within 25% of recorded time and with at
-        least 70% overlap in time by sport. Similar daily patterns rank higher.
-        A flat mark means no workout was recorded.
-      </Text>
-      {best && (
-        <Text style={s.caption}>
-          Changes compare each weekday with the same day the following week. HRV
-          and energy each need at least three pairs.
-        </Text>
-      )}
     </View>
   );
 }
@@ -345,24 +301,12 @@ export function WeekEntry({
     [day, index],
   );
   const { width, fontScale } = useWindowDimensions();
-  if (
-    !weeks ||
-    !weeks.current.complete ||
-    !weeks.current.count ||
-    load === undefined
-  )
+  if (!weeks || !weeks.current.complete || weeks.current.active < 2)
     return <RecentLoadRow load={load} />;
-  const summary = weeklyLoadText(load);
   const current = weeks.current;
-  const label = weeks.matches.length
-    ? weekLabel(weeks.matches.length)
-    : "Explore this week";
-  const detail =
-    load && (!load.week.complete || load.week.estimated)
-      ? summary.detail
-      : null;
   return (
     <>
+      <RecentLoadRow load={load} />
       <Pressable
         accessibilityRole="button"
         accessibilityHint="Opens similar weeks"
@@ -370,19 +314,11 @@ export function WeekEntry({
         style={({ pressed }) => [styles.entry, pressed && { opacity: 0.7 }]}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <View style={[styles.inline, { flexWrap: "wrap" }]}>
-            <Text style={styles.label}>
-              {summary.score ? "Load" : "Time"} · 7 days
-            </Text>
-            <Text style={styles.number}>
-              {summary.score ?? duration(current.seconds)}
-            </Text>
-          </View>
-          {!!detail && <Text style={s.caption}>{detail}</Text>}
           <View style={styles.inline}>
-            <Text style={styles.link}>{label}</Text>
+            <Text style={styles.link}>Similar weeks</Text>
             <Chevron direction="right" color={c.fitness} />
           </View>
+          <Text style={s.caption}>{span(current)}</Text>
         </View>
         {width >= 350 && fontScale <= 1.2 && (
           <View style={{ width: 84, gap: 2 }}>
@@ -395,7 +331,7 @@ export function WeekEntry({
       </Pressable>
       {open && (
         <Sheet title="Similar weeks" close={() => setOpen(false)}>
-          <WeekStory weeks={weeks} summary={summary} />
+          <WeekStory weeks={weeks} />
         </Sheet>
       )}
     </>
@@ -410,13 +346,6 @@ const styles = StyleSheet.create({
     gap: 12,
     minHeight: 48,
     paddingHorizontal: 4,
-  },
-  label: { color: c.muted, fontSize: 13, fontWeight: "600" },
-  number: {
-    color: c.text,
-    fontSize: 17,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
   },
   link: { fontSize: 14, color: c.fitness, fontWeight: "600", flexShrink: 1 },
 });

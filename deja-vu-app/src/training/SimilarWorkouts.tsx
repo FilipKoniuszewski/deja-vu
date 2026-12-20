@@ -33,17 +33,9 @@ function description(w: Measured) {
 }
 function criteria(w: Measured) {
   const method = basis(w);
-  return (
-    w.activity +
-    " · duration within 20%" +
-    (method === "duration"
-      ? ""
-      : " · " +
-        method +
-        " within " +
-        { pace: 10, power: 12, distance: 20 }[method] +
-        "%")
-  );
+  return method === "duration"
+    ? "Similar duration"
+    : "Similar duration and " + method;
 }
 
 function countText(w: Workout, count: number) {
@@ -218,9 +210,7 @@ export function SimilarWorkouts({
             <View style={{ gap: 5 }}>
               <Text style={dailyCard.kicker}>DÉJÀ VU · PAST YEAR</Text>
               <Text style={dailyCard.title}>{title}</Text>
-              <Text style={s.note}>
-                {criteria(item)}. Similar workout order gets priority.
-              </Text>
+              <Text style={s.note}>{criteria(item)}</Text>
             </View>
             <StoryStep
               color={c.accentText}
@@ -231,10 +221,7 @@ export function SimilarWorkouts({
               <Text style={s.strong}>{description(item)}</Text>
             </StoryStep>
             <HeartRange current={item} matches={matches} />
-            <Text style={s.note}>
-              Closest matches first, up to six. Arrows compare the workout
-              morning with the next morning when both were recorded.
-            </Text>
+            <Text style={s.note}>Workout morning → next morning</Text>
             {matches.map((w) => (
               <EarlierWorkout
                 key={w.id}

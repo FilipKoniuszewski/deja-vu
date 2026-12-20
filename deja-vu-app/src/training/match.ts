@@ -170,19 +170,22 @@ function weekDistance(a: Week, b: Week) {
   return volume + 1 - overlap + 0.25 * rhythm;
 }
 
-// Compare disjoint seven-day windows on the same weekdays, ending yesterday.
+// Anchor every day on the previous complete Monday–Sunday week.
 // Resolve what followed only after selection. Never treat a blank week as rest.
 export function similarWeeks(date: number, past: PastWorkout[]) {
+  const monday = shiftDay(date, -((new Date(date).getDay() + 6) % 7));
+  // Keep the same complete set even on Sunday, six days into the index window.
+  const weekCount = Math.floor((historyDays - 6) / 7);
   const byDay = new Map<number, PastWorkout[]>();
   for (const w of past) {
-    if (w.start >= date) continue;
+    if (w.start >= monday) continue;
     const d = day(w.start);
     const group = byDay.get(d) ?? [];
     group.push(w);
     byDay.set(d, group);
   }
-  const weeks = Array.from({ length: 52 }, (_, i) => {
-    const start = shiftDay(date, -7 * (i + 1));
+  const weeks = Array.from({ length: weekCount }, (_, i) => {
+    const start = shiftDay(monday, -7 * (i + 1));
     return makeWeek(
       start,
       Array.from({ length: 7 }, (_, j) => {
