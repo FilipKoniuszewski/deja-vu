@@ -10,6 +10,6 @@ umask 077
 out=$(mktemp -d)/deja-vu-$(git rev-parse --short HEAD).tar.gz
 git archive --format=tar.gz --output="$out" HEAD \
   .dockerignore Dockerfile compose.yaml bun.lock package.json \
-  deploy/probe.ts deploy/check.sh src/openai.ts src/qdrant/cloud.ts \
+  deploy/probe.ts deploy/check.sh deploy/rollout.sh src/openai.ts src/qdrant/cloud.ts \
   src/qdrant/morningIndex.ts ':(glob)src/private/*.ts'
 printf '%s\n' "$out"
