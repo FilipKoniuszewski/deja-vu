@@ -1,4 +1,4 @@
-"""Renew the existing personal-team Debug installation without uninstalling it."""
+"""Renew the existing personal-team installation without uninstalling it."""
 import argparse
 from contextlib import contextmanager
 import datetime as dt
@@ -113,7 +113,7 @@ def build(target):
     with (STATE / "build.log").open("w") as log:
         proc = subprocess.run([
             "xcodebuild", "-workspace", "ios/DejaVu.xcworkspace", "-scheme", "DejaVu",
-            "-configuration", "Debug", "-destination", "platform=iOS,id=" + target["device"],
+            "-configuration", target.get("configuration", "Debug"), "-destination", "platform=iOS,id=" + target["device"],
             "-destination-timeout", "30", "-allowProvisioningUpdates",
             "DEVELOPMENT_TEAM=" + target["team"], "build",
         ], cwd=APP, stdout=log, stderr=subprocess.STDOUT, timeout=1800)
@@ -129,18 +129,27 @@ def display(date):
     return date.astimezone().strftime("%Y-%m-%d %H:%M %Z")
 
 
-def renew(target, automatic):
+def renew(target, automatic, configuration=None):
     now = dt.datetime.now(UTC)
     previous = expiry(target)
     if automatic and previous - now > WINDOW:
         return
     app = Path(target["app"])
+    if configuration:
+        if automatic or configuration not in ("Debug", "Release"):
+            raise Pending("Changing builds requires an explicit install.")
+        app = app.parents[1] / (configuration + "-iphoneos") / "DejaVu.app"
+        # Commit the new renewal preference only after installation succeeds.
+        target = dict(target, app=str(app), configuration=configuration)
     apps = device(target, "info", "apps", "--bundle-id", BUNDLE)["apps"]
     if not any(a["bundleIdentifier"] == BUNDLE and a.get("builtByDeveloper") for a in apps):
         raise Pending("Expected an existing development install. Refusing to replace another build.")
     # Reuse a completed build if the phone was locked during the last attempt.
     candidate = validate(profile(app), target) if (app / "embedded.mobileprovision").exists() else None
-    if not candidate or candidate <= max(previous, now):
+    if configuration:
+        build(target)
+        candidate = validate(profile(app), target)
+    elif not candidate or candidate <= max(previous, now):
         if automatic and time.time() - target.get("attempt", 0) < 3 * 3600:
             return
         if automatic and run("git", "branch", "--show-current").strip() != b"main":
@@ -150,8 +159,13 @@ def renew(target, automatic):
         with refresh_profile(target, app):
             build(target)
         candidate = validate(profile(app), target)
-    if candidate <= max(previous, dt.datetime.now(UTC)):
+    # An explicit install can reuse today's signature, never shorten it.
+    if candidate < previous or candidate <= dt.datetime.now(UTC) or (not configuration and candidate == previous):
         raise Pending("Xcode did not extend the profile. No install. Last expiry " + display(previous))
+    if target.get("configuration") == "Release":
+        bundle = app / "main.jsbundle"
+        if not bundle.is_file() or not bundle.stat().st_size:
+            raise Pending("Release is missing the embedded JavaScript bundle.")
     run("codesign", "--verify", "--deep", "--strict", app, timeout=90)
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] != BUNDLE:
@@ -195,7 +209,7 @@ def configure(enable):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", nargs="?", default="renew",
-                        choices=["enable", "disable", "status", "renew", "auto"])
+                        choices=["enable", "disable", "status", "renew", "auto", "release", "debug"])
     command = parser.parse_args().command
     os.umask(0o077)
     STATE.mkdir(parents=True, exist_ok=True)
@@ -208,6 +222,7 @@ def main():
             raise Pending("Run bun run ios:renew enable first.")
         if command == "status":
             print("Scheduler configured:", AGENT.exists())
+            print("Renewal build:", target.get("configuration", "Debug"))
             print("Last installed expiry:" if target.get("installed") else "Initial local profile expiry:",
                   display(expiry(target)))
             log = STATE / "renew.log"
@@ -215,7 +230,8 @@ def main():
                 print("Last scheduled result:", log.read_text().splitlines()[-1])
             return
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        renew(json.loads(TARGET.read_text()), command == "auto")
+        install = command.capitalize() if command in ("debug", "release") else None
+        renew(json.loads(TARGET.read_text()), command == "auto", install)
 
 
 if __name__ == "__main__":

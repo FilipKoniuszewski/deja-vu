@@ -53,6 +53,39 @@ class RenewalTest(unittest.TestCase):
             with sign.refresh_profile(self.target, app):
                 self.assertEqual(cached.read_bytes(), b"other")
 
+    def release_fixture(self):
+        products = Path(self.target["app"])
+        self.target["app"] = str(products / "Debug-iphoneos/DejaVu.app")
+        release = products / "Release-iphoneos/DejaVu.app"
+        release.mkdir(parents=True)
+        (release / "Info.plist").write_bytes((products / "Info.plist").read_bytes())
+        self.profile_data["ExpirationDate"] = sign.expiry(self.target).replace(tzinfo=None)
+        return release
+
+    def test_explicit_release_keeps_expiry_and_switches_renewals(self):
+        release = self.release_fixture()
+        (release / "main.jsbundle").write_bytes(b"fixture")
+        with patch("builtins.print"):
+            sign.renew(self.target, False, "Release")
+        self.build.assert_called_once()
+        saved = self.save.call_args.args[0]
+        self.assertEqual(saved["configuration"], "Release")
+        self.assertEqual(saved["app"], str(release))
+        self.assertEqual(sign.expiry(saved), sign.expiry(self.target))
+
+    def test_missing_bundle_keeps_debug_installation(self):
+        self.release_fixture()
+        with self.assertRaisesRegex(sign.Pending, "embedded"):
+            sign.renew(self.target, False, "Release")
+        self.save.assert_not_called()
+        self.assertEqual(self.device.call_count, 1)
+
+    def test_automatic_switch_is_blocked(self):
+        self.release_fixture()
+        with self.assertRaisesRegex(sign.Pending, "explicit"):
+            sign.renew(self.target, True, "Release")
+        self.device.assert_not_called()
+
     def test_not_due(self):
         self.target["expires"] = (self.now + dt.timedelta(days=2)).isoformat()
         sign.renew(self.target, True)
