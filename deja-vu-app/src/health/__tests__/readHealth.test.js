@@ -1040,3 +1040,21 @@ test("the same workout IDs cannot silently swap local dates between metadata and
     ),
   ).rejects.toThrow("history changed");
 });
+
+test("training history deduplicates workout IDs and reads summary statistics only on demand", async () => {
+  const { trainingIndex } = await import("../workouts");
+  const ride = session("history-ride", 8);
+  const next = session("next", 24);
+  queryWorkoutSamples.mockResolvedValueOnce([ride, ride, next]);
+  const index = await trainingIndex(
+    +yesterday,
+    +startDate,
+    new AbortController().signal,
+  );
+  expect(index.records.map((w) => w.id)).toEqual(["history-ride"]);
+  expect(ride.getStatistic).not.toHaveBeenCalled();
+  expect(await index.power(ride.uuid)).toBe(211);
+  expect(await index.averageHR(ride.uuid)).toBe(144);
+  expect(await index.averageHR(ride.uuid)).toBe(144);
+  expect(ride.getStatistic).toHaveBeenCalledTimes(2);
+});

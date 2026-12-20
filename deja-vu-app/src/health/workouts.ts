@@ -2,6 +2,7 @@ import { shiftDay } from "./dayNavigation";
 import { requireOptionalNativeModule } from "expo";
 import {
   queryWorkoutSamples,
+  isObjectTypeAvailable,
   queryQuantitySamples,
   WorkoutEventType,
   WorkoutActivityType,
@@ -87,19 +88,21 @@ async function readSeries(workout: Workout) {
   };
 }
 
+async function readPower(workout: Workout) {
+  try {
+    const stats = await workout.getStatistic(cyclingPower, "W");
+    const average = stats?.averageQuantity?.quantity;
+    return average != null && Number.isFinite(average)
+      ? Math.round(average)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 async function summarize(workout: Workout, powerAvailable: boolean) {
   const cycling = workout.workoutActivityType === WorkoutActivityType.cycling;
-  let watts: number | null = null;
-  if (cycling && powerAvailable) {
-    try {
-      const stats = await workout.getStatistic(cyclingPower, "W");
-      const average = stats?.averageQuantity?.quantity;
-      if (average != null && Number.isFinite(average))
-        watts = Math.round(average);
-    } catch {
-      // Power is optional. Preserve the session if its statistics are unavailable.
-    }
-  }
+  const watts = cycling && powerAvailable ? await readPower(workout) : null;
   let averageHR = null,
     maximumHR = null;
   try {
@@ -288,4 +291,63 @@ export async function readLoadRecords(
     records.push(...(await Promise.all(workouts.slice(i, i + 3).map(score))));
   }
   return records;
+}
+
+// A single page-scoped metadata index for Daily. Do not fetch a year of
+// per-workout HR series. Resolve only the statistics needed by visible cards.
+export async function trainingIndex(
+  start: number,
+  end: number,
+  signal: AbortSignal,
+) {
+  const samples = new Map<string, Workout>();
+  for (let from = start; from < end; ) {
+    if (signal.aborted) throw Error("Cancelled");
+    const until = Math.min(end, shiftDay(from, 90));
+    for (const w of await uniqueWorkouts(from, new Date(until - 1)))
+      samples.set(w.uuid, w);
+    from = until;
+  }
+  const records = Array.from(samples.values(), (w) => ({
+    id: w.uuid,
+    sport: w.workoutActivityType,
+    activity: activityName(w.workoutActivityType),
+    cycling: w.workoutActivityType === WorkoutActivityType.cycling,
+    start: +w.startDate,
+    end: +w.endDate,
+    seconds: Math.round(w.duration.quantity),
+    meters: w.totalDistance?.quantity ?? null,
+  }));
+  const power = new Map<string, Promise<number | null>>();
+  const heart = new Map<string, Promise<number | null>>();
+  return {
+    records,
+    power(id: string) {
+      if (!power.has(id))
+        power.set(
+          id,
+          isObjectTypeAvailable(cyclingPower)
+            ? readPower(samples.get(id)!)
+            : Promise.resolve(null),
+        );
+      return power.get(id)!;
+    },
+    averageHR(id: string) {
+      if (!heart.has(id))
+        heart.set(
+          id,
+          (async () => {
+            try {
+              const stats = await samples
+                .get(id)!
+                .getStatistic(heartRate, "count/min");
+              return bpm(stats?.averageQuantity?.quantity);
+            } catch {
+              return null;
+            }
+          })(),
+        );
+      return heart.get(id)!;
+    },
+  };
 }
