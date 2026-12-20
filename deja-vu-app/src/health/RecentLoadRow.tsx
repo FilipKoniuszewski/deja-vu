@@ -5,9 +5,14 @@ import { StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { shiftDay } from "./dayNavigation";
 import { zoneRevision, subscribeZones } from "./zoneStore";
-import { loadBefore, lookback, type RecentLoad } from "./recentLoad";
+import {
+  dailyLoad,
+  type DailyLoad,
+  lookback,
+  type RecentLoad,
+} from "./recentLoad";
 
-type Result = Map<number, RecentLoad> | null;
+type Result = Map<number, DailyLoad> | null;
 export function useRecentLoad(days: readonly { date: number }[]) {
   const revision = useSyncExternalStore(subscribeZones, zoneRevision);
   const [loaded, setLoaded] = useState<{
@@ -28,7 +33,7 @@ export function useRecentLoad(days: readonly { date: number }[]) {
             days,
             revision,
             result: new Map(
-              days.map(({ date }) => [date, loadBefore(date, records)]),
+              days.map(({ date }) => [date, dailyLoad(date, records)]),
             ),
           });
       })
@@ -44,10 +49,13 @@ export function useRecentLoad(days: readonly { date: number }[]) {
 
 export function RecentLoadRow({
   load,
+  reason,
 }: {
+  reason?: string | null;
   load: RecentLoad | null | undefined;
 }) {
   const summary = load === undefined ? null : weeklyLoadText(load);
+  if (summary && !summary.score && reason) summary.detail = reason;
   const [value, unit] = summary?.score?.split(" ") ?? [];
   return (
     <View

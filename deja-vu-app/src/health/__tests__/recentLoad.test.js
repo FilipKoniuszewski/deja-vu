@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { loadBefore } from "../recentLoad";
+import { dailyLoad, loadBefore } from "../recentLoad";
 
 const date = +new Date(2025, 2, 31);
 function workout(days, points = 100, hour = 8) {
@@ -49,4 +49,42 @@ test("missing HR or zones and sessions crossing the cutoff suppress comparisons"
   expect(
     loadBefore(date, [...prior, workout(12, null), workout(1)]).change,
   ).toBeNull();
+});
+
+test("Daily distinguishes missing sport zones from missing heart rate", () => {
+  const missing = { ...workout(1, null), activity: "Running", issue: "zones" };
+  expect(dailyLoad(date, [missing]).note).toBe("Set running zones");
+  expect(dailyLoad(date, [{ ...missing, issue: "coverage" }]).note).toBe(
+    "Limited HR data",
+  );
+  expect(dailyLoad(date, [{ ...missing, issue: "noHR" }]).note).toBe(
+    "No HR data",
+  );
+});
+
+test("Daily plots the same seven local days and points as the total", () => {
+  const run = (days, points) => ({
+    ...workout(days, points),
+    activity: "Running",
+  });
+  const result = dailyLoad(date, [
+    run(8, 999),
+    run(7, 42),
+    run(1, 21),
+    { ...run(1, 60), activity: "Cycling" },
+    run(0, 999),
+  ]);
+  expect(result.load.week.points).toBe(123);
+  expect(result.chart.map((day) => day.map((w) => w.points))).toEqual([
+    [42],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [21, 60],
+  ]);
+  const partial = dailyLoad(date, [run(1, 10), run(2, null)]);
+  expect(partial.note).toBe("1 of 2 workouts");
+  expect(partial.chart).toBeNull();
 });

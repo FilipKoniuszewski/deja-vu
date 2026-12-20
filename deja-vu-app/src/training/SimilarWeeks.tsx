@@ -11,7 +11,7 @@ import { dailyCard } from "../dailyCard";
 import { StoryStep, StoryText } from "../StoryStep";
 import { Chevron } from "../Chevron";
 import { RecentLoadRow } from "../health/RecentLoadRow";
-import { loadBefore, type RecentLoad } from "../health/recentLoad";
+import { loadBefore, type DailyLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
 import { workoutDuration } from "../health/formatWorkout";
 import { similarWeeks, type Weeks, type Week } from "./match";
@@ -44,16 +44,59 @@ const peak = (w: Week) => Math.max(...w.days.map((d) => d.seconds));
 const weekLabel = (n: number) =>
   n === 1 ? "1 week like this one" : n + " weeks like this one";
 
-function Bars({
-  week,
+function Column({
+  groups,
+  height,
   scale,
-  mini = false,
 }: {
-  week: Week;
+  groups: Map<Kind, number>;
+  height: number;
   scale: number;
-  mini?: boolean;
 }) {
-  const height = mini ? 34 : 60;
+  return (
+    <View style={{ height, justifyContent: "flex-end", gap: 1 }}>
+      {!groups.size && (
+        <View
+          style={{ height: 2, borderRadius: 1, backgroundColor: c.steel }}
+        />
+      )}
+      {[...groups].map(([kind, value], i) => (
+        <View
+          key={kind}
+          style={{
+            height: Math.max(3, (value / scale) * height - (i ? 1 : 0)),
+            backgroundColor: sportColors[kind],
+            borderRadius: 3,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+function LoadBars({ chart }: { chart: NonNullable<DailyLoad["chart"]> }) {
+  const scale = Math.max(
+    ...chart.map((day) => day.reduce((sum, w) => sum + w.points, 0)),
+  );
+  return (
+    <View style={{ width: 84, flexDirection: "row", gap: 4 }}>
+      {chart.map((day, i) => {
+        const groups = new Map<Kind, number>();
+        for (const w of day) {
+          const kind = sport(w.activity);
+          groups.set(kind, (groups.get(kind) ?? 0) + w.points);
+        }
+        return (
+          <View key={i} style={{ flex: 1 }}>
+            <Column groups={groups} height={36} scale={scale} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Bars({ week, scale }: { week: Week; scale: number }) {
   const key = new Map<Kind, number>();
   const columns = week.days.map((day) => {
     const groups = new Map<Kind, number>();
@@ -64,28 +107,10 @@ function Bars({
     }
     return (
       <View key={day.date} style={{ flex: 1, gap: 4 }}>
-        <View style={{ height, justifyContent: "flex-end", gap: 1 }}>
-          {!groups.size && (
-            <View
-              style={{ height: 2, borderRadius: 1, backgroundColor: c.steel }}
-            />
-          )}
-          {[...groups].map(([kind, seconds]) => (
-            <View
-              key={kind}
-              style={{
-                height: Math.max(3, (seconds / scale) * height - 1),
-                backgroundColor: sportColors[kind],
-                borderRadius: 3,
-              }}
-            />
-          ))}
-        </View>
-        {!mini && (
-          <Text style={{ textAlign: "center", fontSize: 11, color: c.muted }}>
-            {dayLetter.format(day.date)}
-          </Text>
-        )}
+        <Column groups={groups} height={60} scale={scale} />
+        <Text style={{ textAlign: "center", fontSize: 11, color: c.muted }}>
+          {dayLetter.format(day.date)}
+        </Text>
       </View>
     );
   });
@@ -93,7 +118,7 @@ function Bars({
     <View style={{ gap: 7 }}>
       <View
         style={{ flexDirection: "row", gap: 4 }}
-        accessible={!mini}
+        accessible
         accessibilityLabel={week.days
           .map(
             (d) =>
@@ -105,32 +130,30 @@ function Bars({
       >
         {columns}
       </View>
-      {!mini && (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            columnGap: 14,
-            rowGap: 4,
-          }}
-        >
-          {[...key].map(([kind, seconds]) => (
-            <View key={kind} style={styles.inline}>
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  backgroundColor: sportColors[kind],
-                  borderRadius: 2,
-                }}
-              />
-              <Text style={s.caption}>
-                {kind} {duration(seconds)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          columnGap: 14,
+          rowGap: 4,
+        }}
+      >
+        {[...key].map(([kind, seconds]) => (
+          <View key={kind} style={styles.inline}>
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                backgroundColor: sportColors[kind],
+                borderRadius: 2,
+              }}
+            />
+            <Text style={s.caption}>
+              {kind} {duration(seconds)}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -287,11 +310,11 @@ function WeekStory({ weeks }: { weeks: Weeks }) {
 }
 
 export function WeekEntry({
-  load,
+  daily,
   index,
   day,
 }: {
-  load: RecentLoad | null | undefined;
+  daily: DailyLoad | null | undefined;
   index: Index | null | undefined;
   day: number;
 }) {
@@ -301,32 +324,51 @@ export function WeekEntry({
     [day, index],
   );
   const { width, fontScale } = useWindowDimensions();
-  if (!weeks || !weeks.current.complete || weeks.current.active < 2)
-    return <RecentLoadRow load={load} />;
-  const current = weeks.current;
+  if (
+    !weeks ||
+    !weeks.current.complete ||
+    weeks.current.active < 2 ||
+    daily === undefined
+  )
+    return (
+      <RecentLoadRow
+        load={daily === null ? null : daily?.load}
+        reason={daily?.note}
+      />
+    );
+  const points = daily?.load.week.points;
+  const count = weeks.matches.length;
+  const link = count
+    ? `${count} ${count === 1 ? "week" : "weeks"} like last week`
+    : "Explore last week";
   return (
     <>
-      <RecentLoadRow load={load} />
       <Pressable
         accessibilityRole="button"
         accessibilityHint="Opens similar weeks"
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.entry, pressed && { opacity: 0.7 }]}
+        style={({ pressed }) => [styles.entry, pressed && { opacity: 0.65 }]}
       >
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flexShrink: 1, gap: 2 }}>
+          <View style={styles.entryHead}>
+            <Text style={styles.loadLabel}>Load · 7 days</Text>
+            {points != null && (
+              <Text style={styles.load}>
+                {Math.round(points).toLocaleString("en-GB")}
+                <Text style={styles.unit}> pts</Text>
+              </Text>
+            )}
+            {(!daily || daily.note) && (
+              <Text style={styles.unit}>{daily?.note ?? "Unavailable"}</Text>
+            )}
+          </View>
           <View style={styles.inline}>
-            <Text style={styles.link}>Similar weeks</Text>
+            <Text style={styles.link}>{link}</Text>
             <Chevron direction="right" color={c.fitness} />
           </View>
-          <Text style={s.caption}>{span(current)}</Text>
         </View>
-        {width >= 350 && fontScale <= 1.2 && (
-          <View style={{ width: 84, gap: 2 }}>
-            <Bars mini week={current} scale={peak(current)} />
-            <Text style={{ color: c.muted, fontSize: 11, textAlign: "center" }}>
-              Daily time
-            </Text>
-          </View>
+        {daily?.chart && (width - 84) / fontScale >= 285 && (
+          <LoadBars chart={daily.chart} />
         )}
       </Pressable>
       {open && (
@@ -343,9 +385,31 @@ const styles = StyleSheet.create({
   entry: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
-    minHeight: 48,
     paddingHorizontal: 4,
+    minHeight: 48,
   },
-  link: { fontSize: 14, color: c.fitness, fontWeight: "600", flexShrink: 1 },
+  // Label and value wrap as whole units on narrow screens.
+  entryHead: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: 8,
+  },
+  loadLabel: { color: c.muted, fontSize: 13, fontWeight: "600" },
+  load: {
+    color: c.text,
+    fontSize: 17,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  unit: { color: c.muted, fontSize: 12, fontWeight: "600" },
+  link: {
+    flexShrink: 1,
+    color: c.fitness,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+  },
 });

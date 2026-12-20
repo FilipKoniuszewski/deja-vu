@@ -13,7 +13,7 @@ import { SimilarWorkouts } from "../training/SimilarWorkouts";
 import { useTrainingIndex } from "../training/shared";
 import type { Index } from "../training/readTraining";
 import { useRecentLoad } from "./RecentLoadRow";
-import type { RecentLoad } from "./recentLoad";
+import type { DailyLoad } from "./recentLoad";
 import { baselineDays } from "./baseline";
 import { overviewComparison } from "./overview";
 import type { TrendDay } from "./trends";
@@ -486,7 +486,7 @@ function DayPager({
               index={current === i ? training : undefined}
               active={current === i}
               day={day}
-              load={loads === null ? null : loads?.get(day.date)}
+              daily={loads === null ? null : loads?.get(day.date)}
               busy={busy}
               next={
                 shiftDay(day.date, 1) > loadedUntil
@@ -773,7 +773,7 @@ const DayRow = memo(function DayRow({
   index,
   active,
   day,
-  load,
+  daily,
   busy,
   next,
   onToday,
@@ -782,12 +782,13 @@ const DayRow = memo(function DayRow({
   index: Index | null | undefined;
   active: boolean;
   day: Day;
-  load: RecentLoad | null | undefined;
+  daily: DailyLoad | null | undefined;
   busy: boolean;
   next: TrendDay | null | undefined;
   onToday: () => void;
   onCalendar: (date: number) => void;
 }) {
+  const load = daily === null ? null : daily?.load;
   const checkIn = useMorningCheckIn(day.date);
   const zones = useDayZones(day.date, active, day.workouts);
   const today = !checkIn.history;
@@ -802,7 +803,7 @@ const DayRow = memo(function DayRow({
         onToday={onToday}
       />
       <DayMetrics day={day} />
-      <WeekEntry load={load} day={day.date} index={index} />
+      <WeekEntry daily={daily} day={day.date} index={index} />
       {today ? (
         <>
           <SimilarMornings
