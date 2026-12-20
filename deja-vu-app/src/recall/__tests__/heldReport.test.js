@@ -6,6 +6,7 @@ import {
   holdAnswer,
   holdLook,
   shownView,
+  showReportAction,
 } from "../heldReport";
 
 const key = { date: 1, access: "0:0", checkIn: 0 };
@@ -70,4 +71,12 @@ test("the wait shows only while a first report can be written, and not for long"
   expect(announced(loading, found)).toEqual(loading);
   expect(announced(loading, undefined)).toEqual(loading);
   expect(announced(report, none)).toEqual(report);
+});
+
+test("Dev can request another report after an automatic limit or a ready report", () => {
+  for (const status of ["limit", "ready"]) {
+    expect(showReportAction(status, true)).toBe(true);
+    expect(showReportAction(status, false)).toBe(false);
+  }
+  expect(showReportAction("changed", false)).toBe(true);
 });

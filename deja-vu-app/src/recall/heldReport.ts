@@ -96,3 +96,9 @@ export function awaitingReport(
     (!preview || !!matchCount(preview.headline))
   );
 }
+
+// Automatic and manual requests have separate server quotas. In Dev, keep
+// manual testing available even after another client used the automatic slot.
+export function showReportAction(status: ReportView["status"], dev: boolean) {
+  return dev || (status !== "ready" && status !== "limit");
+}

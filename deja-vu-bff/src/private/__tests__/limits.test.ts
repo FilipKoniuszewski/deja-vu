@@ -123,3 +123,27 @@ test("unlimited manual updates retain the automatic limit, deduplication and mon
     store.close();
   }
 });
+
+test("the test host can lift both daily quotas without lifting the monthly budget", () => {
+  const limits = reportLimits({
+    REPORT_DAILY_AUTO: "unlimited",
+    REPORT_DAILY_MANUAL: "unlimited",
+    REPORT_MONTHLY_USD: "0.0000003",
+  });
+  const now = Date.now();
+  const day = localDay(new Date(now));
+  const store = openStore(":memory:", () => now);
+  try {
+    const run = (id: string) =>
+      store.reserve({ id, day, mode: "automatic" }, limits, 100);
+    expect(defaults.automatic).toBe(1);
+    expect(run("first")).toBeObject();
+    expect(run("second")).toBeObject();
+    expect(run("second")).toBe("duplicate");
+    expect(run("third")).toBeObject();
+    expect(run("fourth")).toBe("budget");
+    expect(() => reportLimits({ REPORT_MONTHLY_USD: "unlimited" })).toThrow();
+  } finally {
+    store.close();
+  }
+});

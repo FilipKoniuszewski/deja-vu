@@ -27,9 +27,16 @@ import {
   type ReportTool,
 } from "./ReportTools";
 import { signedPercent } from "./baselineContext";
-import { awaitingReport, matchCount, type DailyReport } from "./heldReport";
+import {
+  awaitingReport,
+  matchCount,
+  showReportAction,
+  type DailyReport,
+} from "./heldReport";
 import type { DailyPreview } from "./dailyReport";
 import { useReportMotion } from "./ReportControls";
+
+const dev = typeof __DEV__ !== "undefined" && __DEV__;
 
 const sectionColors: Record<string, string> = {
   Training: c.accentText,
@@ -252,7 +259,7 @@ export function DailySummary({
         disclose(!expanded);
       },
     });
-  if (ai && !awaiting && ai.status !== "ready" && ai.status !== "limit") {
+  if (ai && !awaiting && showReportAction(ai.status, dev)) {
     const spoken = ai.text ? "Update AI report" : "Generate AI report";
     tools.push({
       id: "ai",
@@ -276,7 +283,9 @@ export function DailySummary({
       rejected: ai.text
         ? "Couldn’t verify an update."
         : "Couldn’t verify an AI report.",
-      limit: "AI report limit reached.",
+      limit: dev
+        ? "Last request reached a limit. You can try manually."
+        : "AI report limit reached.",
     }[ai.status];
   const notes = [
     checkIn?.error,

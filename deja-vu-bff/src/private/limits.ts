@@ -22,12 +22,12 @@ export function reportLimits(env: Record<string, string | undefined>): Limits {
       throw Error("Invalid " + key);
     return scaled;
   }
+  function daily(key: string, fallback: number) {
+    return env[key] === "unlimited" ? Infinity : read(key, fallback);
+  }
   return {
-    automatic: read("REPORT_DAILY_AUTO", 1),
-    manual:
-      env.REPORT_DAILY_MANUAL === "unlimited"
-        ? Infinity
-        : read("REPORT_DAILY_MANUAL", 4),
+    automatic: daily("REPORT_DAILY_AUTO", 1),
+    manual: daily("REPORT_DAILY_MANUAL", 4),
     monthlyNanoUsd: read("REPORT_MONTHLY_USD", 5, 1e9),
   };
 }

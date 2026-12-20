@@ -500,3 +500,18 @@ test("Daily reopens the exact local date index without sending it or recalculati
     db.close();
   }
 });
+
+test("a capped automatic attempt permits repeated explicit updates without automatic retries", async () => {
+  const { run, calls, config } = await setup();
+  config.status = 429;
+  expect((await run()).status).toBe("limit");
+  expect((await run()).status).toBe("limit");
+  config.status = 200;
+  for (let i = 0; i < 6; i++)
+    expect((await run({ mode: "manual" })).text).toBe(shown);
+  expect((await run()).text).toBe(shown);
+  expect(calls.map((c) => c.payload.mode)).toEqual([
+    "automatic",
+    ...Array(6).fill("manual"),
+  ]);
+});
