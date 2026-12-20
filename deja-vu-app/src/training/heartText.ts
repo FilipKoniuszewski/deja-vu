@@ -37,8 +37,8 @@ export function withHeart(matches: Measured[]) {
     .sort((a, b) => a.start - b.start);
 }
 
-// Describes where this workout's average HR sits among earlier ones, without
-// reading anything into why. Figures to emphasise sit between *asterisks*.
+// Describes where this workout's average HR sits among the shown matches only,
+// without reading anything into why. Figures to emphasise sit between *asterisks*.
 export function heartText(current: Rated, earlier: Rated[], total: number) {
   const hr = current.averageHR;
   const values = earlier.map((w) => w.averageHR);
@@ -55,9 +55,9 @@ export function heartText(current: Rated, earlier: Rated[], total: number) {
       : low === high && hr === low
         ? `Same average HR as all ${values.length} earlier ${plural}, *${hr} bpm*.`
         : hr < low
-          ? `Your lowest average HR ${at}, down from *${values[0]} bpm* in ${(recent ? month : monthYear).format(first)}.`
+          ? `Lowest average HR of these ${values.length + 1} ${plural} ${at}, down from *${values[0]} bpm* in ${(recent ? month : monthYear).format(first)}.`
           : hr > high
-            ? `Your highest average HR ${at}. Earlier ${plural} ranged ${range}.`
+            ? `Highest average HR of these ${values.length + 1} ${plural} ${at}. Earlier ${plural} ranged ${range}.`
             : `Within the range of earlier ${plural} ${at}, ${range}.`;
   return earlier.length < total
     ? `${text} Heart rate recorded for ${earlier.length} of ${total}.`

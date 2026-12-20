@@ -30,10 +30,10 @@ test("keeps only earlier workouts with heart rate, oldest first", () => {
 
 test("places this workout among earlier ones without explaining why", () => {
   expect(heartText(today, history([158, 152, 153]), 3)).toBe(
-    "Your lowest average HR at similar pace, down from *158 bpm* in February.",
+    "Lowest average HR of these 4 runs at similar pace, down from *158 bpm* in February.",
   );
   expect(heartText({ ...today, averageHR: 160 }, history([150, 147]), 2)).toBe(
-    "Your highest average HR at similar pace. Earlier runs ranged *147–150 bpm*.",
+    "Highest average HR of these 3 runs at similar pace. Earlier runs ranged *147–150 bpm*.",
   );
   expect(heartText(today, history([150, 146]), 2)).toBe(
     "Within the range of earlier runs at similar pace, *146–150 bpm*.",
@@ -55,7 +55,7 @@ test("names the year for older matches and counts missing heart rate", () => {
   expect(
     heartText(today, [run(at(2025, 11, 20), 158), ...history([152])], 4),
   ).toBe(
-    "Your lowest average HR at similar pace, down from *158 bpm* in November 2025. Heart rate recorded for 2 of 4.",
+    "Lowest average HR of these 3 runs at similar pace, down from *158 bpm* in November 2025. Heart rate recorded for 2 of 4.",
   );
   const ride = run(at(2026, 6, 11), 140, {
     sport: 13,
@@ -64,6 +64,6 @@ test("names the year for older matches and counts missing heart rate", () => {
     watts: 210,
   });
   expect(heartText(ride, history([142, 141]), 2)).toBe(
-    "Your lowest average HR at similar power, down from *142 bpm* in February.",
+    "Lowest average HR of these 3 rides at similar power, down from *142 bpm* in February.",
   );
 });
