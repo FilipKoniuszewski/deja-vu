@@ -1,0 +1,118 @@
+name: Deploy – Backend
+run-name: Backend · ${{ inputs.target }} · ${{ inputs.commit }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA from a successful CI – Backend run on main
+        type: string
+        required: true
+      target:
+        description: Destination (preview only verifies the published image)
+        type: choice
+        options: [preview, staging, production]
+        default: preview
+        required: true
+      notes:
+        description: Release notes or reason for rollback
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+    outputs:
+      image: ${{ steps.check.outputs.image }}
+    steps:
+      - name: Verify the selected main build and pull by digest
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.commit }}
+          TARGET: ${{ inputs.target }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          [[ $GITHUB_REF == refs/heads/main && $SHA =~ ^[a-f0-9]{40}$ ]]
+          [[ $TARGET =~ ^(preview|staging|production)$ && $NOTES =~ [^[:space:]] ]]
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/backend.yml/runs?branch=main&head_sha=$SHA&status=success")
+          build=$(jq -er --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY" '
+            first(.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and
+              .head_repository.full_name == $repo and .conclusion == "success" and
+              (.event == "push" or .event == "workflow_dispatch")))' <<< "$runs") || {
+            echo "::error::No successful main backend build for this commit."
+            exit 1
+          }
+          run=$(jq -r .id <<< "$build")
+          attempt=$(jq -r .run_attempt <<< "$build")
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "backend-$attempt" -D "$RUNNER_TEMP/release"
+          digest=$(cat "$RUNNER_TEMP/release/digest.txt")
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-bff@$digest"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker pull "$image"
+          test "$(docker inspect --format '{{.Architecture}}' "$image")" = arm64
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          {
+            echo "### $TARGET · [CI build $run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)"
+            echo "Commit \`$SHA\`"
+            echo
+            echo "Image \`$image\`"
+            echo
+            printf '%s\n' "$NOTES" | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: resolve
+    if: inputs.target != 'preview' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: backend-deploy-${{ inputs.target }}
+      cancel-in-progress: false
+    environment: ${{ inputs.target }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      packages: read
+      id-token: write
+    steps:
+      - name: Require an explicitly configured destination
+        env:
+          TARGET: ${{ inputs.target }}
+          ENABLED: ${{ vars.OCI_DEPLOY_ENABLED }}
+          HOST: ${{ vars.OCI_DEPLOY_HOST }}
+        run: |
+          [[ $ENABLED == "$TARGET" && $HOST =~ ^[a-z0-9-]+[.][a-z0-9-]+[.]ts[.]net$ ]] || {
+            echo "::error::Configure this deployment environment before releasing."
+            exit 1
+          }
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:dejavu-${{ inputs.target }}
+      - name: Roll out the exact verified image via Tailscale SSH
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+          IMAGE: ${{ needs.resolve.outputs.image }}
+          HOST: ${{ vars.OCI_DEPLOY_HOST }}
+          SHA: ${{ inputs.commit }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker pull "$IMAGE"
+          docker tag "$IMAGE" "deja-vu-private:$SHA"
+          docker save "deja-vu-private:$SHA" | tailscale ssh "deploy@$HOST" \
+            "COMPOSE_PROJECT_NAME=dejavu-$TARGET DEJAVU_TLS_DIR=/opt/deja-vu/$TARGET-tls /opt/deja-vu/$TARGET/deploy/rollout.sh $SHA"
