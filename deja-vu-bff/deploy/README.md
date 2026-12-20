@@ -2,11 +2,13 @@
 
 Run `./deploy/check.sh` from the BFF directory with Bun and OpenSSL. It builds only the private server, starts it on a temporary loopback port and checks TLS, token enforcement and reopening a disposable SQLite database.
 
+Run `./deploy/package.sh` on the Mac to print the path to a staging archive. It contains only committed build inputs and the preflight scripts. Extract it into an empty directory on the VM. Set `RELEASE_TAG` to the short commit hash in the archive name.
+
 For a **fresh Linux staging host** with Docker Compose, use a dedicated directory outside the checkout for the loopback certificate. Use a current Docker Engine (28 or later). Keep the firewall closed to public inbound connections on port 3443. These commands create test credentials only. Never copy the Mac environment files.
 
 ```sh
 export DEJAVU_TLS_DIR=/opt/deja-vu/staging-tls
-export RELEASE_TAG=$(git rev-parse --short HEAD)
+export RELEASE_TAG=${RELEASE_TAG:-$(git rev-parse --short HEAD)}
 docker compose --env-file /dev/null build
 uid=$(docker run --rm --entrypoint id "deja-vu-private:$RELEASE_TAG" -u)
 sudo install -d -o "$uid" -m 700 "$DEJAVU_TLS_DIR"
