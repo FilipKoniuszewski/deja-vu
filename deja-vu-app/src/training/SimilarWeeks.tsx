@@ -74,13 +74,34 @@ function Column({
   );
 }
 
-function LoadBars({ chart }: { chart: NonNullable<DailyLoad["chart"]> }) {
+function LoadBars({ chart }: { chart: DailyLoad["chart"] }) {
   const scale = Math.max(
-    ...chart.map((day) => day.reduce((sum, w) => sum + w.points, 0)),
+    ...chart.map((day) => day?.reduce((sum, w) => sum + w.points, 0) ?? 0),
   );
   return (
     <View style={{ width: 84, flexDirection: "row", gap: 4 }}>
       {chart.map((day, i) => {
+        if (!day)
+          return (
+            <View
+              key={i}
+              style={{
+                flex: 1,
+                justifyContent: "flex-end",
+                alignItems: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 4,
+                  borderWidth: 1,
+                  borderColor: c.muted,
+                }}
+              />
+            </View>
+          );
         const groups = new Map<Kind, number>();
         for (const w of day) {
           const kind = sport(w.activity);
@@ -330,17 +351,10 @@ export function WeekEntry({
     weeks.current.active < 2 ||
     daily === undefined
   )
-    return (
-      <RecentLoadRow
-        load={daily === null ? null : daily?.load}
-        reason={daily?.note}
-      />
-    );
-  const points = daily?.load.week.points;
+    return <RecentLoadRow load={daily === null ? null : daily?.load} />;
+  const week = daily?.load.week;
   const count = weeks.matches.length;
-  const link = count
-    ? `${count} ${count === 1 ? "week" : "weeks"} like last week`
-    : "Explore last week";
+  const link = count ? weekLabel(count) : "Explore last week";
   return (
     <>
       <Pressable
@@ -352,15 +366,20 @@ export function WeekEntry({
         <View style={{ flexShrink: 1, gap: 2 }}>
           <View style={styles.entryHead}>
             <Text style={styles.loadLabel}>Load · 7 days</Text>
-            {points != null && (
-              <Text style={styles.load}>
-                {Math.round(points).toLocaleString("en-GB")}
-                <Text style={styles.unit}> pts</Text>
+            <Text style={styles.load}>
+              {daily?.score ?? "—"}
+              <Text style={styles.unit}> pts</Text>
+            </Text>
+            {week?.measured && (!week.complete || week.estimated) ? (
+              <Text style={styles.unit}>
+                {[
+                  !week.complete && `${week.measured}/${week.sessions}`,
+                  week.estimated && "Estimated",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </Text>
-            )}
-            {(!daily || daily.note) && (
-              <Text style={styles.unit}>{daily?.note ?? "Unavailable"}</Text>
-            )}
+            ) : null}
           </View>
           <View style={styles.inline}>
             <Text style={styles.link}>{link}</Text>

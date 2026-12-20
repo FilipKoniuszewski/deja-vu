@@ -11,6 +11,18 @@ export type LoadRecord = {
 };
 export const lookback = 35;
 
+function hasPoints(
+  w: LoadRecord,
+  date: number,
+): w is LoadRecord & { points: number } {
+  return (
+    w.end <= date &&
+    w.points !== null &&
+    Number.isFinite(w.points) &&
+    w.points > 0
+  );
+}
+
 export function loadBefore(date: number, records: LoadRecord[]) {
   function window(from: number, to: number) {
     const start = shiftDay(date, -from);
@@ -22,13 +34,7 @@ export function loadBefore(date: number, records: LoadRecord[]) {
     for (const workout of records) {
       if (workout.start < start || workout.start >= end) continue;
       sessions++;
-      if (
-        workout.end > date ||
-        workout.points === null ||
-        !Number.isFinite(workout.points) ||
-        workout.points <= 0
-      )
-        continue;
+      if (!hasPoints(workout, date)) continue;
       measured++;
       if (workout.estimated) estimated = true;
       total += workout.points;
@@ -59,48 +65,26 @@ export function loadBefore(date: number, records: LoadRecord[]) {
 
 export type RecentLoad = ReturnType<typeof loadBefore>;
 
-type DisplayRecord = LoadRecord & {
-  activity: string;
-  issue?: import("./workouts").MissingIntensity;
-};
-
-// Keep presentation data local to Daily. Recall still receives only the totals.
-export function dailyLoad(date: number, records: DisplayRecord[]) {
+// Keep the chart local to Daily. Recall still receives only the totals.
+export function dailyLoad(
+  date: number,
+  records: (LoadRecord & { activity: string })[],
+) {
   const load = loadBefore(date, records);
-  const { week } = load;
+  const { points } = load.week;
+  const score =
+    points === null ? "—" : Math.round(points).toLocaleString("en-GB");
   const start = shiftDay(date, -7);
   const recent = records.filter((w) => w.start >= start && w.start < date);
-  const chart = week.complete
-    ? Array.from({ length: 7 }, (_, i) => {
-        const day = shiftDay(start, i);
-        return recent.flatMap((w) =>
-          shiftDay(w.start, 0) === day && w.points !== null
-            ? [{ activity: w.activity, points: w.points }]
-            : [],
-        );
-      })
-    : null;
-
-  function note() {
-    if (!week.sessions) return "No workouts";
-    if (week.complete) return week.estimated ? "Estimated" : null;
-    if (week.measured)
-      return `${week.measured} of ${week.sessions} workouts${week.estimated ? " · Estimated" : ""}`;
-    const zones = recent.filter((w) => w.issue === "zones");
-    if (zones.length) {
-      const sports = new Set(zones.map((w) => w.activity));
-      return sports.size === 1
-        ? "Set " + zones[0].activity.toLowerCase() + " zones"
-        : "Set HR zones";
-    }
-    const issues = new Set(recent.map((w) => w.issue));
-    if (issues.has("settings")) return "Can’t read zones";
-    if (issues.has("heartRead")) return "Can’t read HR";
-    if (issues.has("coverage") || issues.has("intervals"))
-      return "Limited HR data";
-    if (issues.has("noHR")) return "No HR data";
-    return "Unavailable";
-  }
-  return { load, chart, note: note() };
+  const chart = Array.from({ length: 7 }, (_, i) => {
+    const day = shiftDay(start, i);
+    const sessions = recent.filter((w) => shiftDay(w.start, 0) === day);
+    const measured = sessions.flatMap((w) =>
+      hasPoints(w, date) ? [{ activity: w.activity, points: w.points }] : [],
+    );
+    // null means no score for a recorded workout. [] means no workouts.
+    return sessions.length && !measured.length ? null : measured;
+  });
+  return { load, chart, score };
 }
 export type DailyLoad = ReturnType<typeof dailyLoad>;

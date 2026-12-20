@@ -51,17 +51,6 @@ test("missing HR or zones and sessions crossing the cutoff suppress comparisons"
   ).toBeNull();
 });
 
-test("Daily distinguishes missing sport zones from missing heart rate", () => {
-  const missing = { ...workout(1, null), activity: "Running", issue: "zones" };
-  expect(dailyLoad(date, [missing]).note).toBe("Set running zones");
-  expect(dailyLoad(date, [{ ...missing, issue: "coverage" }]).note).toBe(
-    "Limited HR data",
-  );
-  expect(dailyLoad(date, [{ ...missing, issue: "noHR" }]).note).toBe(
-    "No HR data",
-  );
-});
-
 test("Daily plots the same seven local days and points as the total", () => {
   const run = (days, points) => ({
     ...workout(days, points),
@@ -85,6 +74,23 @@ test("Daily plots the same seven local days and points as the total", () => {
     [21, 60],
   ]);
   const partial = dailyLoad(date, [run(1, 10), run(2, null)]);
-  expect(partial.note).toBe("1 of 2 workouts");
-  expect(partial.chart).toBeNull();
+  expect(partial.score).toBe("10");
+  expect(partial.chart[5]).toBeNull();
+  expect(partial.chart[6][0].points).toBe(10);
+});
+
+test("Daily keeps points distinct from missing readings and days without workouts", () => {
+  const run = (days) => ({
+    ...workout(days, null),
+    activity: "Running",
+    issue: "zones",
+  });
+  const result = dailyLoad(date, [run(7), run(1), run(1), run(8), run(0)]);
+  expect(result.score).toBe("—");
+  expect(result.chart).toEqual([null, [], [], [], [], [], null]);
+  const scored = dailyLoad(date, [
+    { ...run(1), points: 1000.4 },
+    { ...run(1), points: 380.4 },
+  ]);
+  expect(scored.score).toBe("1,381");
 });

@@ -49,14 +49,12 @@ export function useRecentLoad(days: readonly { date: number }[]) {
 
 export function RecentLoadRow({
   load,
-  reason,
 }: {
-  reason?: string | null;
   load: RecentLoad | null | undefined;
 }) {
   const summary = load === undefined ? null : weeklyLoadText(load);
-  if (summary && !summary.score && reason) summary.detail = reason;
-  const [value, unit] = summary?.score?.split(" ") ?? [];
+  const [value, unit] =
+    summary?.score?.split(" ") ?? (summary ? ["—", "pts"] : []);
   return (
     <View
       style={s.row}
@@ -90,7 +88,7 @@ export function RecentLoadRow({
             {null}
           </Skeleton>
         </View>
-      ) : summary.detail ? (
+      ) : summary.score && summary.detail ? (
         <Text style={s.detail}>{summary.detail}</Text>
       ) : null}
     </View>
