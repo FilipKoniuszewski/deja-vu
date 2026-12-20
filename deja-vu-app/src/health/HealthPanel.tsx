@@ -8,7 +8,11 @@ import {
 } from "./dailyStartup";
 import { useReducedMotion } from "../useReducedMotion";
 import { useToday } from "../useToday";
-import { RecentLoadRow, useRecentLoad } from "./RecentLoadRow";
+import { WeekEntry } from "../training/SimilarWeeks";
+import { SimilarWorkouts } from "../training/SimilarWorkouts";
+import { useTrainingIndex } from "../training/shared";
+import type { Index } from "../training/readTraining";
+import { useRecentLoad } from "./RecentLoadRow";
 import type { RecentLoad } from "./recentLoad";
 import { baselineDays } from "./baseline";
 import { overviewComparison } from "./overview";
@@ -101,10 +105,12 @@ function useDayZones(date: number, active: boolean, sessions: Day["workouts"]) {
 }
 
 function Workouts({
+  index,
   sessions,
   heading,
   zones,
 }: {
+  index: Index | null | undefined;
   sessions: Day["workouts"];
   heading?: string | null;
   zones?: Map<string, number[]>;
@@ -115,6 +121,7 @@ function Workouts({
         <>
           <ZoneBar totals={zones?.get(item.id)} />
           <WorkoutHeart session={item} />
+          <SimilarWorkouts item={item} today={sessions!} index={index} />
           <WorkoutCheckIn session={item} />
         </>
       )}
@@ -322,6 +329,7 @@ function DayPager({
   leading: React.ReactNode;
   trailing: React.ReactNode;
 }) {
+  const training = useTrainingIndex(days);
   const pager = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const initialOffset = useRef({ x: current * width, y: 0 }).current;
   // react-native-web ignores contentOffset, so Storybook pages start on the selected day.
@@ -475,6 +483,7 @@ function DayPager({
             }}
           >
             <DayRow
+              index={current === i ? training : undefined}
               active={current === i}
               day={day}
               load={loads === null ? null : loads?.get(day.date)}
@@ -761,6 +770,7 @@ export function ReadHealthButton({
 }
 
 const DayRow = memo(function DayRow({
+  index,
   active,
   day,
   load,
@@ -769,6 +779,7 @@ const DayRow = memo(function DayRow({
   onToday,
   onCalendar,
 }: {
+  index: Index | null | undefined;
   active: boolean;
   day: Day;
   load: RecentLoad | null | undefined;
@@ -791,7 +802,7 @@ const DayRow = memo(function DayRow({
         onToday={onToday}
       />
       <DayMetrics day={day} />
-      <RecentLoadRow load={load} />
+      <WeekEntry load={load} day={day.date} index={index} />
       {today ? (
         <>
           <SimilarMornings
@@ -801,6 +812,7 @@ const DayRow = memo(function DayRow({
             checkIn={checkIn}
           />
           <Workouts
+            index={index}
             sessions={day.workouts}
             zones={zones}
             heading={
@@ -818,7 +830,12 @@ const DayRow = memo(function DayRow({
             next={next}
             action={<SimilarMornings day={day} load={load} active={active} />}
             details={
-              <Workouts sessions={day.workouts} heading={null} zones={zones} />
+              <Workouts
+                index={index}
+                sessions={day.workouts}
+                heading={null}
+                zones={zones}
+              />
             }
           />
         </>

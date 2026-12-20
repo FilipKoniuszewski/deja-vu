@@ -1,10 +1,13 @@
-# Déjà Vu handoff · 19 December 2026
+# Déjà Vu handoff · 20 December 2026
 
 ## Start here
 
 - Follow the **local** [AGENTS.md](../../AGENTS.md). Discuss the project in Polish. Keep code, copy and docs in English.
 - Scope is closed through v7.5. Read the [v7 review](../plan/roadmap.md#v7-milestone-review) for coverage and device gaps.
-- **Next proposal** · [v8](../plan/master-plan.md#versions) starts with similar workouts. Agree on the first comparison before extending the report or AI scope.
+- **v8 in progress** · [Training comparisons](../../deja-vu-app/src/training) are local. Daily → Load or Time opens Similar weeks. The workout card → Compare opens Similar workouts. For earlier dates open Workout details first. No AI payload or HealthKit permission changes.
+- Workout matching uses the previous 365 days, sport, duration, available power, pace or distance and same-day order. Show up to six. Weekly matching compares the previous seven complete calendar days with 51 disjoint weeks by duration, sport mix and daily pattern. Show up to five. Later HRV, energy and feedback never rank matches. Weekly deltas require three or more paired weekdays per metric.
+- Verified with fictional data in the running Storybook, including opening details, expanding weeks and returning to the same scroll position. Next check real HealthKit coverage, thresholds and latency in Déjà Vu Dev. Keep releases manual. Stable iOS already supports OTA and Filip confirmed the first update in Settings. Training comparisons have not been released to production.
+- After device validation, plan a local verifier experiment with fictional examples first. Personal training data needs separate consent. The Oracle server is a separate workstream.
 - After changing the report contract on either side, restart the Mac service: `launchctl kickstart -k gui/$(id -u)/local.dejavu.memory.bff`. An old process returns valid reports that the phone rejects with “Couldn’t verify an update.”
 
 | Step | Scope | Status |
