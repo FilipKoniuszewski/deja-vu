@@ -1,5 +1,5 @@
-name: Deploy backend
-run-name: Deploy backend · ${{ inputs.target }} · ${{ inputs.commit }}
+name: Backend Deploy
+run-name: Backend Deploy · ${{ inputs.target }} · ${{ inputs.commit }}
 
 on:
   workflow_dispatch:
