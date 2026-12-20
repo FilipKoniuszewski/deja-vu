@@ -1,3 +1,4 @@
+import { releaseLabel } from "./releaseLabel";
 import { ReportHistory } from "../history/ReportHistory";
 import { useState } from "react";
 import {
@@ -157,6 +158,7 @@ export function Settings({
                 {row("Mac connection", "Pairing and AI privacy")}
               </View>
             )}
+            <Text style={s.release}>{releaseLabel}</Text>
           </>
         ) : page === "Report history" ? (
           <ReportHistory />
@@ -206,6 +208,7 @@ const s = StyleSheet.create({
   content: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 52, gap: 26 },
   title: { fontSize: 32, fontWeight: "800", letterSpacing: -1, color: c.text },
   group: { gap: 10 },
+  release: { fontSize: 13, textAlign: "center", color: c.muted },
   caption: {
     fontSize: 13,
     fontWeight: "700",
