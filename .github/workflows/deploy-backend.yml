@@ -1,11 +1,11 @@
-name: Deploy – Backend
-run-name: Backend · ${{ inputs.target }} · ${{ inputs.commit }}
+name: Deploy backend
+run-name: Deploy backend · ${{ inputs.target }} · ${{ inputs.commit }}
 
 on:
   workflow_dispatch:
     inputs:
       commit:
-        description: Full commit SHA from a successful CI – Backend run on main
+        description: Full commit SHA from a successful Backend CI run on main
         type: string
         required: true
       target:
