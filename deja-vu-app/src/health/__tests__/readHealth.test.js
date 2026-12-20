@@ -50,6 +50,8 @@ mock.module("@kingstinct/react-native-healthkit", () => ({
 }));
 test("a failed HRV read preserves sleep and resting HR, with read-only permissions", async () => {
   const { readHealth } = await import("../readHealth");
+  requestAuthorization.mockClear();
+  queryQuantitySamples.mockClear();
   const result = await readHealth();
   expect(result.failed).toEqual(["HRV"]);
   expect(result.rows).toHaveLength(7);

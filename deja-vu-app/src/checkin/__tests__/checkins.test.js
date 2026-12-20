@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { complete, decode, localDay, makeEntry, noteLimit } from "../morning";
 import { values, setItemAsync } from "../../__tests__/secureStoreMock";
 const now = new Date(2026, 0, 1, 0, 5);
 const day = "2026-01-01";
 const scores = { energy: 3, motivation: 4, rested: 5, soreness: 1 };
+
+afterEach(() => values.clear());
 
 test("uses local calendar date across midnight", () => {
   expect(localDay(now)).toBe(day);
