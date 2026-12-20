@@ -26,7 +26,7 @@ import {
   toolIcons,
   type ReportTool,
 } from "./ReportTools";
-import { BaselineValues } from "./BaselineComparison";
+import { signedPercent } from "./baselineContext";
 import { awaitingReport, matchCount, type DailyReport } from "./heldReport";
 import type { DailyPreview } from "./dailyReport";
 import { useReportMotion } from "./ReportControls";
@@ -120,6 +120,97 @@ function Awaiting({
   );
 }
 
+const average =
+  "Your average covers the 28 days before each date. Only dates with enough history count";
+
+/** HRV on the matched mornings and the mornings after, as the last step of the local summary. */
+function HrvStep({ preview }: { preview: DailyPreview }) {
+  const [open, setOpen] = useState(false);
+  const animate = useReportMotion();
+  const { averageHrv, baseline, hrvPairCount } = preview;
+  if (!averageHrv) return null;
+  // Percentages lead only when they cover every morning behind the change in ms.
+  const lead = preview.nextVsPrior ? baseline : undefined;
+  const count = hrvPairCount ? ` · ${hrvPairCount} pairs` : "";
+  const label = (lead ? "HRV vs. your average" : "HRV") + count;
+  const values = baseline && {
+    before: signedPercent(baseline.before),
+    after: signedPercent(baseline.after),
+  };
+  const dates = baseline && `Based on ${baseline.count} dates`;
+  const [title, value] = lead
+    ? ["Average change", averageHrv]
+    : ["vs. your average", `${values?.before} → ${values?.after}`];
+  const spoken = [
+    label,
+    lead
+      ? `Similar morning ${values?.before}, next morning ${values?.after}`
+      : `Average change by the next morning ${averageHrv}`,
+    ...(open && values
+      ? [
+          lead
+            ? `Average change ${averageHrv}`
+            : `Compared with your average, similar morning ${values.before}, next morning ${values.after}`,
+          average,
+          dates,
+        ]
+      : []),
+  ].join(". ");
+  return (
+    <Pressable
+      disabled={!baseline}
+      accessibilityRole={baseline ? "button" : "text"}
+      accessibilityState={baseline ? { expanded: open } : undefined}
+      accessibilityLabel={spoken}
+      accessibilityHint={
+        baseline ? "Shows how your HRV was compared" : undefined
+      }
+      onPress={() => {
+        animate();
+        setOpen(!open);
+      }}
+      style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+    >
+      <StoryStep
+        label={label}
+        color={c.easier}
+        last
+        detail={baseline && <Chevron expanded={open} />}
+      >
+        {lead ? (
+          <View style={s.values}>
+            <View>
+              <Text style={s.value}>{values?.before}</Text>
+              <Text style={s.note}>Similar morning</Text>
+            </View>
+            <Text style={[s.value, { color: c.steel }]}>→</Text>
+            <View>
+              <Text style={s.value}>{values?.after}</Text>
+              <Text style={s.note}>Next morning</Text>
+            </View>
+          </View>
+        ) : (
+          <View>
+            <Text style={s.value}>{averageHrv}</Text>
+            <Text style={s.note}>Average change by the next morning</Text>
+          </View>
+        )}
+        {open && baseline && (
+          <View style={{ gap: 8, marginTop: 12 }}>
+            <View style={s.line}>
+              <Text style={s.note}>{title}</Text>
+              <Text style={s.link}>{value}</Text>
+            </View>
+            <Text style={s.note}>
+              {average}. {dates}.
+            </Text>
+          </View>
+        )}
+      </StoryStep>
+    </Pressable>
+  );
+}
+
 /** Daily observations and their coverage. The search and all private data reads stay in SimilarMornings. */
 export function DailySummary({
   preview,
@@ -143,15 +234,6 @@ export function DailySummary({
   const aside = !!ai?.text || awaiting;
   const expanded = aside && disclosed;
   const { context: today, sections } = reportSections(ai?.text ?? "");
-  const [context, showContext] = useState(false);
-  const metric = preview?.nextVsPrior
-    ? "HRV vs. your average"
-    : "Average HRV change";
-  const coverage = preview?.hrvPairCount
-    ? ` · ${preview.hrvPairCount} pairs`
-    : "";
-  const label = metric + coverage;
-  const value = preview?.nextVsPrior ?? preview?.averageHrv;
   const animate = useReportMotion();
   const tools: ReportTool[] = checkIn ? [checkInTool(checkIn)] : [];
   // Hold the local summary's place while mornings are still being compared.
@@ -207,70 +289,21 @@ export function DailySummary({
         <StoryStep
           label="Training"
           color={c.accentText}
-          last={!preview.recovery}
+          last={!preview.recovery && !preview.averageHrv}
         >
           <Text style={s.observation}>{emphasized(preview.training)}</Text>
         </StoryStep>
       )}
       {preview?.recovery && (
-        <StoryStep label="The next morning" color={c.easier} last>
+        <StoryStep
+          label="The next morning"
+          color={c.easier}
+          last={!preview.averageHrv}
+        >
           <Text style={s.observation}>{emphasized(preview.recovery)}</Text>
         </StoryStep>
       )}
-      {preview?.averageHrv && (
-        <>
-          <Pressable
-            style={({ pressed }) => [
-              s.line,
-              s.hrv,
-              local && s.divider,
-              { opacity: pressed ? 0.65 : 1 },
-            ]}
-            disabled={!preview.baseline}
-            accessibilityRole={preview.baseline ? "button" : "text"}
-            accessibilityState={
-              preview.baseline ? { expanded: context } : undefined
-            }
-            accessibilityLabel={
-              preview.nextVsPrior
-                ? "Next morning HRV compared with your previous 28-day average" +
-                  coverage +
-                  ", " +
-                  value
-                : label + " " + value
-            }
-            accessibilityHint={
-              preview.baseline
-                ? "Compare with previous 28-day averages"
-                : undefined
-            }
-            onPress={() => {
-              animate();
-              showContext(!context);
-            }}
-          >
-            <Text style={[s.note, { flexShrink: 1 }]}>{label}</Text>
-            <Text style={s.reportValue}>{value}</Text>
-            {preview.baseline && <Chevron expanded={context} />}
-          </Pressable>
-          {context && preview.baseline && (
-            <View style={{ marginTop: 8 }}>
-              {preview.nextVsPrior && (
-                <View style={[s.line, { marginBottom: 12 }]}>
-                  <Text style={s.note}>Average HRV change</Text>
-                  <Text style={s.link}>{preview.averageHrv}</Text>
-                </View>
-              )}
-              <BaselineValues average={preview.baseline} horizon={1} />
-              <Text style={s.note}>
-                For each date, we compare both mornings with your average over
-                the previous 28 days. Only dates with enough history are
-                included.
-              </Text>
-            </View>
-          )}
-        </>
-      )}
+      {preview && <HrvStep preview={preview} />}
     </View>
   );
   const hasBody = loading || failed || aside || local || !!preview?.averageHrv;
@@ -357,21 +390,19 @@ export function DailySummary({
 }
 
 const s = StyleSheet.create({
-  hrv: { minHeight: 44 },
-  divider: {
-    minHeight: 50,
-    marginTop: 18,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: c.tileEdge,
-  },
   observation: { fontSize: 16, lineHeight: 24, color: c.text },
-  reportValue: {
-    fontSize: 17,
-    fontWeight: "600",
+  values: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    columnGap: 14,
+  },
+  value: {
     color: c.text,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
-    marginLeft: "auto",
   },
   line: {
     flexDirection: "row",

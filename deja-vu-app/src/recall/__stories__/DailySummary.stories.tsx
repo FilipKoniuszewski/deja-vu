@@ -53,6 +53,16 @@ export const MissingWorkoutData: Story = {
   },
 };
 
+/** The 28-day average covers fewer mornings than the change, so the change leads. */
+export const PartialAverage: Story = {
+  args: {
+    preview: {
+      ...Local.args!.preview!,
+      nextVsPrior: undefined,
+    },
+  },
+};
+
 export const Loading: Story = { args: {} };
 
 export const RefreshFailed: Story = {

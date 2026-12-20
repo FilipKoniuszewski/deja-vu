@@ -16,7 +16,7 @@ export function BaselineComparison({
   ) : null;
 }
 
-export function BaselineValues({
+function BaselineValues({
   average,
   horizon,
 }: {
