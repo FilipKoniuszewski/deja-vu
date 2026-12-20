@@ -23,6 +23,24 @@ export function workoutDistance(meters: number) {
     : (meters / 1000).toFixed(2) + " km";
 }
 
+const paced = ["Running", "Swimming", "Walking"];
+/** Time per km, or per 100 m for swims. `null` for other sports or without distance. */
+export function workoutPace(w: {
+  activity: string;
+  seconds: number;
+  meters: number | null;
+}) {
+  if (!paced.includes(w.activity) || !w.meters || w.meters <= 0) return null;
+  const swim = w.activity === "Swimming";
+  const seconds = Math.round((w.seconds * (swim ? 100 : 1000)) / w.meters);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return {
+    value:
+      Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"),
+    per: swim ? "/100 m" : "/km",
+  };
+}
+
 export function workoutDetails(item: Session, includeSource = true) {
   return [
     item.meters != null && workoutDistance(item.meters),

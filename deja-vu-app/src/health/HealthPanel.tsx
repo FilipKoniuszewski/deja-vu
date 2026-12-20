@@ -9,7 +9,6 @@ import {
 import { useReducedMotion } from "../useReducedMotion";
 import { useToday } from "../useToday";
 import { WeekEntry } from "../training/SimilarWeeks";
-import { SimilarWorkouts } from "../training/SimilarWorkouts";
 import { useTrainingIndex } from "../training/shared";
 import type { Index } from "../training/readTraining";
 import { useRecentLoad } from "./RecentLoadRow";
@@ -17,17 +16,14 @@ import type { DailyLoad } from "./recentLoad";
 import { baselineDays } from "./baseline";
 import { overviewComparison } from "./overview";
 import type { TrendDay } from "./trends";
-import { WorkoutHeart } from "../health/WorkoutHeart";
-import { ZoneBar } from "./ZoneDistribution";
 import { subscribeZones, zoneRevision } from "./zoneStore";
 import { DayCalendar, WeekArrow } from "./DateNavigator";
 import { DayStory } from "./DayStory";
 import { Chevron } from "../Chevron";
 
 import { WeeklyTrends } from "./WeeklyTrends";
-import { clock, workoutDuration, workoutDetails } from "./formatWorkout";
 import { SimilarMornings } from "../recall/SimilarMornings";
-import { WorkoutCheckIn } from "../checkin/WorkoutCheckIn";
+import { WorkoutCard } from "./WorkoutCard";
 import { MorningCheckIn, useMorningCheckIn } from "../checkin/MorningCheckIn";
 import {
   monthStart,
@@ -37,6 +33,7 @@ import {
 } from "./dayNavigation";
 import { colors } from "../colors";
 import {
+  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -117,19 +114,20 @@ function Workouts({
 }) {
   return (
     <DayWorkouts sessions={sessions} heading={heading}>
-      {(item) => (
-        <>
-          <ZoneBar totals={zones?.get(item.id)} />
-          <WorkoutHeart session={item} />
-          <SimilarWorkouts item={item} today={sessions!} index={index} />
-          <WorkoutCheckIn session={item} />
-        </>
+      {(item, inset) => (
+        <WorkoutCard
+          session={item}
+          today={sessions!}
+          index={index}
+          totals={zones?.get(item.id)}
+          inset={inset}
+        />
       )}
     </DayWorkouts>
   );
 }
 
-/** Workouts recorded on the selected day. Each session renders its heart rate and check-in below. */
+/** Workouts recorded on the selected day, each rendered as its own card. */
 export function DayWorkouts({
   sessions,
   heading,
@@ -139,7 +137,8 @@ export function DayWorkouts({
   sessions: Session[] | null;
   /** Shown above the list. `null` hides it inside a day story. */
   heading?: string | null;
-  children: (session: Session) => React.ReactNode;
+  /** `inset` is true inside an earlier day's card. */
+  children: (session: Session, inset: boolean) => React.ReactNode;
 }) {
   const count = sessions?.length
     ? sessions.length + (sessions.length === 1 ? " WORKOUT" : " WORKOUTS")
@@ -155,18 +154,7 @@ export function DayWorkouts({
         <Text style={s.note}>{workoutIndicator(sessions?.length).label}</Text>
       )}
       {sessions?.map((item) => (
-        <View key={item.id} style={[s.session, heading === null && s.inset]}>
-          <View style={s.line}>
-            <Text style={s.label}>
-              {clock.format(item.start)} · {item.activity}
-            </Text>
-            <Text style={s.label}>{workoutDuration(item.seconds)}</Text>
-          </View>
-          {(item.meters != null || item.cycling) && (
-            <Text style={s.note}>{workoutDetails(item, false)}</Text>
-          )}
-          {children(item)}
-        </View>
+        <Fragment key={item.id}>{children(item, heading === null)}</Fragment>
       ))}
     </View>
   );
@@ -1086,8 +1074,6 @@ const s = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   storyTraining: { gap: 8 },
-  // Inside the earlier-day card, workouts step up to the panel color.
-  inset: { backgroundColor: colors.panel },
   selectedTab: { backgroundColor: colors.secondaryAction },
   panel: {
     backgroundColor: colors.panel,
@@ -1122,12 +1108,6 @@ const s = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   training: { gap: 10, marginTop: 4 },
-  session: {
-    backgroundColor: colors.background,
-    borderRadius: 14,
-    padding: 14,
-    gap: 5,
-  },
   workoutDots: {
     position: "absolute",
     bottom: 4,

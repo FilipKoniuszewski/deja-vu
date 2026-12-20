@@ -1,32 +1,27 @@
 import { useState, useCallback } from "react";
 import { PixelRatio, Pressable, Text, View, StyleSheet } from "react-native";
 import { colors as c } from "../colors";
-import { dailyCard } from "../dailyCard";
-import { StoryStep } from "../StoryStep";
 import { Chevron } from "../Chevron";
 import { shiftDay } from "../health/dayNavigation";
 import {
   clock,
   workoutDistance,
   workoutDuration,
+  workoutPace,
 } from "../health/formatWorkout";
 import { feedbackText } from "../health/dayText";
-import { heartText, noun, withHeart, type Rated } from "./heartText";
-import { basis, pace, positive, type Measured, type Workout } from "./match";
+import { heartText, noun, sameYear, withHeart, type Rated } from "./heartText";
+import { basis, positive, type Measured, type Workout } from "./match";
 import { matchingWorkouts, workoutContext, type Index } from "./readTraining";
-import { Sheet, date, s, useRead } from "./shared";
+import { date, s, useRead } from "./shared";
 
 function description(w: Measured) {
-  const speed = basis(w) === "pace" ? Math.round(pace(w)!) : null;
+  const speed = basis(w) === "pace" ? workoutPace(w) : null;
   return [
     workoutDuration(w.seconds),
     positive(w.meters) && workoutDistance(w.meters),
     positive(w.watts) && w.watts + " W",
-    speed &&
-      Math.floor(speed / 60) +
-        ":" +
-        String(speed % 60).padStart(2, "0") +
-        (w.activity === "Swimming" ? " /100 m" : " /km"),
+    speed && speed.value + " " + speed.per,
     positive(w.averageHR) && w.averageHR + " bpm avg",
   ]
     .filter(Boolean)
@@ -40,11 +35,16 @@ function criteria(w: Measured) {
     : "Similar duration and " + method;
 }
 
-function countText(w: Workout, count: number) {
+export function countText(w: Workout, count: number) {
   return count + " " + noun(w) + (count === 1 ? "" : "s") + " like this";
 }
 
 const tick = new Intl.DateTimeFormat("en-GB", { month: "short" });
+// Across a year boundary two points can share a month, so name the year.
+const yearTick = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  year: "2-digit",
+});
 /** A polyline drawn with rotated views. */
 function Line({ points }: { points: [number, number][] }) {
   return points.slice(1).map(([x2, y2], i) => {
@@ -88,6 +88,7 @@ function HeartTrail({
       ? trailTop + trailSpan / 2
       : trailTop + trailSpan * (1 - (v - low) / (high - low));
   const last = points.length - 1;
+  const yearly = !sameYear(points[0].start, current.start);
   return (
     <View
       accessible
@@ -135,7 +136,7 @@ function HeartTrail({
                     now && { color: c.text, fontWeight: "700" },
                   ]}
                 >
-                  {now ? "This" : tick.format(w.start)}
+                  {now ? "This" : (yearly ? yearTick : tick).format(w.start)}
                 </Text>
               </View>
             );
@@ -175,7 +176,13 @@ function HeartHistory({
   const hr = current.averageHR;
   const earlier = withHeart(matches);
   if (!positive(hr) || !earlier.length)
-    return <Text style={s.caption}>{criteria(current)}</Text>;
+    return (
+      <Text style={s.caption}>
+        {!positive(hr)
+          ? `No heart rate recorded for this ${noun(current)}.`
+          : `No heart rate recorded for the earlier ${noun(current)}${matches.length === 1 ? "" : "s"}.`}
+      </Text>
+    );
   const now = { ...current, averageHR: hr };
   return (
     <View style={s.group}>
@@ -224,111 +231,102 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
   );
 }
 
-export function SimilarWorkouts({
-  item,
-  today,
-  index,
-}: {
-  item: Measured;
-  today: Workout[];
-  index: Index | null | undefined;
-}) {
-  const [open, setOpen] = useState(false);
-  const [all, setAll] = useState(false);
+/** Two overlapping rings that mark earlier workouts. */
+export function EchoIcon() {
+  return (
+    <View accessible={false} style={styles.echo}>
+      <View style={styles.ring} />
+      <View style={[styles.ring, { left: 5 }]} />
+    </View>
+  );
+}
+
+/**
+ * Earlier workouts like this one: `undefined` while matching, `null` when the
+ * history could not be read.
+ */
+export function useSimilar(
+  item: Measured,
+  today: Workout[],
+  index: Index | null | undefined,
+) {
   const read = useCallback(
     (signal: AbortSignal) => matchingWorkouts(item, today, index!, signal),
     [item, today, index],
   );
   const matches = useRead(index ? read : undefined);
-  if (index === null || matches === null)
-    return <Text style={s.caption}>Workout history unavailable.</Text>;
-  if (!matches) return null;
-  if (!matches.length)
-    return (
-      <Text style={s.caption}>No similar workouts found in the past year.</Text>
-    );
-  const title = countText(item, matches.length);
-  const plural = noun(item) + (matches.length === 1 ? "" : "s");
-  const newest = [...matches].sort((a, b) => b.start - a.start);
-  const close = () => {
-    setOpen(false);
-    setAll(false);
-  };
+  return index === null ? null : matches;
+}
+
+/** Heart rate trail, one sentence and the earlier workouts behind a button. */
+export function SimilarSection({
+  item,
+  matches,
+}: {
+  item: Measured;
+  matches: Measured[] | null | undefined;
+}) {
+  const [all, setAll] = useState(false);
+  const plural = noun(item) + (matches?.length === 1 ? "" : "s");
+  const title = noun(item)[0].toUpperCase() + noun(item).slice(1) + "s";
   return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="Compare earlier sessions"
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [s.divider, pressed && { opacity: 0.65 }]}
-      >
-        <View style={styles.head}>
-          <View accessible={false} style={styles.echo}>
-            <View style={styles.ring} />
-            <View style={[styles.ring, { left: 5 }]} />
-          </View>
-          <Text style={[s.strong, { flex: 1, fontSize: 14 }]}>{title}</Text>
-          <Text style={s.link}>Compare</Text>
-        </View>
-      </Pressable>
-      {open && (
-        <Sheet title="Similar workouts" close={close}>
-          <View style={dailyCard.report}>
-            <View style={{ gap: 5 }}>
-              <Text style={dailyCard.kicker}>DÉJÀ VU · PAST YEAR</Text>
-              <Text style={dailyCard.title}>{title}</Text>
-              <Text style={s.note}>{criteria(item)}</Text>
-            </View>
-            <View>
-              <StoryStep
-                color={c.accentText}
-                label="This workout"
-                detail={date.format(item.start)}
-              >
-                <Text style={s.strong}>{description(item)}</Text>
-              </StoryStep>
-              <StoryStep color={c.fitness} label="Average heart rate" last>
-                <HeartHistory current={item} matches={matches} />
-              </StoryStep>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: all }}
-              onPress={() => setAll(!all)}
-              style={({ pressed }) => [s.button, pressed && { opacity: 0.75 }]}
-            >
-              <Text style={s.buttonText}>
-                {all
-                  ? "Hide " + plural
-                  : matches.length === 1
-                    ? "See the earlier " + plural
-                    : `See all ${matches.length} ${plural}`}
+    <View style={s.group}>
+      <View>
+        <Text accessibilityRole="header" style={styles.heading}>
+          {title} like this
+        </Text>
+        <Text style={s.caption}>{criteria(item)} · past year</Text>
+      </View>
+      {matches === undefined ? (
+        <Text style={s.caption}>Matching earlier {noun(item)}s…</Text>
+      ) : matches === null ? (
+        <Text style={s.caption}>Workout history unavailable.</Text>
+      ) : !matches.length ? (
+        <Text style={s.caption}>
+          No {noun(item)} like this in the past year yet.
+        </Text>
+      ) : (
+        <>
+          <HeartHistory current={item} matches={matches} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: all }}
+            onPress={() => setAll(!all)}
+            style={({ pressed }) => [s.button, pressed && { opacity: 0.75 }]}
+          >
+            <Text style={s.buttonText}>
+              {all
+                ? "Hide " + plural
+                : matches.length === 1
+                  ? "See the earlier " + plural
+                  : `See all ${matches.length} ${plural}`}
+            </Text>
+            <Chevron expanded={all} color={c.background} />
+          </Pressable>
+          {all && (
+            <View style={{ gap: 12 }}>
+              <Text style={s.note}>
+                Newest first · workout morning → next morning
               </Text>
-              <Chevron expanded={all} color={c.background} />
-            </Pressable>
-            {all && (
-              <View style={{ gap: 12 }}>
-                <Text style={s.note}>
-                  Newest first · workout morning → next morning
-                </Text>
-                {newest.map((w) => (
+              {[...matches]
+                .sort((a, b) => b.start - a.start)
+                .map((w) => (
                   <EarlierWorkout
                     key={w.id}
                     item={w}
                     cutoff={shiftDay(item.start, 0)}
                   />
                 ))}
-              </View>
-            )}
-          </View>
-        </Sheet>
+            </View>
+          )}
+        </>
       )}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 26 },
+  heading: { fontSize: 18, fontWeight: "700", color: c.text },
   // Whole-number sizes and a stroke on device pixels keep both rings round
   // and even. The margin lowers them 1 pt onto the centre of the figures.
   echo: { width: 17, height: 12, marginTop: 2 },

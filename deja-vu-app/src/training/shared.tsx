@@ -86,6 +86,8 @@ export function Sheet({
           </Pressable>
         </View>
         <ScrollView
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: 20,
             paddingBottom: 60,

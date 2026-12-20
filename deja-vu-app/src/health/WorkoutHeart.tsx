@@ -69,6 +69,22 @@ export function HeartButton({
 }
 
 function Details({ session, close }: { session: Session; close: () => void }) {
+  const heart = useHeartZones(session);
+  return (
+    <Modal visible presentationStyle="pageSheet" onRequestClose={close}>
+      <ScrollView
+        style={s.screen}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+      >
+        <HeartDetails session={session} {...heart} onClose={close} />
+      </ScrollView>
+    </Modal>
+  );
+}
+
+/** Linked heart rate samples, the sport's zones and the zone editor state. */
+export function useHeartZones(session: Session) {
   const [series, setSeries] = useState<Series | null>(null);
   const [failed, setFailed] = useState(false);
   const [zones, setZones] = useState<Boundaries | null>();
@@ -115,28 +131,22 @@ function Details({ session, close }: { session: Session; close: () => void }) {
       setBusy(false);
     }
   }
-  return (
-    <Modal visible presentationStyle="pageSheet" onRequestClose={close}>
-      <ScrollView
-        style={s.screen}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-      >
-        <HeartDetails
-          {...{ session, series, failed, zones, storeError, draft, busy }}
-          saveError={saveError}
-          onClose={close}
-          onRetry={() => retry(attempt + 1)}
-          onDraft={setDraft}
-          onSave={save}
-          onCancel={() => {
-            setSaveError(false);
-            setDraft(null);
-          }}
-        />
-      </ScrollView>
-    </Modal>
-  );
+  return {
+    series,
+    failed,
+    zones,
+    storeError,
+    draft,
+    busy,
+    saveError,
+    onRetry: () => retry(attempt + 1),
+    onDraft: setDraft,
+    onSave: save,
+    onCancel: () => {
+      setSaveError(false);
+      setDraft(null);
+    },
+  };
 }
 
 /** Workout heart rate sheet: average and maximum, zones and the zone editor. */
@@ -154,31 +164,14 @@ export function HeartDetails({
   onDraft,
   onSave,
   onCancel,
-}: {
+}: Omit<ZoneProps, "session"> & {
   session: Workout;
-  /** `null` while linked samples load. */
-  series: Series | null;
-  failed: boolean;
-  /** `undefined` while loading, `null` when no zones are set for the sport. */
-  zones: Boundaries | null | undefined;
-  storeError: boolean;
-  /** Lower bounds of Z2–Z5 while editing, otherwise `null`. */
-  draft: string[] | null;
-  busy: boolean;
-  saveError: boolean;
   onClose: () => void;
-  onRetry: () => void;
-  onDraft: (draft: string[]) => void;
-  onSave: () => void;
-  onCancel: () => void;
 }) {
-  const values = draft?.map(Number);
   const metrics = [
     ["AVERAGE", session.averageHR ?? series?.average],
     ["MAXIMUM", session.maximumHR ?? series?.maximum],
   ] as const;
-  const coverage =
-    series?.intervals.reduce((sum, i) => sum + i.milliseconds, 0) ?? 0;
   return (
     <View style={s.body}>
       <View style={s.row}>
@@ -206,8 +199,57 @@ export function HeartDetails({
           </View>
         ))}
       </View>
+      <ZoneSection
+        {...{ session, series, failed, zones, storeError, draft, busy }}
+        {...{ saveError, onRetry, onDraft, onSave, onCancel }}
+      />
+    </View>
+  );
+}
+
+type Zoned = Pick<Session, "activity" | "seconds">;
+type ZoneProps = {
+  session: Zoned;
+  /** `null` while linked samples load. */
+  series: Series | null;
+  failed: boolean;
+  /** `undefined` while loading, `null` when no zones are set for the sport. */
+  zones: Boundaries | null | undefined;
+  storeError: boolean;
+  /** Lower bounds of Z2–Z5 while editing, otherwise `null`. */
+  draft: string[] | null;
+  busy: boolean;
+  saveError: boolean;
+  onRetry: () => void;
+  onDraft: (draft: string[]) => void;
+  onSave: () => void;
+  onCancel: () => void;
+};
+
+/** Heading, time in zones and the zone editor. Children of a gapped column. */
+export function ZoneSection({
+  session,
+  series,
+  failed,
+  zones,
+  storeError,
+  draft,
+  busy,
+  saveError,
+  onRetry,
+  onDraft,
+  onSave,
+  onCancel,
+}: ZoneProps) {
+  const values = draft?.map(Number);
+  const coverage =
+    series?.intervals.reduce((sum, i) => sum + i.milliseconds, 0) ?? 0;
+  return (
+    <>
       <View style={s.row}>
-        <Text style={s.heading}>Heart rate zones</Text>
+        <Text accessibilityRole="header" style={s.heading}>
+          Heart rate zones
+        </Text>
         {zones && !draft && (
           <Pressable
             accessibilityRole="button"
@@ -334,7 +376,7 @@ export function HeartDetails({
           )}
         </>
       )}
-    </View>
+    </>
   );
 }
 

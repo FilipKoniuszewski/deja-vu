@@ -25,7 +25,7 @@ import {
   type Feedback,
 } from "./workout";
 
-const faces = {
+export const faces = {
   Disappointed: {
     icon: require("../../assets/icons/disappointed.png"),
     color: c.worsened,
@@ -44,7 +44,13 @@ const effortColors: Record<Difficulty, string> = {
   "As expected": c.unchanged,
   "Harder than expected": c.accentText,
 };
-function Face({ rating, size = 26 }: { rating: Satisfaction; size?: number }) {
+export function Face({
+  rating,
+  size = 26,
+}: {
+  rating: Satisfaction;
+  size?: number;
+}) {
   const face = faces[rating];
   return (
     <Image
@@ -99,6 +105,31 @@ export function WorkoutCheckIn({
   /** Without the divider, for use below a sentence instead of inside a card. */
   plain?: boolean;
 }) {
+  const checkIn = useCheckIn(session);
+  return (
+    <>
+      <WorkoutFeedback
+        session={session}
+        plain={plain}
+        entry={checkIn.entry}
+        busy={checkIn.busy}
+        error={checkIn.error}
+        onRetry={checkIn.retry}
+        onEdit={checkIn.edit}
+        onSkip={checkIn.skip}
+      />
+      {checkIn.form}
+    </>
+  );
+}
+
+export type CheckIn = ReturnType<typeof useCheckIn>;
+
+/**
+ * Reads and saves one workout's check-in. `form` is the editor sheet while it
+ * is open; render it inside any sheet that is already showing.
+ */
+export function useCheckIn(session: Session) {
   const [entry, setEntry] = useState<Feedback | null>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
@@ -151,81 +182,76 @@ export function WorkoutCheckIn({
     setNote(saved ? entry.note : "");
     setOpen(true);
   }
-  return (
-    <>
-      <WorkoutFeedback
-        session={session}
-        plain={plain}
-        entry={entry}
-        busy={busy}
-        error={error}
-        onRetry={() => retry(attempt + 1)}
-        onEdit={edit}
-        onSkip={() => save({ status: "skipped" })}
-      />
-      {open && (
-        <Modal
-          visible
-          animationType="slide"
-          presentationStyle="pageSheet"
-          onRequestClose={() => {
-            if (!busy) setOpen(false);
-          }}
+  const form = open && (
+    <Modal
+      visible
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => {
+        if (!busy) setOpen(false);
+      }}
+    >
+      <KeyboardAvoidingView style={s.sheet} behavior="padding">
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         >
-          <KeyboardAvoidingView style={s.sheet} behavior="padding">
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-            >
-              <WorkoutForm
-                session={session}
-                legacy={legacy}
-                satisfaction={satisfaction}
-                difficulty={difficulty}
-                note={note}
-                busy={busy}
-                saved={saved}
-                rated={!!rating}
-                onSatisfaction={rate}
-                onDifficulty={choose}
-                onNote={setNote}
-                onCancel={() => setOpen(false)}
-                onSave={() =>
-                  satisfaction &&
-                  difficulty &&
-                  save(
-                    makeFeedback(
-                      satisfaction,
-                      difficulty,
-                      note,
-                      entry ?? null,
-                      new Date(),
-                    ),
-                  )
-                }
-                onDelete={() =>
-                  Alert.alert(
-                    "Delete this check-in?",
-                    legacy
-                      ? "This also removes the earlier response and its note. Your workout in Apple Health will stay unchanged."
-                      : "Your workout in Apple Health will stay unchanged.",
-                    [
-                      { text: "Cancel", style: "cancel" },
-                      {
-                        text: "Delete",
-                        style: "destructive",
-                        onPress: () => save(null),
-                      },
-                    ],
-                  )
-                }
-              />
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </Modal>
-      )}
-    </>
+          <WorkoutForm
+            session={session}
+            legacy={legacy}
+            satisfaction={satisfaction}
+            difficulty={difficulty}
+            note={note}
+            busy={busy}
+            saved={saved}
+            rated={!!rating}
+            onSatisfaction={rate}
+            onDifficulty={choose}
+            onNote={setNote}
+            onCancel={() => setOpen(false)}
+            onSave={() =>
+              satisfaction &&
+              difficulty &&
+              save(
+                makeFeedback(
+                  satisfaction,
+                  difficulty,
+                  note,
+                  entry ?? null,
+                  new Date(),
+                ),
+              )
+            }
+            onDelete={() =>
+              Alert.alert(
+                "Delete this check-in?",
+                legacy
+                  ? "This also removes the earlier response and its note. Your workout in Apple Health will stay unchanged."
+                  : "Your workout in Apple Health will stay unchanged.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: () => save(null),
+                  },
+                ],
+              )
+            }
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
   );
+  return {
+    entry,
+    busy,
+    error,
+    retry: () => retry(attempt + 1),
+    edit,
+    skip: () => save({ status: "skipped" }),
+    form,
+  };
 }
 
 type Workout = Pick<Session, "activity" | "start">;
