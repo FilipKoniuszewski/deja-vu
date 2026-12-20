@@ -15,6 +15,7 @@ import {
   accessRevision,
   subscribeAccess,
 } from "../pairing/access";
+import { useWaitLimit } from "./useWaitLimit";
 import { recallDay } from "./recallDay";
 import { dailySnapshot, currentSnapshot, type Snapshot } from "./dailySnapshot";
 import {
@@ -43,10 +44,6 @@ function subscribeForeground(callback: () => void) {
   const subscription = AppState.addEventListener("change", callback);
   return () => subscription.remove();
 }
-
-// Comparing and writing each take a few seconds. Past this, for example when the
-// Mac cannot be reached, show the local summary while the request continues.
-const patience = 12000;
 
 /** `date` is today's date while its report can be shown, before the snapshot is ready. */
 export function useDailyAI(
@@ -151,17 +148,11 @@ export function useDailyAI(
   const view = visible ? shownView(answer, earlier) : undefined;
   const waiting = view?.status === "loading" && !view.text;
   const comparing = !snapshot;
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    if (!waiting) setSlow(false);
-    if (!waiting || slow) return;
-    const timer = setTimeout(() => setSlow(true), patience);
-    return () => clearTimeout(timer);
-  }, [waiting, comparing, slow]);
-  if (!view || (waiting && slow && comparing)) return;
+  const slow = useWaitLimit(waiting, comparing, checkIn);
+  if (!view || (slow && comparing)) return;
   return {
     ...view,
-    slow: waiting && slow,
+    slow,
     regenerate: snapshot ? () => setManual({ snapshot, access }) : undefined,
   };
 }
