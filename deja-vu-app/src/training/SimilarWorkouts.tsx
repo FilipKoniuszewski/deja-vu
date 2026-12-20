@@ -1,8 +1,9 @@
 import { useState, useCallback } from "react";
-import { Pressable, Text, View, StyleSheet } from "react-native";
+import { PixelRatio, Pressable, Text, View, StyleSheet } from "react-native";
 import { colors as c } from "../colors";
 import { dailyCard } from "../dailyCard";
 import { StoryStep } from "../StoryStep";
+import { Chevron } from "../Chevron";
 import { shiftDay } from "../health/dayNavigation";
 import {
   clock,
@@ -10,6 +11,7 @@ import {
   workoutDuration,
 } from "../health/formatWorkout";
 import { feedbackText } from "../health/dayText";
+import { heartText, noun, withHeart, type Rated } from "./heartText";
 import { basis, pace, positive, type Measured, type Workout } from "./match";
 import { matchingWorkouts, workoutContext, type Index } from "./readTraining";
 import { Sheet, date, s, useRead } from "./shared";
@@ -39,87 +41,146 @@ function criteria(w: Measured) {
 }
 
 function countText(w: Workout, count: number) {
-  const noun = w.cycling
-    ? "ride"
-    : w.activity === "Running"
-      ? "run"
-      : w.activity === "Swimming"
-        ? "swim"
-        : "workout";
-  return count + " " + noun + (count === 1 ? "" : "s") + " like this";
+  return count + " " + noun(w) + (count === 1 ? "" : "s") + " like this";
 }
 
-// One axis for average HR. A dot represents a workout, not an interval in
-// time. Stacking tied readings keeps them countable.
-function HeartRange({
+const tick = new Intl.DateTimeFormat("en-GB", { month: "short" });
+/** A polyline drawn with rotated views. */
+function Line({ points }: { points: [number, number][] }) {
+  return points.slice(1).map(([x2, y2], i) => {
+    const [x1, y1] = points[i];
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    return (
+      <View
+        key={i}
+        style={[
+          styles.segment,
+          {
+            left: (x1 + x2) / 2 - length / 2 - 0.5,
+            top: (y1 + y2) / 2 - 0.75,
+            width: length + 1,
+            transform: [{ rotate: Math.atan2(y2 - y1, x2 - x1) + "rad" }],
+          },
+        ]}
+      />
+    );
+  });
+}
+
+// Earlier average HR in date order, then this workout, each with its value
+// above and its month below.
+function HeartTrail({
+  earlier,
+  current,
+}: {
+  earlier: Rated[];
+  current: Rated;
+}) {
+  const [width, setWidth] = useState(0);
+  const points = [...earlier, current];
+  const values = points.map((w) => w.averageHR);
+  const low = Math.min(...values),
+    high = Math.max(...values);
+  const column = width / points.length;
+  const x = (i: number) => column * (i + 0.5);
+  const y = (v: number) =>
+    high === low
+      ? trailTop + trailSpan / 2
+      : trailTop + trailSpan * (1 - (v - low) / (high - low));
+  const last = points.length - 1;
+  return (
+    <View
+      accessible
+      accessibilityLabel={
+        "Average heart rate. " +
+        points
+          .map(
+            (w, i) =>
+              (i === last ? "This workout" : date.format(w.start)) +
+              ", " +
+              w.averageHR +
+              " bpm",
+          )
+          .join(". ")
+      }
+      style={{ height: trailTop + trailSpan + 30 }}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
+      {width > 0 && (
+        <>
+          <Line points={values.map((v, i) => [x(i), y(v)])} />
+          {points.map((w, i) => {
+            const now = i === last;
+            return (
+              <View key={w.id} pointerEvents="none">
+                <View
+                  style={[
+                    now ? styles.marker : styles.dot,
+                    { left: x(i), top: y(w.averageHR) - (now ? 6.5 : 3.5) },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.value,
+                    { left: x(i) - 20, top: y(w.averageHR) - (now ? 25 : 22) },
+                    now && { color: c.accentText },
+                  ]}
+                >
+                  {w.averageHR}
+                </Text>
+                <Text
+                  style={[
+                    styles.tick,
+                    { left: x(i) - 24, top: trailTop + trailSpan + 14 },
+                    now && { color: c.text, fontWeight: "700" },
+                  ]}
+                >
+                  {now ? "This" : tick.format(w.start)}
+                </Text>
+              </View>
+            );
+          })}
+        </>
+      )}
+    </View>
+  );
+}
+const trailTop = 26;
+const trailSpan = 44;
+
+/** Bold figures between *asterisks*, kept on one line. */
+function Figures({ text }: { text: string }) {
+  return (
+    <Text style={s.caption}>
+      {text.split(/\*(.+?)\*/g).map((part, i) =>
+        i % 2 ? (
+          <Text key={i} style={{ color: c.text, fontWeight: "700" }}>
+            {part.replace(/ /g, "\u00a0")}
+          </Text>
+        ) : (
+          part
+        ),
+      )}
+    </Text>
+  );
+}
+
+function HeartHistory({
   current,
   matches,
 }: {
   current: Measured;
   matches: Measured[];
 }) {
-  const earlier = matches.map((w) => w.averageHR).filter(positive);
   const hr = current.averageHR;
+  const earlier = withHeart(matches);
   if (!positive(hr) || !earlier.length)
     return <Text style={s.caption}>{criteria(current)}</Text>;
-  const low = Math.min(...earlier),
-    high = Math.max(...earlier);
-  const from = Math.min(low, hr),
-    to = Math.max(high, hr);
-  if (from === to && earlier.length === matches.length) {
-    return (
-      <Text style={s.caption}>
-        Same average HR across all {matches.length + 1} workouts ·{" "}
-        <Text style={s.strong}>
-          {hr}
-          {"\u00a0"}bpm
-        </Text>
-      </Text>
-    );
-  }
-  const range = low === high ? String(low) : low + "–" + high;
-  const left = (v: number): `${number}%` =>
-    `${50 + (100 * (v - (from + to) / 2)) / Math.max(12, to - from)}%`;
-  const dots = earlier.map((v, i) => ({
-    v,
-    stack: earlier.slice(0, i).filter((n) => n === v).length,
-  }));
+  const now = { ...current, averageHR: hr };
   return (
-    <View style={{ gap: 4 }}>
-      {earlier.length > 1 && from !== to && (
-        <View
-          accessible={false}
-          style={{
-            marginHorizontal: 7,
-            height: 24 + Math.max(...dots.map((d) => d.stack)) * 6,
-          }}
-        >
-          <View style={styles.axis} />
-          {dots.map(({ v, stack }, i) => (
-            <View
-              key={i}
-              style={[styles.dot, { left: left(v), bottom: 6 + stack * 6 }]}
-            />
-          ))}
-          <View style={[styles.marker, { left: left(hr) }]} />
-        </View>
-      )}
-      <Text style={s.caption}>
-        Avg HR ·{" "}
-        <Text style={{ color: c.accentText, fontWeight: "700" }}>
-          {hr}
-          {"\u00a0"}bpm
-        </Text>{" "}
-        this time ·{" "}
-        <Text style={{ color: c.text, fontWeight: "700" }}>
-          {range}
-          {"\u00a0"}bpm
-        </Text>{" "}
-        earlier
-        {earlier.length < matches.length
-          ? ` (${earlier.length} of ${matches.length})`
-          : ""}
-      </Text>
+    <View style={s.group}>
+      {earlier.length > 1 && <HeartTrail earlier={earlier} current={now} />}
+      <Figures text={heartText(now, earlier, matches.length)} />
     </View>
   );
 }
@@ -173,6 +234,7 @@ export function SimilarWorkouts({
   index: Index | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
   const read = useCallback(
     (signal: AbortSignal) => matchingWorkouts(item, today, index!, signal),
     [item, today, index],
@@ -186,6 +248,12 @@ export function SimilarWorkouts({
       <Text style={s.caption}>No similar workouts found in the past year.</Text>
     );
   const title = countText(item, matches.length);
+  const plural = noun(item) + (matches.length === 1 ? "" : "s");
+  const newest = [...matches].sort((a, b) => b.start - a.start);
+  const close = () => {
+    setOpen(false);
+    setAll(false);
+  };
   return (
     <>
       <Pressable
@@ -195,40 +263,63 @@ export function SimilarWorkouts({
         style={({ pressed }) => [s.divider, pressed && { opacity: 0.65 }]}
       >
         <View style={styles.head}>
-          <View style={{ width: 16, height: 12 }}>
+          <View accessible={false} style={styles.echo}>
             <View style={styles.ring} />
             <View style={[styles.ring, { left: 5 }]} />
           </View>
           <Text style={[s.strong, { flex: 1, fontSize: 14 }]}>{title}</Text>
           <Text style={s.link}>Compare</Text>
         </View>
-        <HeartRange current={item} matches={matches} />
       </Pressable>
       {open && (
-        <Sheet title="Similar workouts" close={() => setOpen(false)}>
+        <Sheet title="Similar workouts" close={close}>
           <View style={dailyCard.report}>
             <View style={{ gap: 5 }}>
               <Text style={dailyCard.kicker}>DÉJÀ VU · PAST YEAR</Text>
               <Text style={dailyCard.title}>{title}</Text>
               <Text style={s.note}>{criteria(item)}</Text>
             </View>
-            <StoryStep
-              color={c.accentText}
-              label="This workout"
-              detail={date.format(item.start)}
-              last
+            <View>
+              <StoryStep
+                color={c.accentText}
+                label="This workout"
+                detail={date.format(item.start)}
+              >
+                <Text style={s.strong}>{description(item)}</Text>
+              </StoryStep>
+              <StoryStep color={c.fitness} label="Average heart rate" last>
+                <HeartHistory current={item} matches={matches} />
+              </StoryStep>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: all }}
+              onPress={() => setAll(!all)}
+              style={({ pressed }) => [s.button, pressed && { opacity: 0.75 }]}
             >
-              <Text style={s.strong}>{description(item)}</Text>
-            </StoryStep>
-            <HeartRange current={item} matches={matches} />
-            <Text style={s.note}>Workout morning → next morning</Text>
-            {matches.map((w) => (
-              <EarlierWorkout
-                key={w.id}
-                item={w}
-                cutoff={shiftDay(item.start, 0)}
-              />
-            ))}
+              <Text style={s.buttonText}>
+                {all
+                  ? "Hide " + plural
+                  : matches.length === 1
+                    ? "See the earlier " + plural
+                    : `See all ${matches.length} ${plural}`}
+              </Text>
+              <Chevron expanded={all} color={c.background} />
+            </Pressable>
+            {all && (
+              <View style={{ gap: 12 }}>
+                <Text style={s.note}>
+                  Newest first · workout morning → next morning
+                </Text>
+                {newest.map((w) => (
+                  <EarlierWorkout
+                    key={w.id}
+                    item={w}
+                    cutoff={shiftDay(item.start, 0)}
+                  />
+                ))}
+              </View>
+            )}
           </View>
         </Sheet>
       )}
@@ -238,38 +329,57 @@ export function SimilarWorkouts({
 
 const styles = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 26 },
+  // Whole-number sizes and a stroke on device pixels keep both rings round
+  // and even. The margin lowers them 1 pt onto the centre of the figures.
+  echo: { width: 17, height: 12, marginTop: 2 },
   ring: {
     position: "absolute",
-    width: 11,
-    height: 11,
+    top: 0,
+    width: 12,
+    height: 12,
     borderRadius: 6,
     borderColor: c.fitness,
-    borderWidth: 1.3,
+    borderWidth: PixelRatio.roundToNearestPixel(1.4),
   },
-  axis: {
+  segment: {
     position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 9,
-    height: 1,
+    height: 1.5,
+    borderRadius: 1,
     backgroundColor: c.tileEdge,
   },
   dot: {
     position: "absolute",
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: 3.5,
     marginLeft: -3.5,
     backgroundColor: c.steel,
   },
   marker: {
     position: "absolute",
-    bottom: 3,
     width: 13,
     height: 13,
-    borderRadius: 7,
+    borderRadius: 6.5,
     marginLeft: -6.5,
-    borderWidth: 2,
+    borderWidth: 2.5,
     borderColor: c.accentText,
+    backgroundColor: c.background,
+  },
+  value: {
+    position: "absolute",
+    width: 40,
+    textAlign: "center",
+    color: c.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  tick: {
+    position: "absolute",
+    width: 48,
+    textAlign: "center",
+    color: c.muted,
+    fontSize: 11,
+    lineHeight: 14,
   },
 });
