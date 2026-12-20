@@ -11,7 +11,7 @@ on:
         required: true
       commit:
         type: string
-        description: Optional full SHA on main (defaults to current main)
+        description: Optional SHA (7–40 characters) on main (defaults to current main)
       notes:
         type: string
         description: Release notes
@@ -37,8 +37,7 @@ jobs:
           SHA: ${{ inputs.commit || github.sha }}
         run: |
           set -e
-          [[ $GITHUB_REF == refs/heads/main && $SHA =~ ^[0-9a-f]{40}$ ]]
-          git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"
+          SHA=$(bash ../.github/scripts/resolve-commit.sh "$SHA")
           git checkout --detach "$SHA"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:

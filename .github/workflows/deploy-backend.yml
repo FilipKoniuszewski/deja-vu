@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: Full commit SHA from a successful Backend CI run on main
+        description: Commit SHA (7–40 characters) from a successful Backend CI run on main
         type: string
         required: true
       target:
@@ -31,7 +31,12 @@ jobs:
       packages: read
     outputs:
       image: ${{ steps.check.outputs.image }}
+      sha: ${{ steps.check.outputs.sha }}
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Verify the selected main build and pull by digest
         id: check
         shell: bash
@@ -42,7 +47,8 @@ jobs:
           NOTES: ${{ inputs.notes }}
         run: |
           set -euo pipefail
-          [[ $GITHUB_REF == refs/heads/main && $SHA =~ ^[a-f0-9]{40}$ ]]
+          SHA=$(bash .github/scripts/resolve-commit.sh "$SHA")
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           [[ $TARGET =~ ^(preview|staging|production)$ && $NOTES =~ [^[:space:]] ]]
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/backend.yml/runs?branch=main&head_sha=$SHA&status=success")
           build=$(jq -er --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY" '
@@ -106,7 +112,7 @@ jobs:
           TOKEN: ${{ github.token }}
           IMAGE: ${{ needs.resolve.outputs.image }}
           HOST: ${{ vars.OCI_DEPLOY_HOST }}
-          SHA: ${{ inputs.commit }}
+          SHA: ${{ needs.resolve.outputs.sha }}
           TARGET: ${{ inputs.target }}
         run: |
           set -euo pipefail
