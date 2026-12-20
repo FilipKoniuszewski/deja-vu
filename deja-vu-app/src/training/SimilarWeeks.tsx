@@ -74,45 +74,42 @@ function Column({
   );
 }
 
+const chartHeight = 36;
+const slot = 8;
+
+// Each scored workout is its own segment on one points scale. A workout
+// without a score is a faint placeholder segment, so missing points never
+// look like rest.
 function LoadBars({ chart }: { chart: DailyLoad["chart"] }) {
-  const scale = Math.max(
-    ...chart.map((day) => day?.reduce((sum, w) => sum + w.points, 0) ?? 0),
+  const perPoint = Math.min(
+    ...chart.flatMap((day) => {
+      const total = day.reduce((sum, w) => sum + (w.points ?? 0), 0);
+      const missing = day.filter((w) => w.points === null).length;
+      return total ? [(chartHeight - missing * (slot + 1)) / total] : [];
+    }),
   );
   return (
-    <View style={{ width: 84, flexDirection: "row", gap: 4 }}>
-      {chart.map((day, i) => {
-        if (!day)
-          return (
-            <View
-              key={i}
-              style={{
-                flex: 1,
-                justifyContent: "flex-end",
-                alignItems: "center",
-              }}
-            >
+    <View accessible={false} style={styles.bars}>
+      {chart.map((day, i) => (
+        <View key={i} style={styles.column}>
+          {day.map((w, j) =>
+            w.points === null ? <View key={j} style={styles.slot} /> : null,
+          )}
+          {day.map((w, j) =>
+            w.points === null ? null : (
               <View
+                key={j}
                 style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 4,
-                  borderWidth: 1,
-                  borderColor: c.muted,
+                  height: Math.max(3, w.points * perPoint - 1),
+                  borderRadius: 3,
+                  backgroundColor: sportColors[sport(w.activity)],
                 }}
               />
-            </View>
-          );
-        const groups = new Map<Kind, number>();
-        for (const w of day) {
-          const kind = sport(w.activity);
-          groups.set(kind, (groups.get(kind) ?? 0) + w.points);
-        }
-        return (
-          <View key={i} style={{ flex: 1 }}>
-            <Column groups={groups} height={36} scale={scale} />
-          </View>
-        );
-      })}
+            ),
+          )}
+          {!day.length && <View style={styles.rest} />}
+        </View>
+      ))}
     </View>
   );
 }
@@ -355,10 +352,27 @@ export function WeekEntry({
   const week = daily?.load.week;
   const count = weeks.matches.length;
   const link = count ? weekLabel(count) : "Explore last week";
+  const score = daily?.score ?? "—";
+  const coverage =
+    week?.sessions && week.measured < week.sessions
+      ? `${week.measured} of ${week.sessions} scored`
+      : null;
+  const chart = daily?.chart && (width - 84) / fontScale >= 285;
   return (
     <>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={[
+          "Training load, previous 7 days",
+          score === "—"
+            ? "no score"
+            : (week?.estimated ? "estimated " : "") + score + " points",
+          coverage &&
+            `based on ${week!.measured} of ${week!.sessions} workouts`,
+          link,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityHint="Opens similar weeks"
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.entry, pressed && { opacity: 0.65 }]}
@@ -367,27 +381,23 @@ export function WeekEntry({
           <View style={styles.entryHead}>
             <Text style={styles.loadLabel}>Load · 7 days</Text>
             <Text style={styles.load}>
-              {daily?.score ?? "—"}
+              {score}
               <Text style={styles.unit}> pts</Text>
             </Text>
-            {week?.measured && (!week.complete || week.estimated) ? (
-              <Text style={styles.unit}>
-                {[
-                  !week.complete && `${week.measured}/${week.sessions}`,
-                  week.estimated && "Estimated",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
-            ) : null}
+            {!chart && !!coverage && (
+              <Text style={styles.unit}>{coverage}</Text>
+            )}
           </View>
           <View style={styles.inline}>
             <Text style={styles.link}>{link}</Text>
             <Chevron direction="right" color={c.fitness} />
           </View>
         </View>
-        {daily?.chart && (width - 84) / fontScale >= 285 && (
-          <LoadBars chart={daily.chart} />
+        {chart && (
+          <View style={styles.chart}>
+            <LoadBars chart={daily.chart} />
+            {!!coverage && <Text style={styles.coverage}>{coverage}</Text>}
+          </View>
         )}
       </Pressable>
       {open && (
@@ -424,6 +434,23 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   unit: { color: c.muted, fontSize: 12, fontWeight: "600" },
+  chart: { alignItems: "flex-end", gap: 4 },
+  coverage: {
+    color: c.muted,
+    fontSize: 11,
+    lineHeight: 13,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  bars: { width: 84, height: chartHeight, flexDirection: "row", gap: 4 },
+  column: { flex: 1, justifyContent: "flex-end", gap: 1 },
+  slot: {
+    height: slot,
+    borderRadius: 3,
+    backgroundColor: c.steel,
+    opacity: 0.4,
+  },
+  rest: { height: 2, borderRadius: 1, backgroundColor: c.steel },
   link: {
     flexShrink: 1,
     color: c.fitness,

@@ -76,14 +76,16 @@ export function dailyLoad(
     points === null ? "—" : Math.round(points).toLocaleString("en-GB");
   const start = shiftDay(date, -7);
   const recent = records.filter((w) => w.start >= start && w.start < date);
+  // One entry per recorded workout, with null points when it has no score.
+  // An empty day means no workouts were recorded.
   const chart = Array.from({ length: 7 }, (_, i) => {
     const day = shiftDay(start, i);
-    const sessions = recent.filter((w) => shiftDay(w.start, 0) === day);
-    const measured = sessions.flatMap((w) =>
-      hasPoints(w, date) ? [{ activity: w.activity, points: w.points }] : [],
-    );
-    // null means no score for a recorded workout. [] means no workouts.
-    return sessions.length && !measured.length ? null : measured;
+    return recent
+      .filter((w) => shiftDay(w.start, 0) === day)
+      .map((w) => ({
+        activity: w.activity,
+        points: hasPoints(w, date) ? w.points : null,
+      }));
   });
   return { load, chart, score };
 }

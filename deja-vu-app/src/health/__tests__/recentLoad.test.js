@@ -75,7 +75,7 @@ test("Daily plots the same seven local days and points as the total", () => {
   ]);
   const partial = dailyLoad(date, [run(1, 10), run(2, null)]);
   expect(partial.score).toBe("10");
-  expect(partial.chart[5]).toBeNull();
+  expect(partial.chart[5]).toEqual([{ activity: "Running", points: null }]);
   expect(partial.chart[6][0].points).toBe(10);
 });
 
@@ -87,7 +87,16 @@ test("Daily keeps points distinct from missing readings and days without workout
   });
   const result = dailyLoad(date, [run(7), run(1), run(1), run(8), run(0)]);
   expect(result.score).toBe("—");
-  expect(result.chart).toEqual([null, [], [], [], [], [], null]);
+  // Each unscored workout stays countable on its own day.
+  expect(result.chart.map((day) => day.map((w) => w.points))).toEqual([
+    [null],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [null, null],
+  ]);
   const scored = dailyLoad(date, [
     { ...run(1), points: 1000.4 },
     { ...run(1), points: 380.4 },
