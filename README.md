@@ -74,7 +74,7 @@ bun install
 bun run run:ios
 ```
 
-The [local Swift module](doc/adr/0006-swift-healthkit-series.md) in `modules/workout-heart` reads historical heart rate series. For an existing iOS project, run `(cd ios && pod install --no-repo-update)` from the app directory before rebuilding. A Metro reload alone keeps the old reader. Verify an older workout in **Daily → Zones**, then compare the same reference date and ranking in **What happened next?**. Check exact dates as the refined ranking can change when more workouts qualify.
+The [local Swift module](doc/adr/0006-swift-healthkit-series.md) in `modules/workout-heart` reads historical heart rate series. For an existing iOS project, run `(cd ios && pod install --no-repo-update)` from the app directory before rebuilding. A Metro reload alone keeps the old reader. Verify the **Heart rate zones** of an older workout in Daily, then compare the same reference date and ranking in **What happened next?**. Check exact dates as the refined ranking can change when more workouts qualify.
 
 Rebuild the development client after changes to the iOS permission description. Tap **Read health data** to request read-only access to Sleep, Heart Rate Variability, Resting Heart Rate, Heart Rate, Cardio Fitness (VO₂ max), Workouts and, where available, Cycling Power. Each permission is optional. The panel works without the demo server and keeps results in memory on the device.
 
@@ -99,7 +99,7 @@ In **Trends**, the mint line shows the corresponding rolling mean. In **1Y**, ea
 
 ## Workout heart rate
 
-Rebuild the iOS client and allow **Heart Rate** when reading Apple Health. In **Daily** or **Similar mornings**, open **Zones** on a workout. Check the average and maximum against the source workout. If the summary is missing, the sheet can calculate the missing values from linked samples.
+Rebuild the iOS client and allow **Heart Rate** when reading Apple Health. In **Daily**, tap a workout card and scroll to **Heart rate zones**. In **Similar mornings**, open **Zones** on a workout. Check the average and maximum against the source workout. If the summary is missing, the sheet can calculate the missing values from linked samples.
 
 Choose **Set cycling zones** or **Set running zones** and enter the first bpm for Z2 through Z5. Save, reopen the sheet, and check another sport to verify the settings are independent. **Edit** updates the boundaries for all sessions of that type, including older ones. No thresholds are assumed.
 
@@ -107,7 +107,7 @@ Each bar shows the percentage of covered time in one zone, from Z5 down to Z1. D
 
 ### HR intensity and training load
 
-Open **Zones** to see a provisional estimate for a single workout. The app weights each zone number by covered time and rounds the mean to the nearest zone, with ties going up. Z1 through Z5 map to Recovery, Easy, Moderate, Hard and Very hard. The label describes heart rate intensity only. Check the separate time in Z4–Z5 for intervals that the mean can hide.
+**Heart rate zones** in the workout sheet, or **Zones** in Similar mornings, shows a provisional estimate for a single workout. The app weights each zone number by covered time and rounds the mean to the nearest zone, with ties going up. Z1 through Z5 map to Recovery, Easy, Moderate, Hard and Very hard. The label describes heart rate intensity only. Check the separate time in Z4–Z5 for intervals that the mean can hide.
 
 **High** means at least 80% coverage with gaps of at most 30 seconds. Only swimming gets a second pass with at least 50% coverage and gaps of at most 90 seconds. Successful second passes show **Estimated** in Zones, appear in the estimated count for their intensity group and flag affected weekly loads. The earlier reading represents each accepted interval. No readings means no classification. These experimental cutoffs measure data coverage only.
 
@@ -117,15 +117,23 @@ In refined morning matching, HR-based features that include estimated swims rece
 
 ### Recent training load
 
-In **Daily**, **Load · Previous 7 days** sums estimated points from the seven local calendar days before the selected date. The selected day is excluded. Compare a morning after a double session with the individual workout scores. The total is rounded once.
+In **Daily**, **Load · 7 days** sums estimated points from the seven local calendar days before the selected date. The selected day is excluded. Compare a morning after a double session with the individual workout scores. The total is rounded once. When the last complete week can be compared, the row shows one bar segment per workout in its sport color and opens [Similar weeks](#training-comparisons). A faint segment marks a workout without a score and **3 of 4 scored** marks a subtotal. A day without workouts shows a flat line.
 
-The **4-week avg** compares this week with the mean of the four preceding, non-overlapping weeks. Each of the five weeks needs a recorded workout and a score for every recorded session. A missing profile, insufficient heart rate coverage or an unfinished session at midnight prevents a full comparison. A label such as **Based on 3 of 4 workouts** marks a subtotal. No recorded workouts means unknown load.
+Otherwise the row shows the **4-week avg**. It compares this week with the mean of the four preceding, non-overlapping weeks. Each of the five weeks needs a recorded workout and a score for every recorded session. A missing profile, insufficient heart rate coverage or an unfinished session at midnight prevents a full comparison. A label such as **Based on 3 of 4 workouts** marks a subtotal. No recorded workouts means unknown load.
 
 Current zone settings apply to all dates. Saving zones recalculates the row. Complete prior windows contribute to similar morning rankings.
 
+## Training comparisons
+
+Both comparisons run on the iPhone from Apple Health workouts of the previous 365 days. Later HRV, ratings and feedback never rank matches. Nothing is sent to the Mac or to AI models.
+
+**Similar weeks** · In **Daily**, tap **Load · 7 days**. The last complete Monday–Sunday week is compared with 51 earlier weeks by training time, sport mix and daily pattern. Up to five appear. A week qualifies only when every workout finished inside it and it has at least two training days. Training time must be within 25%, training days may differ by at most two and at least 70% of the sport mix must overlap. Each match shows time by day and sport, its load when every workout is scored, the time logged in the following week and HRV and energy changes with at least three paired weekdays. An empty following week counts as unknown, not rest.
+
+**Similar workouts** · Tap a workout card in **Daily** to open the workout sheet. **Rides like this** lists up to six earlier workouts of the same sport within 20% of the duration. Rides with power also need average watts within 12%. Runs, walks and swims need pace within 10%. Other workouts compare distance within 20%, or duration alone. A match ranks slightly higher when the same sport preceded it that day as preceded this workout, or when neither had an earlier session. The heart rate trail places this workout among the shown matches only. **See all** opens each earlier workout with its check-in and HRV and energy on the workout morning and the next morning, recorded before the selected day.
+
 ## Post-workout check-in
 
-Open a workout under **Overview** and tap **Post-workout check-in**. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now**.
+Each workout card on **Daily** asks **How did it feel?** until it is rated or skipped. Tap a face to open the check-in with that answer chosen, or tap the card and use **How it felt** in the workout sheet. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now** in the workout sheet. A rated card shows the satisfaction face.
 
 Older responses retain their original meaning. Use **Add ratings** to answer the two questions without discarding the earlier response. Deleting the check-in also removes that earlier response.
 

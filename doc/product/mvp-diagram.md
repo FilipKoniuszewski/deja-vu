@@ -598,3 +598,29 @@ flowchart TD
   Report -->|Failure| Local
   Report -->|Failed update with saved version| Display
 ```
+
+## v8 · Training comparisons
+
+```mermaid
+flowchart TD
+  Daily[Daily page] --> Index[Read a year of workout metadata once per page]
+  Index --> Week[Last complete Monday–Sunday week]
+  Week --> WeekGate{Every workout finished inside, two or more training days?}
+  WeekGate -->|No| LoadRow[Load row with the 4-week average]
+  WeekGate -->|Yes| Earlier[Compare with 51 earlier weeks]
+  Earlier --> WeekRank[Time within 25%, days within two, sport mix overlap 70% or more. Rank by time, mix and daily pattern]
+  WeekRank --> Weeks[Up to five weeks with the following week and paired HRV and energy]
+  Index --> Card[Workout card]
+  Card --> Candidates[Same sport on earlier days, duration within 20%]
+  Candidates --> Basis{Comparison basis}
+  Basis -->|Ride with power| Power[Average watts within 12%]
+  Basis -->|Run, walk or swim| Pace[Pace within 10%]
+  Basis -->|Other| Distance[Distance within 20%, or duration only]
+  Power --> Rank[Add a small penalty for a different earlier session that day. Keep six]
+  Pace --> Rank
+  Distance --> Rank
+  Rank --> Sheet[Workout sheet: HR trail among the shown matches]
+  Sheet --> Context[After opening, read feedback, HRV and energy recorded before the selected day]
+```
+
+Ranking uses only the workouts themselves. Average HR, check-ins and later mornings appear after selection and never change the order. An empty following week is unknown, not rest. [Matching](../../deja-vu-app/src/training/match.ts) and [context](../../deja-vu-app/src/training/readTraining.ts) are covered by [tests](../../deja-vu-app/src/training/__tests__/match.test.js) with fictional workouts.

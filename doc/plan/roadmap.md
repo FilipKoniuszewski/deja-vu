@@ -40,6 +40,7 @@ This table is the agreed sequence for Déjà Vu. Keep the version numbers and sc
 | **v6.5** | Connect verified day evidence to Daily AI reports | Integrated · iPhone check pending |
 | **v7.0–7.2** | Verified sections, local candidates and one dated experience | Generated on iPhone |
 | **v7.3–7.5** | Linked dates, longer follow-ups and automatic ranking | [Offline checks passed](#v7-milestone-review) · device checks open |
+| **v8.0** | Local training comparisons: similar workouts and similar calendar weeks | Implemented · [flow](../product/mvp-diagram.md#v8--training-comparisons) · device checks open |
 
 ### v6.0 · Private reports
 
