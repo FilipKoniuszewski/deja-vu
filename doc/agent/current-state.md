@@ -54,7 +54,7 @@ The product question is “Have I felt like this before? What did I do, and how 
 
 ## Runtime and authorization
 
-- [Settings → Mac connection → AI privacy → Share data with AI](../../README.md#ai-report-privacy-on-iphone) is the single switch. Turning sharing off queues vector removal. Do not assume the current switch state. Leave it under Filip’s control.
-- Metro uses port 8081. The Mac private HTTPS listener last ran on 3443. The paired routes are POST /v1/memory, /v1/recall and /v1/reports. Recheck live state before relying on it. [Setup](../../README.md#private-bff-pairing-on-the-mac). Preserve pairing, Keychain and ignored environment files. Keep provider keys server-side.
+- [Settings → Mac connection → AI privacy → Share data with AI](../guide.md#ai-report-privacy-on-iphone) is the single switch. Turning sharing off queues vector removal. Do not assume the current switch state. Leave it under Filip’s control.
+- Metro uses port 8081. The Mac private HTTPS listener last ran on 3443. The paired routes are POST /v1/memory, /v1/recall and /v1/reports. Recheck live state before relying on it. [Setup](../guide.md#private-bff-pairing-on-the-mac). Preserve pairing, Keychain and ignored environment files. Keep provider keys server-side.
 - `75b54d8` · The Mac backend was restarted with both `REPORT_DAILY_AUTO=unlimited` and `REPORT_DAILY_MANUAL=unlimited` in the ignored local environment. The shared monthly budget remains USD 5. Client deduplication still applies. Dev offers Generate or Update after a limit or a successful report. Both typechecks and 351 app and 52 backend tests passed.
 - No standing authorization for agent-initiated personal trials, paid experiments, exports or training. Never regenerate just to verify the UI. See [report privacy](../adr/0019-private-ai-reports.md) and [semantic recall](../adr/0021-morning-note-embeddings.md).

@@ -1,6 +1,6 @@
 # iPhone checks
 
-Use an [iPhone development build](../../README.md#read-apple-health-data-on-an-iphone). Select the checks relevant to the change. Keep screenshots and health records out of Git.
+Use an [iPhone development build](../guide.md#read-apple-health-data-on-an-iphone). Select the checks relevant to the change. Keep screenshots and health records out of Git.
 
 ## Daily and navigation
 

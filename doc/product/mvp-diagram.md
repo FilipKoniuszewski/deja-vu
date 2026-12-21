@@ -430,7 +430,7 @@ flowchart LR
   Revoke[Mac revoke command] -->|Delete pending code and device hashes| DB
 ```
 
-[Private pairing](../../README.md#private-bff-pairing-on-the-mac) runs separately from the demo. This flow carries no health records or report inputs.
+[Private pairing](../guide.md#private-bff-pairing-on-the-mac) runs separately from the demo. This flow carries no health records or report inputs.
 
 ## v6.0.4 · Private report endpoint
 
@@ -460,7 +460,7 @@ flowchart TD
   Filter -->|Context and supported history| Report[200 · ID, match count and sentence arrays]
 ```
 
-[The endpoint](../../README.md#private-report-endpoint) is off by default. Both calls disable response storage. One attempt can incur two charges. The Mac records content-free reasons for removed sentences and rejected drafts. SQLite never stores report content, prompts, notes or health data.
+[The endpoint](../guide.md#private-report-endpoint) is off by default. Both calls disable response storage. One attempt can incur two charges. The Mac records content-free reasons for removed sentences and rejected drafts. SQLite never stores report content, prompts, notes or health data.
 
 ## v6.0.5 · Local report permissions
 
@@ -472,7 +472,7 @@ flowchart TD
   Reset[Forget, revocation or new pairing] --> Off
 ```
 
-[Privacy settings](../../README.md#ai-report-privacy-on-iphone) use a fresh Keychain choice per paired origin.
+[Privacy settings](../guide.md#ai-report-privacy-on-iphone) use a fresh Keychain choice per paired origin.
 
 ## v6.0.6 · Gated Daily report
 
