@@ -59,8 +59,6 @@ export function shownView(
 
 export type DailyReport = ReportView & {
   regenerate?: () => void;
-  /** Writing takes longer than usual, so the local summary is shown meanwhile. */
-  slow?: boolean;
 };
 
 /** Similar mornings named in the headline, or null when there is no close match. */
@@ -91,7 +89,6 @@ export function awaitingReport(
   return (
     ai?.status === "loading" &&
     !ai.text &&
-    !ai.slow &&
     !failed &&
     (!preview || !!matchCount(preview.headline))
   );

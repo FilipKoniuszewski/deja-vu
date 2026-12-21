@@ -25,13 +25,11 @@ export type ReportView = {
 type Send = (
   url: string,
   options: {
-    method: "POST";
     redirect: "error";
     credentials: "omit";
     headers: Record<string, string>;
-    body: string;
     signal: AbortSignal;
-  },
+  } & ({ method: "GET" } | { method: "POST"; body: string }),
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 type Attempt = { day: string; id: string; done: boolean };
 type Run = {
@@ -177,13 +175,37 @@ export function createReportSession(
           (dispatched?.day === day && dispatched.identity !== identity))
       )
         return await fallback("changed");
+      loading();
+      // Probe only for a new report, before reserving an attempt or sending context.
+      const probe = new AbortController();
+      const stopProbe = () => probe.abort();
+      controller.signal.addEventListener("abort", stopProbe);
+      const deadline = setTimeout(stopProbe, 3000);
+      try {
+        const response = await send(origin + "/v1/device", {
+          method: "GET",
+          redirect: "error",
+          credentials: "omit",
+          signal: probe.signal,
+          headers: { Authorization: "Bearer " + token },
+        }).catch(() => null);
+        if (stopped()) return;
+        if (response?.status === 401) {
+          await forget(vault, key);
+          return;
+        }
+        if (probe.signal.aborted || response?.status !== 204)
+          return await fallback("offline");
+      } finally {
+        clearTimeout(deadline);
+        controller.signal.removeEventListener("abort", stopProbe);
+      }
       const id = mode === "automatic" && same ? previous.id : uuid();
       const attempt = { day, id, done: mode === "manual" };
       await vault.save(marker, JSON.stringify(attempt));
       if (stale() || controller.signal.aborted) return;
       cache = undefined;
       dispatched = { day, identity };
-      loading();
       const note = data.context.reference.note;
       let context = data.context;
       const dates = new Map(data.localDates);

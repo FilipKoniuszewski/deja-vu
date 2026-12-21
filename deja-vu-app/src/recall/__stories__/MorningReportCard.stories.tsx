@@ -93,10 +93,6 @@ export const Writing: Story = { args: { ai: { status: "loading" } } };
 export const WritingWhileComparing: Story = {
   args: { preview: undefined, busy: true, ai: { status: "loading" } },
 };
-/** Writing takes longer than usual, so the local summary is shown meanwhile. */
-export const WritingSlowly: Story = {
-  args: { ai: { status: "loading", slow: true } },
-};
 /** A report saved earlier today appears at once, while mornings are still being compared. */
 export const SavedWhileComparing: Story = {
   args: {

@@ -56,13 +56,13 @@ test("another day or changed access never reuses a view", () => {
   expect(shownView(undefined, undefined)).toBeUndefined();
 });
 
-test("the wait shows only while a first report can be written, and not for long", () => {
+test("the wait shows only while a first report can be written, even after a long wait", () => {
   const found = { headline: "8 similar mornings" };
   const none = { headline: "No close matches among 12 earlier mornings." };
   expect(awaitingReport(loading, undefined, false)).toBe(true);
   expect(awaitingReport(loading, found, false)).toBe(true);
   expect(awaitingReport(loading, found, true)).toBe(false);
-  expect(awaitingReport({ ...loading, slow: true }, found, false)).toBe(false);
+  expect(awaitingReport({ ...loading, slow: true }, found, false)).toBe(true);
   expect(awaitingReport({ ...report, ...loading }, found, false)).toBe(false);
   expect(awaitingReport(undefined, found, false)).toBe(false);
   // No close match means nothing is written, while a saved report stays.

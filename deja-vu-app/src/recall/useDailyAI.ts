@@ -147,12 +147,10 @@ export function useDailyAI(
       : undefined;
   const view = visible ? shownView(answer, earlier) : undefined;
   const waiting = view?.status === "loading" && !view.text;
-  const comparing = !snapshot;
-  const slow = useWaitLimit(waiting, comparing, checkIn);
-  if (!view || (slow && comparing)) return;
+  const comparisonExpired = useWaitLimit(waiting && !snapshot, checkIn);
+  if (!view || comparisonExpired) return;
   return {
     ...view,
-    slow,
     regenerate: snapshot ? () => setManual({ snapshot, access }) : undefined,
   };
 }

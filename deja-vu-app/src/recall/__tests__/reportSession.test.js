@@ -26,9 +26,14 @@ async function setup(storage) {
     identity: "private identifier",
     status: 200,
     valid: true,
+    probes: [],
     reply: answer,
   };
   const send = async (url, init) => {
+    if (init.method === "GET") {
+      config.probes.push({ url, init });
+      return { status: (await config.probe?.(init.signal)) ?? 204 };
+    }
     const payload = JSON.parse(init.body);
     calls.push({ url, init, payload });
     await config.wait?.();
@@ -141,7 +146,7 @@ test("ignore stale, aborted, mismatched and malformed responses", async () => {
   }
 });
 test("no requests for history, missing evidence, disabled reports or missing pairing", async () => {
-  const { run, calls, vault, values } = await setup();
+  const { run, calls, vault, values, config } = await setup();
   await run({ date: date - 86400000 });
   await run({ build: async () => null });
   values.delete(tokenKey(address));
@@ -149,6 +154,7 @@ test("no requests for history, missing evidence, disabled reports or missing pai
   values.set(tokenKey(address), "b".repeat(64));
   await saveConsent(address, vault, off);
   await run();
+  expect(config.probes).toHaveLength(0);
   expect(calls).toHaveLength(0);
 });
 test("server limits and failed validation keep local copy, revocation clears credentials", async () => {
@@ -514,4 +520,43 @@ test("a capped automatic attempt permits repeated explicit updates without autom
     "automatic",
     ...Array(6).fill("manual"),
   ]);
+});
+
+test("an unreachable device check sends no context and leaves automatic generation available", async () => {
+  const { config, run, calls, values } = await setup();
+  config.probe = () => {
+    throw Error("offline");
+  };
+  expect(await run()).toEqual({ status: "offline" });
+  expect(config.probes[0]).toMatchObject({
+    url: address + "/v1/device",
+    init: {
+      method: "GET",
+      headers: { Authorization: "Bearer " + "a".repeat(64) },
+    },
+  });
+  expect(config.probes[0].init.body).toBeUndefined();
+  expect(values.has("daily.v1." + tokenKey(address))).toBe(false);
+  expect(calls).toHaveLength(0);
+  config.probe = undefined;
+  expect((await run()).status).toBe("ready");
+  await run();
+  expect(config.probes).toHaveLength(2);
+});
+
+test("a stalled device check times out without losing pairing", async () => {
+  const { config, run, calls, values } = await setup();
+  config.probe = (signal) =>
+    new Promise((_, reject) => signal.addEventListener("abort", reject));
+  expect(await run()).toEqual({ status: "offline" });
+  expect(values.has(tokenKey(address))).toBe(true);
+  expect(calls).toHaveLength(0);
+});
+
+test("a revoked device cannot send a report", async () => {
+  const { config, run, calls, values } = await setup();
+  config.probe = () => 401;
+  expect(await run()).toBeUndefined();
+  expect(values.has(tokenKey(address))).toBe(false);
+  expect(calls).toHaveLength(0);
 });

@@ -455,7 +455,7 @@ subjectAltName=IP:127.0.0.1
         "7 days later · You felt more rested in 4 of 5",
       );
       expect(first?.text).not.toContain("900 km");
-      expect(cacheControl).toEqual(["no-store", "no-store", "no-store"]);
+      expect(cacheControl).toEqual(Array(4).fill("no-store"));
       expect(String(outbound?.body)).toContain("Znów trudno");
       expect(await run()).toEqual(first);
       expect((await post(token)).status).toBe(409);
