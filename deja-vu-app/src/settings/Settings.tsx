@@ -150,7 +150,7 @@ export function Settings({
             </View>
             <View style={s.group}>
               <Text style={s.caption}>DAILY</Text>
-              {row("Report history", "Saved AI reports and feedback")}
+              {row("Report history", "Local and AI reports")}
             </View>
             {address && (
               <View style={s.group}>

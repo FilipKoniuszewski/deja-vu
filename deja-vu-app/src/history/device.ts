@@ -27,6 +27,9 @@ async function connect() {
     return {
       ...store,
       sync: morningSync(db, uuid.v4, readMorning),
+      async saveLocal(...args: Parameters<HistoryStore["saveLocal"]>) {
+        if (await store.saveLocal(...args)) historyChanged();
+      },
       async save(...args: Parameters<HistoryStore["save"]>) {
         await store.save(...args);
         historyChanged();

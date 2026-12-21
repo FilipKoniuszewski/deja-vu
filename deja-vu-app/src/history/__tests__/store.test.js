@@ -58,7 +58,9 @@ test("SQLite retains immutable versions across launches, isolates votes and dele
       "Not useful",
       "Useful",
     ]);
-    expect(await reopened.list(true)).toEqual([{ ...report, vote: "Useful" }]);
+    expect(await reopened.list(true)).toEqual([
+      { ...report, source: "ai", vote: "Useful" },
+    ]);
     expect(
       db.query("SELECT id FROM reports WHERE evidence IS NOT NULL").all(),
     ).toEqual([{ id: "one" }]);
@@ -103,6 +105,51 @@ test("upgrade v2 without guessing old sources and keep dates tied to the saved v
       savedAt: 0,
     });
     expect(await reopened.choice("old")).toBe("Useful");
+  } finally {
+    db.close();
+  }
+});
+
+test("v3 migration separates local summaries from AI restore, feedback and deletion", async () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`CREATE TABLE reports(id TEXT PRIMARY KEY,day TEXT,savedAt INTEGER,
+      text TEXT,model TEXT,promptVersion TEXT,evidence TEXT,vote TEXT,sourceDays TEXT);
+      INSERT INTO reports VALUES('old','2026-03-17',1,'Earlier','test','v2','{}','Useful',NULL);
+      PRAGMA user_version=3;`);
+    const history = await openHistory(adapter(db));
+    const local = {
+      id: "local",
+      day: report.day,
+      text: "3 similar mornings",
+      savedAt: 2,
+    };
+    expect(await history.saveLocal(local, 1)).toBe(true);
+    const reopened = await openHistory(adapter(db));
+    expect(await reopened.saveLocal({ ...local, id: "copy" }, 1)).toBe(false);
+    expect((await reopened.list()).map((r) => r.source)).toEqual([
+      "local",
+      "ai",
+    ]);
+    expect((await reopened.latest(report.day)).id).toBe("old");
+    expect(await reopened.rate(local.id, "Useful")).toBe(true);
+    expect(await reopened.list(true)).toHaveLength(2);
+    expect(
+      db.query("SELECT evidence FROM reports WHERE id='local'").get().evidence,
+    ).toBeNull();
+    await reopened.remove("old");
+    expect(await reopened.latest(report.day)).toBeUndefined();
+    const updated = { ...local, id: "new", text: "4 similar mornings" };
+    expect(await reopened.saveLocal(updated, 2)).toBe(true);
+    await reopened.remove(updated.id);
+    expect(await reopened.saveLocal(updated, 2)).toBe(false);
+    expect(await reopened.list()).toHaveLength(1);
+    await reopened.clear();
+    expect(await reopened.list()).toEqual([]);
+    expect(await reopened.saveLocal(local, 1)).toBe(false);
+    expect(await reopened.saveLocal({ ...local, day: "2026-03-18" }, 0)).toBe(
+      true,
+    );
   } finally {
     db.close();
   }

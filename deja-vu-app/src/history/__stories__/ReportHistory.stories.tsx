@@ -5,6 +5,7 @@ import { HistoryView, QuickVote } from "../ReportHistory";
 import type { SavedReport, Vote } from "../store";
 const sample: SavedReport = {
   id: "a",
+  source: "ai",
   day: "2026-03-17",
   savedAt: Date.UTC(2026, 2, 17, 8, 15),
   text: "You rated your energy low despite strong motivation.\n\nOf the 5 workouts that felt harder than expected, 4 still left you satisfied.",

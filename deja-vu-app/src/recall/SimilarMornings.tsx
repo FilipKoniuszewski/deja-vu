@@ -1,5 +1,6 @@
 import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
+import { useLocalHistory } from "../history/useLocalHistory";
 import { useDailyAI } from "./useDailyAI";
 import type { Snapshot } from "./dailySnapshot";
 import { DailySummary } from "./DailySummary";
@@ -449,6 +450,7 @@ export function SimilarMornings({
     feedback,
   ]);
   const usable = !day.partial && !!day.hrv && !!day.minutes;
+  const localSaveFailed = useLocalHistory(usable ? snapshot : null, checkIn);
   const ai = announced(
     useDailyAI(snapshot, active && today && usable ? day.date : null),
     preview,
@@ -505,6 +507,11 @@ export function SimilarMornings({
           failed={failed}
           onPress={search}
         />
+      )}
+      {localSaveFailed && (
+        <Text accessibilityLiveRegion="polite" style={s.note}>
+          Couldn’t save the local summary to history.
+        </Text>
       )}
       {open && (
         <Modal

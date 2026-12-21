@@ -283,7 +283,7 @@ export function HistoryView({
         <Text style={s.hint}>
           {useful
             ? "No reports marked useful yet."
-            : "New AI reports will appear here."}
+            : "New reports will appear here."}
         </Text>
       )}
       {reports.map((r) => {
@@ -300,7 +300,7 @@ export function HistoryView({
             >
               <View style={{ flex: 1, gap: 5 }}>
                 <Text style={s.title}>
-                  {date} · {clock}
+                  {date} · {clock} · {r.source === "local" ? "Local" : "AI"}
                 </Text>
                 <Text
                   numberOfLines={expanded ? undefined : 2}
@@ -328,7 +328,7 @@ export function HistoryView({
       })}
       {more && <Action title="Show older reports" onPress={more} />}
       {!useful && reports.length > 0 && (
-        <Action title="Delete all AI reports" danger onPress={() => remove()} />
+        <Action title="Delete all reports" danger onPress={() => remove()} />
       )}
     </View>
   );
@@ -358,7 +358,7 @@ export function ReportHistory() {
   }, [useful, limit, rev, retry]);
   function remove(id?: string) {
     Alert.alert(
-      id ? "Delete this report?" : "Delete all AI reports?",
+      id ? "Delete this report?" : "Delete all reports?",
       "This permanently removes the selected reports, their feedback and saved evidence from this iPhone. Your check-ins, notes, workouts and Apple Health data stay unchanged.",
       [
         { text: "Cancel", style: "cancel" },

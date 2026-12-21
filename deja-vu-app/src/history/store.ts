@@ -12,7 +12,10 @@ export type Version = {
   promptVersion: string;
   sources?: ReportSources;
 };
-export type SavedReport = Version & { vote: Vote | null };
+export type SavedReport = Version & {
+  source: "ai" | "local";
+  vote: Vote | null;
+};
 type Param = string | number;
 export interface SQL {
   execAsync(sql: string): Promise<void>;
@@ -77,7 +80,27 @@ export async function openHistory(db: SQL) {
       ALTER TABLE reports ADD COLUMN sourceDays TEXT;
       PRAGMA user_version=3;
       COMMIT;`);
-  } else if (schema.user_version !== 3)
+  }
+  if (schema.user_version <= 3) {
+    // All versions saved before v4 were written by AI. A deletion keeps
+    // only a cutoff so reopening Daily cannot immediately recreate the entry.
+    await db.execAsync(`
+      BEGIN IMMEDIATE;
+      ALTER TABLE reports ADD COLUMN source TEXT NOT NULL DEFAULT 'ai'
+        CHECK(source IN ('ai','local'));
+      CREATE TABLE local_deletion (
+        singleton INTEGER PRIMARY KEY CHECK(singleton=1), day TEXT NOT NULL, removedAt INTEGER NOT NULL
+      );
+      CREATE TRIGGER remember_local_deletion AFTER DELETE ON reports
+      WHEN OLD.source='local'
+      BEGIN
+        INSERT INTO local_deletion VALUES(1, OLD.day, ROUND((julianday('now')-2440587.5)*86400000))
+        ON CONFLICT(singleton) DO UPDATE SET day=excluded.day,removedAt=excluded.removedAt
+        WHERE excluded.day>=local_deletion.day;
+      END;
+      PRAGMA user_version=4;
+      COMMIT;`);
+  } else if (schema.user_version !== 4)
     throw Error("Unsupported history version");
   return {
     async save(r: Version, c: ReportContextV2) {
@@ -104,11 +127,32 @@ export async function openHistory(db: SQL) {
         if (!existing) throw Error("Report version conflict");
       }
     },
+    async saveLocal(
+      r: Pick<Version, "id" | "day" | "savedAt" | "text">,
+      editedAt: number,
+    ) {
+      const result = await db.runAsync(
+        `INSERT INTO reports(id,day,savedAt,text,model,promptVersion,source)
+         SELECT ?,?,?,?,'','','local'
+         WHERE NOT EXISTS (SELECT 1 FROM reports WHERE day=? AND source='local' AND text=?)
+           AND NOT EXISTS (SELECT 1 FROM local_deletion WHERE day=? AND removedAt>=?)`,
+        r.id,
+        r.day,
+        r.savedAt,
+        r.text,
+        r.day,
+        r.text,
+        r.day,
+        editedAt,
+      );
+      return result.changes === 1;
+    },
+    // Daily restores only the AI narrative. Local comparisons are recomputed.
     async latest(day: string) {
       const [row] = await db.getAllAsync<
         Pick<Version, "id" | "text" | "savedAt"> & { sourceDays: string | null }
       >(
-        "SELECT id,text,savedAt,sourceDays FROM reports WHERE day=? ORDER BY savedAt DESC,rowid DESC LIMIT 1",
+        "SELECT id,text,savedAt,sourceDays FROM reports WHERE day=? AND source='ai' ORDER BY savedAt DESC,rowid DESC LIMIT 1",
         day,
       );
       if (!row) return;
@@ -118,7 +162,7 @@ export async function openHistory(db: SQL) {
     },
     list(useful = false, limit = 20) {
       return db.getAllAsync<SavedReport>(
-        "SELECT id,day,savedAt,text,model,promptVersion,vote FROM reports WHERE (?=0 OR vote='Useful') ORDER BY day DESC,savedAt DESC,rowid DESC LIMIT ?",
+        "SELECT id,day,savedAt,text,model,promptVersion,source,vote FROM reports WHERE (?=0 OR vote='Useful') ORDER BY day DESC,savedAt DESC,rowid DESC LIMIT ?",
         Number(useful),
         limit,
       );
