@@ -91,7 +91,7 @@ The [local verifier](deja-vu-bff/src/trial/verifier) runs separately from the ap
 - **GitHub Actions** — continuous integration and manually triggered deployments.
 - **Docker · Docker Compose · GitHub Container Registry** — backend packaging, distribution and deployment.
 
-## Try it locally
+## Storybook 
 
 With Bun 1.4.5 and Node.js installed, run the following from the repository root.
 
