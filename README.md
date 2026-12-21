@@ -22,6 +22,53 @@ In the example above, you slept **6 h 51 min** and your HRV was **15% above your
 
 You can also compare [workouts and training weeks](doc/guide.md#training-comparisons). Later outcomes never influence which matches appear. These comparisons describe your history and cannot establish what caused a change.
 
+## How it works
+
+The [React Native app](deja-vu-app) uses Expo and a [Swift module](deja-vu-app/modules/workout-heart) to read HealthKit data. Morning matching, training comparisons and trends run on the iPhone and work offline.
+
+Optional AI reports use a [Bun backend](deja-vu-bff) on a paired Mac. Enabling **Share data with AI** allows report inputs and eligible notes to be processed by external services. Read about [report privacy](doc/adr/0019-private-ai-reports.md) and [note indexing](doc/adr/0021-morning-note-embeddings.md) before enabling sharing.
+
+## Tech stack
+
+### iPhone app
+
+- **React Native · React · TypeScript** — Daily, Trends, check-ins and on-device comparisons.
+- **Expo** — native development builds and over-the-air updates with Expo Updates.
+- **Apple HealthKit** — read-only access to sleep, heart measurements and workouts.
+- **Swift · Expo Modules** — a [native reader](deja-vu-app/modules/workout-heart) for historical workout heart rate samples.
+- **SQLite · SQLCipher** — encrypted [report history](deja-vu-app/src/history) via Expo SQLite.
+- **iOS Keychain · Expo SecureStore** — the database key and device pairing credentials.
+
+### Private backend
+
+- **Bun · TypeScript** — a [private HTTPS API](deja-vu-bff/src/private) for device pairing, report generation and note retrieval.
+- **Zod** — runtime validation of incoming data and structured model responses.
+- **SQLite** — device registrations, request limits and usage accounting via `bun:sqlite`. Report text stays out of this database.
+
+### AI reports and semantic search
+
+- **GPT-6.2 Sol** (`gpt-6.2-sol`) — drafts morning reports from the evidence prepared on the iPhone.
+- **GPT-5.4 mini** — checks individual sentences against that evidence and reviews potential matches between morning notes.
+- **OpenAI Responses API · Structured Outputs** — strict JSON schemas for [writing and verification](deja-vu-bff/src/private/structured.ts).
+- **OpenAI `text-embedding-3-large`** — converts eligible morning notes into 3,072-dimensional vectors.
+- **Qdrant Cloud** — stores those vectors and retrieves [similar notes](deja-vu-bff/src/qdrant) using cosine similarity.
+
+### Local AI experiments
+
+The [local verifier](deja-vu-bff/src/trial/verifier) runs separately from the app’s AI reports.
+
+- **Qwen3-4B-Instruct-2507** — a 4-bit model trained on fictional examples to identify unsupported report sentences.
+- **Python · MLX · MLX-LM** — local training and evaluation on Apple silicon.
+- **QLoRA** — fine-tuning with low-rank adapters while keeping the base model weights frozen.
+
+### Testing and delivery
+
+- **Bun test · TypeScript** — automated tests and type checks for both packages.
+- **Storybook · React Native Web · Vite** — interactive previews with fictional health data.
+- **Chromatic** — visual regression checks for UI components.
+- **GitHub Actions** — continuous integration and manually triggered deployments.
+- **Docker · Docker Compose · GitHub Container Registry** — backend packaging, distribution and deployment.
+
 ## Try it locally
 
 With Bun 1.4.5 and Node.js installed, run the following from the repository root.
@@ -35,11 +82,5 @@ bun run storybook
 Open [the morning report](http://localhost:6006/?path=/story/pages-app--today-after-skip) or browse **Pages → App**. The demo uses an in-memory history and runs without an iPhone, a backend or API keys.
 
 For real Apple Health readings, follow the [iPhone setup guide](doc/guide.md#read-apple-health-data-on-an-iphone). You’ll need Xcode, CocoaPods and a signing team with HealthKit support.
-
-## How it works
-
-The [React Native app](deja-vu-app) uses Expo and a [Swift module](deja-vu-app/modules/workout-heart) to read HealthKit data. Morning matching, training comparisons and trends run on the iPhone and work offline.
-
-Optional AI reports use a [Bun backend](deja-vu-bff) on a paired Mac. Enabling **Share data with AI** allows report inputs and eligible notes to be processed by external services. Read about [report privacy](doc/adr/0019-private-ai-reports.md) and [note indexing](doc/adr/0021-morning-note-embeddings.md) before enabling sharing.
 
 [User and developer guide](doc/guide.md) · [Architecture decisions](doc/adr/README.md) · [Roadmap](doc/plan/roadmap.md) · [Contributing guidelines](AGENTS.md)
