@@ -2,10 +2,10 @@
 
 ## Everyday work
 
-- Talk to Filip in Polish. Write code, UI, documentation and commits in English. Preserve the language of personal notes.
+- Reply in the contributor’s preferred language. Write code, UI, documentation and commits in English. Preserve the language of personal notes.
 - Start with [current state](doc/agent/current-state.md) and `git status`. Read the [context](doc/agent/context.md) and [roadmap](doc/plan/roadmap.md) when the change touches product direction or release scope. Read the relevant code, tests and diff before editing.
 - Use Bun. Run the relevant tests and typecheck in affected packages. For a bug, reproduce the failing case first.
-- Mention material limitations and any required iPhone rebuild. Leave documentation updates, project skill runs, and Storybook story updates and builds for a major milestone unless Filip requests them.
+- Mention material limitations and any required iPhone rebuild. Leave documentation updates, project skill runs, and Storybook story updates and builds for a major milestone unless explicitly requested.
 - Commit and push each completed, tested step to the current upstream. Review the staged diff and outgoing commits, use focused English Conventional Commits and exclude unrelated or unfinished changes.
 - Keep routine work focused. Read relevant sections, summarize long tool output and avoid repeating unchanged checks. Reserve broad audits and full exports for milestones unless needed to diagnose or verify the change.
 
@@ -16,7 +16,7 @@
 
 ## Major milestone only
 
-Run this checklist when closing a major version such as v6 before v7, or when Filip explicitly declares a milestone. Minor and patch releases stay in everyday mode.
+Run this checklist when closing a major version such as v6 before v7, or when a contributor explicitly declares a milestone. Minor and patch releases stay in everyday mode.
 
 - Review accumulated changes and fill test gaps. Use relevant [project skills](.agents/skills) once for the milestone. Check Git status and review the scoped diff, including new files.
 - In affected packages run `TZ=Europe/Warsaw bun test` and `bun run typecheck`. Check both for shared contracts. Run `git diff --check`.
