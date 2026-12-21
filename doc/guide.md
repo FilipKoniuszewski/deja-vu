@@ -84,7 +84,7 @@ Tap a date to open its details. Swipe right on the daily metrics to move back on
 
 In **Overview → Daily**, use the arrows to move by a week or tap the date range to open the calendar. One, two or three dots indicate one, two or at least three recorded workouts. Choose **Today** to return to the latest week.
 
-**Trends** ends at the rightmost day of the displayed week. Tap or drag across a chart to inspect all three metrics. Switch to **Daily** to open that date. Selecting a weekly point opens the last displayed day of that week. Each chart has its own scale. HRV and resting HR lines break at missing readings.
+**Trends** opens with the date selected in **Daily**. Tap or drag across a chart to inspect all three metrics. A weekly point represents the week up to its last displayed day. Returning to **Daily** keeps your original date. Each chart has its own scale. HRV and resting HR lines break at missing readings.
 
 - **7D**, **30D** and **90D** show daily HRV, resting heart rate and VO₂ max.
 - **1Y** groups 365 days by Monday–Sunday weeks. The first and last weeks may be shorter. Each metric shows how many days contributed to its mean.

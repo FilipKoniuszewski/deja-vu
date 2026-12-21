@@ -18,7 +18,7 @@ In the example above, you slept **6 h 51 min** and your HRV was **15% above your
 
 - **Daily** shows that HRV was lower the next day in 15 of those 20 cases. Only three pairs of check-ins recorded how rested you felt. Each observation shows its own count.
 - **Similar mornings** lets you open an earlier day, revisit a workout and compare readings one, three or seven days later.
-- **Trends** puts a single reading in context. Select a point on a chart and switch back to Daily to explore that date.
+- **Trends** puts a single reading in context. Explore other dates on the charts without changing the day you selected in Daily.
 
 ## From a morning report to a training comparison
 
