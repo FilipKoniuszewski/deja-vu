@@ -5,6 +5,14 @@
 Déjà Vu is an iPhone app that finds similar mornings in your Apple Health history. It combines sleep, heart rate variability (HRV) and training with short check-ins about how you felt.
 
 <p align="center">
+  <a href="https://filipkoniuszewski.github.io/deja-vu/"><img src="doc/images/demo.jpg" width="100%" alt="Watch the 55-second Déjà Vu demo with fictional training data"></a>
+</p>
+
+<p align="center"><a href="https://filipkoniuszewski.github.io/deja-vu/">Watch the demo</a> · 55 seconds · <a href="https://filipkoniuszewski.github.io/deja-vu/Deja-Vu-Familiar.mp4">Open MP4</a></p>
+
+## App screens
+
+<p align="center">
   <a href="doc/images/daily.png"><img src="doc/images/daily.png" width="32%" alt="Daily report with sleep, HRV, resting heart rate and 20 similar mornings"></a>
   <a href="doc/images/similar-mornings.png"><img src="doc/images/similar-mornings.png" width="32%" alt="Similar mornings with next-day changes and an earlier cycling session"></a>
   <a href="doc/images/trends.png"><img src="doc/images/trends.png" width="32%" alt="Seven-day trends for HRV, resting heart rate and VO₂ max"></a>
