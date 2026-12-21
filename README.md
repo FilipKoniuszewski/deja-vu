@@ -20,7 +20,21 @@ In the example above, you slept **6 h 51 min** and your HRV was **15% above your
 - **Similar mornings** lets you open an earlier day, revisit a workout and compare readings one, three or seven days later.
 - **Trends** puts a single reading in context. Select a point on a chart and switch back to Daily to explore that date.
 
-You can also compare [workouts and training weeks](doc/guide.md#training-comparisons). Later outcomes never influence which matches appear. These comparisons describe your history and cannot establish what caused a change.
+## From a morning report to a training comparison
+
+<p align="center">
+  <a href="doc/images/morning-report.png"><img src="doc/images/morning-report.png" width="32%" alt="Morning report with a Something familiar section recalling heavy legs before a tempo run"></a>
+  <a href="doc/images/similar-weeks.png"><img src="doc/images/similar-weeks.png" width="32%" alt="Similar weeks comparing running and cycling time across two Monday–Sunday charts"></a>
+  <a href="doc/images/similar-workouts.png"><img src="doc/images/similar-workouts.png" width="32%" alt="Running details with a heart rate comparison against six earlier runs of similar duration and pace"></a>
+</p>
+
+<p align="center"><em>Something familiar · Similar weeks · Runs like this</em></p>
+
+- **Something familiar** brings one earlier experience into the optional AI morning report. In this example, a tempo run felt harder than expected, yet you felt more rested the next morning.
+- **Similar weeks** opens when you tap the bars beside **Load · 7 days** in Daily. Compare the last complete calendar week with up to five earlier weeks by training time, sport and day.
+- **Runs like this** opens from the [workout card below the report](doc/images/workout-card.png). Tap **6 runs like this** to compare average heart rate, then **See all 6 runs** to inspect individual sessions.
+
+[Workout and week matching](doc/guide.md#training-comparisons) uses only information available at the time. Later outcomes never influence which matches appear.
 
 ## How it works
 
