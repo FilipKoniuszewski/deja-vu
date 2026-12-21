@@ -233,7 +233,28 @@ def score(stats):
     return (stats["all"]["fp"], stats["all"]["fn"])
 
 
-def batches(pool, previous, epoch, batch_size):
+def replay_indices(model, pool, epoch, budget, folder):
+    # Probe 10% of training blocks. Keep both sides of any failed contrast.
+    # Persist the sample before updates so resuming uses the same batch order.
+    path = folder / "replay.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    rng = random.Random(2026 + epoch)
+    failed = []
+    for i in rng.sample(range(0, len(pool), 4), max(1, len(pool) // 40)):
+        for j in (i, i + 1):
+            start = time.monotonic()
+            pair = [pool[j], pool[j + 2]]
+            if model.predict(pair) != [int(r["supported"]) for r in pair]:
+                failed.append(j)
+            budget.yield_gpu(start, "training-replay", mx)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(failed))
+    tmp.replace(path)
+    return failed
+
+
+def batches(pool, previous, epoch, batch_size, replay=None):
     # Preserve balanced updates from each contrast block. Replay the two
     # hardest validation categories using only their training examples.
     rng = random.Random(42 + epoch)
@@ -241,7 +262,9 @@ def batches(pool, previous, epoch, batch_size):
     for i in range(0, len(pool), 4):
         a, b, c, d = pool[i : i + 4]
         pairs.extend([[a, c], [b, d]])
-    if previous:
+    if replay is not None:
+        pairs.extend([pool[j], pool[j + 2]] for j in replay)
+    elif previous:
         hard = sorted(
             (g for g in previous if g != "all"),
             key=lambda g: score({"all": previous[g]}),
@@ -257,7 +280,7 @@ def batches(pool, previous, epoch, batch_size):
     ]
 
 
-def run(root, output, rounds, smoke, batch_size):
+def run(root, output, rounds, smoke, batch_size, expanded=False):
     output.mkdir(parents=True, exist_ok=True)
     lock = (output / "lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -268,6 +291,8 @@ def run(root, output, rounds, smoke, batch_size):
         if hashlib.file_digest(f, "sha256").hexdigest() != WEIGHTS:
             raise ValueError("Unexpected base weights")
     dataset = Path(__file__).with_name("dataset")
+    if expanded:
+        dataset = dataset / "v2"
     rows = {}
     fingerprint = hashlib.sha256(Path(__file__).read_bytes())
     for name in ("train", "validation", "test"):
@@ -275,7 +300,7 @@ def run(root, output, rounds, smoke, batch_size):
         fingerprint.update(raw)
         rows[name] = [json.loads(line) for line in raw.splitlines()]
         if smoke:
-            rows[name] = rows[name][:8]
+            rows[name] = rows[name][-8:] if expanded else rows[name][:8]
     if smoke:
         # Keep the final test out of subsequent pipeline checks.
         rows["test"] = rows["validation"]
@@ -290,9 +315,13 @@ def run(root, output, rounds, smoke, batch_size):
     print(
         "train, validation, test", len(pool), len(dev), len(tests["test"]), flush=True
     )
+    if expanded and not smoke:
+        if [len(pool), len(dev), len(rows["test"])] != [20000, 1280, 1280]:
+            raise ValueError("Regenerate v2 with dataset/expanded.ts")
+        tests = {"legacy": rows["test"][:400], "new": rows["test"][400:]}
     model = Verifier(path)
     budget.check("loaded", mx, True)
-    model.prepare(pool + dev + tests["test"], budget, output / "cache")
+    model.prepare(pool + dev + rows["test"], budget, output / "cache")
     base = tree_flatten(model.model.trainable_parameters())
     history = []
     best = 0
@@ -306,7 +335,11 @@ def run(root, output, rounds, smoke, batch_size):
                 model.restore(folder)
         else:
             if epoch:
-                updates = batches(pool, history[-1], epoch, batch_size)
+                replay = None
+                if expanded:
+                    replay = replay_indices(model, pool, epoch, budget, folder) if epoch > 1 else []
+                    print("training pairs replayed", len(replay), flush=True)
+                updates = batches(pool, history[-1], epoch, batch_size, replay)
                 progress = folder / "progress"
                 begin = int(progress.read_text()) if progress.exists() else 0
                 if begin:
@@ -365,5 +398,6 @@ if __name__ == "__main__":
     parser.add_argument("--rounds", type=int, choices=range(1, 6), default=2)
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--batch-size", type=int, choices=(2, 8), default=8)
+    parser.add_argument("--expanded", action="store_true", help="Use dataset/v2 and replay failed training pairs")
     args = parser.parse_args()
-    run(args.root, args.output, args.rounds, args.smoke, args.batch_size)
+    run(args.root, args.output, args.rounds, args.smoke, args.batch_size, args.expanded)

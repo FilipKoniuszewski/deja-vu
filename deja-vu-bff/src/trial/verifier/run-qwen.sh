@@ -14,7 +14,7 @@ for attempt in {1..48}; do
   else
     echo "$(date) Starting attempt $attempt"
     status=0
-    taskpolicy -b "$root/venv/bin/python" -u qwen.py "$root" "$output" || status=$?
+    taskpolicy -b "$root/venv/bin/python" -u qwen.py "$root" "$output" "${@:2}" || status=$?
     if [[ $status != 75 ]]; then exit "$status"; fi
   fi
   sleep 300
