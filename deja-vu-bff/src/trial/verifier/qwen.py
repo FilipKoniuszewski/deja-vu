@@ -159,7 +159,7 @@ class Verifier:
 
     def step(self, rows):
         self.model.train()
-        # Average two single-example gradients before the optimizer step.
+        # Accumulate without retaining multiple examples’ activations.
         losses, gradients = [], []
         for row in rows:
             labels = mx.array([int(row["supported"])])
@@ -168,7 +168,7 @@ class Verifier:
             losses.append(value)
             gradients.append(part)
         loss = sum(losses) / len(rows)
-        grad = tree_map(lambda a, b: (a + b) * 0.5, *gradients)
+        grad = tree_map(lambda *parts: sum(parts) / len(parts), *gradients)
         grad, norm = optim.clip_grad_norm(grad, 1.0)
         self.optimizer.update(self.model, grad)
         mx.eval(self.model.trainable_parameters(), self.optimizer.state, loss, norm)
@@ -233,7 +233,7 @@ def score(stats):
     return (stats["all"]["fp"], stats["all"]["fn"])
 
 
-def batches(pool, previous, epoch):
+def batches(pool, previous, epoch, batch_size):
     # Preserve balanced updates from each contrast block. Replay the two
     # hardest validation categories using only their training examples.
     rng = random.Random(42 + epoch)
@@ -249,10 +249,15 @@ def batches(pool, previous, epoch):
         )[:2]
         pairs += [p for p in pairs if p[0]["group"] in hard]
     rng.shuffle(pairs)
-    return pairs
+    # Preserve the same examples and order for both accumulation settings.
+    stride = batch_size // 2
+    return [
+        [row for pair in pairs[i : i + stride] for row in pair]
+        for i in range(0, len(pairs), stride)
+    ]
 
 
-def run(root, output, rounds, smoke):
+def run(root, output, rounds, smoke, batch_size):
     output.mkdir(parents=True, exist_ok=True)
     lock = (output / "lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -274,7 +279,7 @@ def run(root, output, rounds, smoke):
     if smoke:
         # Keep the final test out of subsequent pipeline checks.
         rows["test"] = rows["validation"]
-    fingerprint.update(str(smoke).encode())
+    fingerprint.update(str((smoke, batch_size)).encode())
     marker = output / "fingerprint"
     if marker.exists() and marker.read_text() != fingerprint.hexdigest():
         raise ValueError("Choose a fresh output directory for changed inputs")
@@ -301,15 +306,15 @@ def run(root, output, rounds, smoke):
                 model.restore(folder)
         else:
             if epoch:
-                pairs = batches(pool, history[-1], epoch)
+                updates = batches(pool, history[-1], epoch, batch_size)
                 progress = folder / "progress"
                 begin = int(progress.read_text()) if progress.exists() else 0
                 if begin:
                     model.restore(folder / str(begin))
-                for step, pair in enumerate(pairs[begin:], begin + 1):
+                for step, batch in enumerate(updates[begin:], begin + 1):
                     start = time.monotonic()
-                    loss = model.step(pair)
-                    if step % 50 == 0 or step == len(pairs):
+                    loss = model.step(batch)
+                    if step % (100 // batch_size) == 0 or step == len(updates):
                         checkpoint = folder / str(step)
                         checkpoint.mkdir(exist_ok=True)
                         model.save(checkpoint)
@@ -322,7 +327,7 @@ def run(root, output, rounds, smoke):
                             "step",
                             step,
                             "of",
-                            len(pairs),
+                            len(updates),
                             "loss",
                             loss,
                             flush=True,
@@ -359,5 +364,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--rounds", type=int, choices=range(1, 6), default=2)
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--batch-size", type=int, choices=(2, 8), default=8)
     args = parser.parse_args()
-    run(args.root, args.output, args.rounds, args.smoke)
+    run(args.root, args.output, args.rounds, args.smoke, args.batch_size)
