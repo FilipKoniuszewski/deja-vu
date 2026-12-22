@@ -1,14 +1,12 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parseEnv } from "node:util";
 
-// Keep the existing Mac listener and its paired devices intact during rollout.
+// Run the Dev backend on the Mac. Bun loads keys and TLS settings from .env.
+// Production runs on Railway with its own variables.
 const command = process.argv[2] ?? "serve";
 if (!["serve", "pair", "stats", "revoke"].includes(command))
   throw Error("Choose serve, pair, stats or revoke");
-const file = join(import.meta.dir, "..", ".env.dev.local");
-const config = parseEnv(await Bun.file(file).text());
-const enabled = !!config.OPENAI_API_KEY && !!config.QDRANT_API_KEY;
+const enabled = !!process.env.OPENAI_API_KEY && !!process.env.QDRANT_API_KEY;
 const child = Bun.spawn([
   process.execPath,
   ...(command === "serve" ? ["--watch"] : []),
@@ -17,8 +15,6 @@ const child = Bun.spawn([
 ], {
   env: {
     ...process.env,
-    OPENAI_API_KEY: config.OPENAI_API_KEY ?? "",
-    QDRANT_API_KEY: config.QDRANT_API_KEY ?? "",
     PRIVATE_REPORTS_ENABLED: String(enabled),
     PRIVATE_MEMORY_ENABLED: String(enabled),
     PRIVATE_DATA_DIR: join(homedir(), "Library/Application Support/DejaVuBFF-Dev"),
