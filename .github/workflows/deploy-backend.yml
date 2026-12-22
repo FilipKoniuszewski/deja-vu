@@ -9,9 +9,9 @@ on:
         type: string
         required: true
       target:
-        description: Destination (preview only verifies the published image)
+        description: Railway targets use railway-dev or railway-prod. Plain staging and production use Oracle.
         type: choice
-        options: [preview, railway-dev, staging, production]
+        options: [preview, railway-dev, railway-prod, staging, production]
         default: preview
         required: true
       notes:
@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           SHA=$(bash .github/scripts/resolve-commit.sh "$SHA")
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          [[ $TARGET =~ ^(preview|railway-dev|staging|production)$ && $NOTES =~ [^[:space:]] ]]
+          [[ $TARGET =~ ^(preview|railway-dev|railway-prod|staging|production)$ && $NOTES =~ [^[:space:]] ]]
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/backend.yml/runs?branch=main&head_sha=$SHA&status=success")
           build=$(jq -er --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY" '
             first(.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and
@@ -125,9 +125,9 @@ jobs:
 
   railway:
     needs: resolve
-    if: inputs.target == 'railway-dev' && github.ref == 'refs/heads/main'
-    environment: railway-dev
-    concurrency: backend-deploy-railway-dev
+    if: (inputs.target == 'railway-dev' || inputs.target == 'railway-prod') && github.ref == 'refs/heads/main'
+    environment: ${{ inputs.target }}
+    concurrency: backend-deploy-${{ inputs.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -148,7 +148,7 @@ jobs:
           RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
         run: |
           set -euo pipefail
-          : "${RAILWAY_TOKEN:?Set the Railway project token in the railway-dev environment}"
+          : "${RAILWAY_TOKEN:?Set the Railway project token in the selected GitHub environment}"
           output=$(./deja-vu-bff/deploy/railway.sh)
           echo "$output"
           id=$(grep -Eo 'id=[0-9a-f-]{36}' <<< "$output" | cut -d= -f2)
