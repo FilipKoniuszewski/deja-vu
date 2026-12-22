@@ -6,7 +6,7 @@ import { parseEnv } from "node:util";
 const command = process.argv[2] ?? "serve";
 if (!["serve", "pair", "stats", "revoke"].includes(command))
   throw Error("Choose serve, pair, stats or revoke");
-const file = join(homedir(), ".local/share/dejavu-railway/dev.env");
+const file = join(import.meta.dir, "..", ".env.dev.local");
 const config = parseEnv(await Bun.file(file).text());
 const enabled = !!config.OPENAI_API_KEY && !!config.QDRANT_API_KEY;
 const child = Bun.spawn([
