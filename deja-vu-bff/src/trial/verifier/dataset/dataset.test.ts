@@ -5,7 +5,7 @@ import type { Row } from "./blocks";
 import { dataset, phrases, serialize, splits, type Split } from "./generate";
 import { groups } from "./phrases";
 
-const data = expanded("v3");
+const data = expanded("v4");
 const legacy = dataset();
 const all = splits.flatMap((split) => data[split]);
 const blocks = (rows: Row[]) =>
@@ -22,7 +22,7 @@ function shared(a: Iterable<string>, b: Iterable<string>) {
   return [...new Set(b)].filter((text) => seen.has(text));
 }
 
-test("the original experiment stays reproducible and v3 preserves v2 rows and evaluation splits", () => {
+test("the original experiment stays reproducible and v4 preserves v2 rows and evaluation splits", () => {
   const hashes = {
     train: "d209594a19177b7d9285a3eac76d31bc256d0cb74fa074a430c493124adcfa2a",
     validation:
@@ -30,7 +30,8 @@ test("the original experiment stays reproducible and v3 preserves v2 rows and ev
     test: "5cb0ba2abbbedc3d6890572194e84d6221c4cfce4d87fed6ef0113c39ccbb368",
   };
   const v2 = expanded();
-  const again = expanded("v3");
+  const again = expanded("v4");
+  expect(again.challenge).toEqual(data.challenge);
   expect(v2.train).toHaveLength(20000);
   for (const split of splits) {
     expect(
@@ -48,6 +49,43 @@ test("the original experiment stays reproducible and v3 preserves v2 rows and ev
       true,
     );
   }
+});
+
+test("v4 balances contrasts and isolates the new challenge from previous runs", () => {
+  const prior = expanded("v3");
+  expect(prior.train.slice(20000)).toHaveLength(3600);
+  expect(prior.train.slice(20000).every((r) => r.group === "direction")).toBe(
+    true,
+  );
+  for (const [rows, count] of [
+    [data.train.slice(20000), 900],
+    [data.challenge, 180],
+  ] as const) {
+    for (const group of ["direction", "population", "window", "denominator"]) {
+      const subset = rows.filter((r) => r.group === group);
+      expect(subset).toHaveLength(count);
+      expect(subset.filter((r) => r.supported)).toHaveLength(count / 2);
+    }
+  }
+  expect(data.challenge).toHaveLength(720);
+  const known = [...all, ...prior.train];
+  for (const key of ["evidence", "claim"] as const)
+    expect(
+      shared(
+        known.map((r) => r[key]),
+        data.challenge.map((r) => r[key]),
+      ),
+    ).toEqual([]);
+  expect(
+    shared(
+      known.map((r) => template(r.claim)),
+      data.challenge.map((r) => template(r.claim)),
+    ),
+  ).toEqual([]);
+  expect(
+    new Set(data.challenge.map((r) => JSON.stringify([r.claim, r.evidence])))
+      .size,
+  ).toBe(720);
 });
 
 test("every rating has all ordered transitions with both labels", () => {
@@ -78,9 +116,7 @@ test("every rating has all ordered transitions with both labels", () => {
 
 test("every split has the agreed size, fields and categories", () => {
   expect(data.train).toHaveLength(23600);
-  expect(data.train.slice(20000).every((r) => r.group === "direction")).toBe(
-    true,
-  );
+
   expect(data.validation).toHaveLength(1280);
   expect(data.test).toHaveLength(1280);
   for (const split of splits)
@@ -342,8 +378,8 @@ function counts(evidence: string) {
 
 test("an independent reading of the text confirms the count labels", () => {
   const covered = new Map<string, number>();
-  const extra = new Set(data.train.slice(20000));
-  for (const split of splits)
+  const extra = new Set([...data.train.slice(20000), ...data.challenge]);
+  for (const split of [...splits, "challenge"] as const)
     for (const block of blocks(data[split]))
       for (const [i, row] of block.entries()) {
         // Traps repeat true counts and fail for another reason.

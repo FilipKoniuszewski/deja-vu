@@ -92,6 +92,10 @@ function countClaims(
       `For ${cohort}, ${k} of ${n} comparisons showed ${direction} ${noun} on ${when}.`,
       `Of the ${n} pairs for ${cohort}, ${k} had ${direction} ${noun} on ${when}.`,
     ],
+    challenge: [
+      `Among ${n} comparisons for ${cohort}, ${k} showed ${direction} ${noun} on ${when}.`,
+      `On ${when}, the number of pairs with ${direction} ${noun} for ${cohort} was ${k} out of ${n}.`,
+    ],
     validation: [
       `Taking ${cohort} as the reference, ${k} in ${n} pairs showed ${direction} ${noun} on ${when}.`,
     ],
@@ -101,8 +105,9 @@ function countClaims(
   };
 }
 
-export function expanded(version: "v2" | "v3" = "v2") {
+export function expanded(version: "v2" | "v3" | "v4" = "v2") {
   const original = dataset();
+  const challenge: Row[] = [];
   const reserved = new Set(
     cases.flatMap((c) => [...c.today, ...c.history].map(([x]) => x)),
   );
@@ -117,7 +122,7 @@ export function expanded(version: "v2" | "v3" = "v2") {
   }
   const output = {} as Record<Split, Row[]>;
   for (const split of ["test", "validation", "train"] as const) {
-    const rng = random(seedOf("v2/" + split));
+    let rng = random(seedOf("v2/" + split));
     const p = phrases[split];
     const blocks: Block[] = [];
     function add(label: string, make: () => Block | null) {
@@ -185,26 +190,37 @@ export function expanded(version: "v2" | "v3" = "v2") {
             });
 
     // Vary one feature of the statement while holding the others fixed.
-    const addCounts = (focused: boolean) => {
-      const groups = focused
-        ? (["direction"] as const)
-        : (["direction", "window", "denominator", "population"] as const);
-      const repeats = focused ? 20 : split === "train" ? 10 : 1;
+    const addCounts = (mode: "base" | "v3" | "v4" | "challenge") => {
+      const focused = mode === "v3" || mode === "v4";
+      const groups =
+        mode === "v3"
+          ? (["direction"] as const)
+          : (["direction", "window", "denominator", "population"] as const);
+      const repeats = {
+        base: split === "train" ? 10 : 1,
+        v3: 20,
+        v4: 5,
+        challenge: 1,
+      }[mode];
       for (const metric of [...ratings, "hrv"] as const)
         for (const days of [1, 3, 7] as const)
           for (const change of ["up", "down", "same"] as const)
             for (const group of groups)
               for (let i = 0; i < repeats; i++)
                 add(group, () => {
-                  const n = rng.int(5, 16),
+                  const n =
+                      mode === "challenge" ? rng.int(17, 19) : rng.int(5, 16),
                     k = rng.int(1, n - 2);
                   const cohort = rng.pick(cohorts);
                   const style = rng.pick(styles);
-                  const index = focused
-                    ? rng.int(6, 9)
-                    : split === "train"
-                      ? rng.int(0, 5)
-                      : 0;
+                  const index =
+                    mode === "challenge"
+                      ? rng.int(0, 1)
+                      : focused
+                        ? rng.int(6, 9)
+                        : split === "train"
+                          ? rng.int(0, 5)
+                          : 0;
                   const other = rng.pick(
                     (["up", "down", "same"] as const).filter(
                       (c) => c !== change,
@@ -224,7 +240,12 @@ export function expanded(version: "v2" | "v3" = "v2") {
                   const a = tally(n, change);
                   if (group === "direction" && a[other] === k) return null;
                   // Half the new blocks differ by just one paired observation.
-                  if (focused && i % 2 === 0 && Math.abs(a[other] - k) !== 1)
+                  if (
+                    focused &&
+                    group === "direction" &&
+                    i % 2 === 0 &&
+                    Math.abs(a[other] - k) !== 1
+                  )
                     return null;
                   const b =
                     group === "direction"
@@ -276,7 +297,7 @@ export function expanded(version: "v2" | "v3" = "v2") {
                         horizon,
                         k,
                         total,
-                      )[split][index]!,
+                      )[mode === "challenge" ? "challenge" : split][index]!,
                     };
                   }
                   const x = observation(a, days, cohort, change);
@@ -299,7 +320,7 @@ export function expanded(version: "v2" | "v3" = "v2") {
                   );
                 });
     };
-    addCounts(false);
+    addCounts("base");
 
     if (split === "train") {
       const extra = {
@@ -327,24 +348,36 @@ export function expanded(version: "v2" | "v3" = "v2") {
       for (let i = 0; i < old.length; i += 4)
         blocks.push(old.slice(i, i + 4) as Block);
       output[split] = rng.shuffle(blocks).flat();
-      if (version === "v3") {
+      if (version !== "v2") {
         // Preserve the v2 prefix. The trainer shuffles all pairs each epoch.
         blocks.length = 0;
-        addCounts(true);
+        addCounts(version);
         output[split].push(...blocks.flat());
+        if (version === "v4") {
+          // Unseen phrasing and larger cohorts, generated after all prior splits.
+          blocks.length = 0;
+          rng = random(seedOf("v4/challenge"));
+          addCounts("challenge");
+          challenge.push(...blocks.flat());
+        }
       }
     } else {
       // The trainer reports the legacy and new evaluation slices separately.
       output[split] = [...old, ...rng.shuffle(blocks).flat()];
     }
   }
-  return output;
+  return { ...output, challenge };
 }
 
 if (import.meta.main) {
-  const version = Bun.argv.includes("--v3") ? "v3" : "v2";
+  const version = Bun.argv.includes("--v4")
+    ? "v4"
+    : Bun.argv.includes("--v3")
+      ? "v3"
+      : "v2";
   const rows = expanded(version);
-  for (const split of splits) {
+  const files = version === "v4" ? [...splits, "challenge" as const] : splits;
+  for (const split of files) {
     await Bun.write(
       join(import.meta.dir, version, split + ".jsonl"),
       serialize(rows[split]),
