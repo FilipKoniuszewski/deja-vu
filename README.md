@@ -48,7 +48,7 @@ In the example above, you slept **6 h 51 min** and your HRV was **15% above your
 
 The [React Native app](deja-vu-app) uses Expo and a [Swift module](deja-vu-app/modules/workout-heart) to read HealthKit data. Morning matching, training comparisons and trends run on the iPhone and work offline.
 
-Optional AI reports use a [Bun backend](deja-vu-bff) on a paired Mac. Enabling **Share data with AI** allows report inputs and eligible notes to be processed by external services. Read about [report privacy](doc/adr/0019-private-ai-reports.md) and [note indexing](doc/adr/0021-morning-note-embeddings.md) before enabling sharing.
+Optional AI reports use a [Bun backend](deja-vu-bff) hosted on [Railway](doc/adr/0022-railway-production-backend.md). The iPhone pairs with it once. During development the same backend runs on the Mac. Enabling **Share data with AI** allows report inputs and eligible notes to be processed by external services. Read about [report privacy](doc/adr/0019-private-ai-reports.md) and [note indexing](doc/adr/0021-morning-note-embeddings.md) before enabling sharing.
 
 ## Tech stack
 
@@ -66,6 +66,7 @@ Optional AI reports use a [Bun backend](deja-vu-bff) on a paired Mac. Enabling *
 - **Bun · TypeScript** — a [private HTTPS API](deja-vu-bff/src/private) for device pairing, report generation and note retrieval.
 - **Zod** — runtime validation of incoming data and structured model responses.
 - **SQLite** — device registrations, request limits and usage accounting via `bun:sqlite`. Report text stays out of this database.
+- **Railway** — [production hosting](doc/adr/0022-railway-production-backend.md) over HTTPS with a persistent volume for SQLite. The service sleeps when idle and wakes on the next request.
 
 ### AI reports and semantic search
 
@@ -88,8 +89,8 @@ The [local verifier](deja-vu-bff/src/trial/verifier) runs separately from the ap
 - **Bun test · TypeScript** — automated tests and type checks for both packages.
 - **Storybook · React Native Web · Vite** — interactive previews with fictional health data.
 - **Chromatic** — visual regression checks for UI components.
-- **GitHub Actions** — continuous integration and manually triggered deployments.
-- **Docker · Docker Compose · GitHub Container Registry** — backend packaging, distribution and deployment.
+- **GitHub Actions** — continuous integration and manually triggered deployments to Railway and the iPhone.
+- **Docker · Docker Compose · GitHub Container Registry** — CI builds the backend image and tests it in a container. Railway builds production from the same Dockerfile.
 
 ## Storybook 
 
