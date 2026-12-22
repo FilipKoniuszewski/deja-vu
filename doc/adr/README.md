@@ -43,3 +43,4 @@ Status is **Accepted**, **Provisional** (thresholds still evaluated on device), 
 | [0017 · Storybook for component documentation](0017-storybook-component-docs.md) | Document presentational components in a web Storybook rendered through react-native-web, using fictional data only. |
 | [0018 · SQLite and semantic recall](0018-sqlite-and-semantic-recall.md) | **Accepted** · Use separate SQLite databases on the Mac and iPhone for structured records and reserve Qdrant for semantic search. |
 | [0021 · Morning note embeddings](0021-morning-note-embeddings.md) | **Accepted** · Use OpenAI embeddings, Qdrant Cloud and GPT-5.4 mini to retrieve and verify approved morning notes. |
+| [0022 · Production backend on Railway](0022-railway-production-backend.md) | **Accepted** · Run production on Railway and Dev on the Mac, with separate keys and Qdrant collections. Oracle never had free capacity. |

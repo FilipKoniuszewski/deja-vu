@@ -1,4 +1,4 @@
-# Déjà Vu handoff · 21 December 2026
+# Déjà Vu handoff · 22 December 2026
 
 ## Start here
 
@@ -9,10 +9,10 @@
 - Verified with fictional data in Storybook, including the workout sheet, expanding earlier workouts and weeks. Next check real HealthKit coverage, thresholds and latency on iPhone, and the check-in opened from inside the workout sheet. Keep releases manual. Released to stable through OTA on 21 December from `6f1615c` (update group `5c99ae08`). Confirm it in Settings on the iPhone.
 - **Open review items** (21 December) · Workouts are de-duplicated by UUID only, so one session saved by two apps counts twice in weeks and can match twice. A workout that crosses midnight into Monday makes its week incomplete. Feedback edited after the selected day is hidden from earlier workouts, because the cutoff uses `updatedAt`. Daily shows rolling seven-day load beside a link to the last calendar week. Matching reads power statistics for every duration candidate. Decide before changing any of these.
 - After device validation, plan a local verifier experiment with fictional examples first. Personal training data needs separate consent. Decide between verifier fine-tuning and local embeddings after measuring the baseline.
-- **Dev on iPhone** · Rebuilt and installed with Expo Updates. Dev skips the native update lookup at startup (`f63b30c`). Dev and stable have separate check-ins, pairing, consent and saved reports. Both use the same Mac backend. Verify repeated manual report generation in Dev after the quota fix below.
-- **Releases** · Push runs CI only. Backend Deploy and Frontend Deploy are manual. The iOS release finishes on the paired Mac with `bun run ios:deploy <run ID>` at the requested commit. Keep answers and tool output short.
-- **Oracle** · Frankfurt A1 provisioning remains pending. Check `~/.local/share/dejavu-oci/retry.log` and the live tenancy before retrying. The temporary CLI session can expire during Mac sleep. No production migration yet.
-- After changing the report contract on either side, restart the Mac service: `launchctl kickstart -k gui/$(id -u)/local.dejavu.memory.bff`. An old process returns valid reports that the phone rejects with “Couldn’t verify an update.”
+- **Dev on iPhone** · Rebuilt and installed with Expo Updates. Dev skips the native update lookup at startup (`f63b30c`). Dev and stable have separate check-ins, pairing, consent and saved reports. Dev uses the Mac backend on port 3444 (`local.dejavu.memory.dev`, keys in the ignored `deja-vu-bff/.env`). Its note index was created through the old Mac address, so Dev note sync stays inactive until that is resolved. Verify repeated manual report generation in Dev.
+- **Production on Railway** · [ADR 0022](../adr/0022-railway-production-backend.md). Stable was rebuilt natively from `03dd4c1` and updated through OTA from `cab8404` (update `01a29f1`). It paired with Railway on 22 December. Railway logs showed memory, recall and a report succeeding. The old Mac production listener on 3443 is stopped. Oracle was abandoned. The Railway trial ends around 21 January 2027. Switch to the free plan and redeploy then.
+- **Releases** · Push runs CI only. Backend Deploy (`railway-prod`) and Frontend Deploy are manual. The iOS release finishes on the paired Mac with `bun run ios:deploy <run ID>` at the requested commit. Keep answers and tool output short.
+- After changing the report contract, deploy the backend before releasing the app. In Dev the backend restarts on file changes. An old process returns valid reports that the phone rejects with “Couldn’t verify an update.”
 
 | Step | Scope | Status |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ The product question is “Have I felt like this before? What did I do, and how 
 
 ## Runtime and authorization
 
-- [Settings → Mac connection → AI privacy → Share data with AI](../guide.md#ai-report-privacy-on-iphone) is the single switch. Turning sharing off queues vector removal. Do not assume the current switch state. Leave it under Filip’s control.
-- Metro uses port 8081. The Mac private HTTPS listener last ran on 3443. The paired routes are POST /v1/memory, /v1/recall and /v1/reports. Recheck live state before relying on it. [Setup](../guide.md#private-bff-pairing-on-the-mac). Preserve pairing, Keychain and ignored environment files. Keep provider keys server-side.
-- `75b54d8` · The Mac backend was restarted with both `REPORT_DAILY_AUTO=unlimited` and `REPORT_DAILY_MANUAL=unlimited` in the ignored local environment. The shared monthly budget remains USD 5. Client deduplication still applies. Dev offers Generate or Update after a limit or a successful report. Both typechecks and 351 app and 52 backend tests passed.
+- [Settings → Railway connection (Mac connection in Dev) → AI privacy → Share data with AI](../guide.md#ai-report-privacy-on-iphone) is the single switch. Turning sharing off queues vector removal. Do not assume the current switch state. Leave it under Filip’s control.
+- Metro uses port 8081. Dev uses the Mac listener on 3444. Production pairs through `~/.local/share/dejavu-railway/pair.command`. The paired routes are POST /v1/memory, /v1/recall and /v1/reports. Recheck live state before relying on it. [Setup](../guide.md#private-bff-pairing-on-the-mac). Preserve pairing, Keychain and ignored environment files. Keep provider keys server-side.
+- Railway production uses the default limits of one automatic and four manual reports a day and `REPORT_MONTHLY_USD=5`. Dev keeps both daily limits `unlimited` in `deja-vu-bff/.env` with a USD 1 monthly budget. Client deduplication still applies. Dev offers Generate or Update after a limit or a successful report.
 - No standing authorization for agent-initiated personal trials, paid experiments, exports or training. Never regenerate just to verify the UI. See [report privacy](../adr/0019-private-ai-reports.md) and [semantic recall](../adr/0021-morning-note-embeddings.md).

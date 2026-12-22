@@ -11,7 +11,7 @@
 
 ## Always
 
-- Preserve unrelated work. Keep secrets, local environments, screenshots and personal records out of Git. Keep service keys on the Mac. Require explicit permission before sending personal data or expanding its scope. Reuse existing approvals without asking again. The approved in-app report scope includes aggregate HRV and rating changes after 3 and 7 days under the existing consent controls. Keep the paired dates local. Follow the [privacy rules](doc/adr/0019-private-ai-reports.md) and [AI consent](doc/adr/0021-morning-note-embeddings.md). Get approval before paid trials unless already authorized.
+- Preserve unrelated work. Keep secrets, local environments, screenshots and personal records out of Git. Keep production keys in sealed Railway Variables and Dev keys in the ignored `deja-vu-bff/.env` ([ADR 0022](doc/adr/0022-railway-production-backend.md)). Require explicit permission before sending personal data or expanding its scope. Reuse existing approvals without asking again. The approved in-app report scope includes aggregate HRV and rating changes after 3 and 7 days under the existing consent controls. Keep the paired dates local. Follow the [privacy rules](doc/adr/0019-private-ai-reports.md) and [AI consent](doc/adr/0021-morning-note-embeddings.md). Get approval before paid trials unless already authorized.
 - Keep Daily compact, accessible and useful offline. Use the existing palette and typography. Preserve local dates, missing values and distinct counts for days, workouts and paired readings. Exclude later outcomes from matching. Avoid causal claims, predictions and training advice.
 
 ## Major milestone only
