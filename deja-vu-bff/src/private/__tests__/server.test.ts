@@ -478,3 +478,46 @@ subjectAltName=IP:127.0.0.1
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Railway accepts pairing only through its configured HTTPS edge", async () => {
+  const store = openStore(":memory:");
+  const railwayDomain = "fictional.up.railway.app";
+  const bind = { hostname: "127.0.0.1", port: 0 };
+  expect(() => servePrivate(store, { ...bind, railwayDomain: "" })).toThrow();
+  const server = servePrivate(store, { ...bind, railwayDomain });
+  const headers = {
+    host: railwayDomain,
+    "x-forwarded-proto": "https",
+    "x-railway-request-id": "fictional",
+  };
+  const get = (path: string, extra = {}) =>
+    fetch(new URL(path, server.url), { headers: { ...headers, ...extra } });
+  try {
+    expect((await fetch(new URL("/healthz", server.url))).status).toBe(200);
+    for (const invalid of [
+      { host: "other.up.railway.app" },
+      { "x-forwarded-proto": "http" },
+      { "x-railway-request-id": "" },
+    ]) expect((await get("/v1/device", invalid)).status).toBe(400);
+    expect((await get("/v1/device")).status).toBe(401);
+    const code = store.issueCode();
+    const pair = () => fetch(new URL("/v1/pair", server.url), {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    const paired = await pair();
+    expect(paired.status).toBe(201);
+    const { token } = await paired.json() as { token: string };
+    expect((await pair()).status).toBe(401);
+    const auth = { authorization: "Bearer " + token };
+    expect((await get("/v1/device", auth)).status).toBe(204);
+    for (const path of ["/v1/reports", "/v1/memory", "/v1/recall"])
+      expect((await get(path, auth)).status).toBe(404);
+    store.revokeAll();
+    expect((await get("/v1/device", auth)).status).toBe(401);
+  } finally {
+    server.stop(true);
+    store.close();
+  }
+});

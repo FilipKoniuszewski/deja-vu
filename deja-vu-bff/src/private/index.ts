@@ -15,11 +15,25 @@ if (!isAbsolute(directory)) throw Error("PRIVATE_DATA_DIR must be absolute");
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const store = openStore(join(directory, "private.sqlite"));
 const command = process.argv[2];
-if (command === "serve") {
+if (command === "serve" || command === "railway") {
   const { TLS_CERT_FILE, TLS_KEY_FILE, PRIVATE_HOST, PRIVATE_PORT } =
     process.env;
-  if (!TLS_CERT_FILE || !TLS_KEY_FILE)
-    throw new Error("Set TLS_CERT_FILE and TLS_KEY_FILE");
+  function transport() {
+    if (command === "railway") {
+      const { RAILWAY_PUBLIC_DOMAIN, RAILWAY_VOLUME_MOUNT_PATH, PORT } = process.env;
+      if (!RAILWAY_PUBLIC_DOMAIN || RAILWAY_VOLUME_MOUNT_PATH !== directory || !PORT)
+        throw Error("Railway requires a public domain, port and mounted database");
+      return { railwayDomain: RAILWAY_PUBLIC_DOMAIN, hostname: "0.0.0.0", port: Number(PORT) };
+    }
+    if (!TLS_CERT_FILE || !TLS_KEY_FILE)
+      throw new Error("Set TLS_CERT_FILE and TLS_KEY_FILE");
+    return {
+      hostname: PRIVATE_HOST ?? "127.0.0.1",
+      port: Number(PRIVATE_PORT ?? 3443),
+      cert: readFileSync(TLS_CERT_FILE, "utf8"),
+      key: readFileSync(TLS_KEY_FILE, "utf8"),
+    };
+  }
   // Pairing alone never enables paid requests or authorizes data transfers.
   const enabled = process.env.PRIVATE_REPORTS_ENABLED === "true";
   const key = process.env.OPENAI_API_KEY?.trim();
@@ -42,10 +56,7 @@ if (command === "serve") {
       enabled && key
         ? { key, limits: reportLimits(process.env), send: fetch }
         : undefined,
-    hostname: PRIVATE_HOST ?? "127.0.0.1",
-    port: Number(PRIVATE_PORT ?? 3443),
-    cert: readFileSync(TLS_CERT_FILE, "utf8"),
-    key: readFileSync(TLS_KEY_FILE, "utf8"),
+    ...transport(),
   });
   setInterval(store.sweep, 60 * 60_000);
   console.log(server.url.href);
@@ -58,7 +69,7 @@ if (command === "serve") {
     } else if (command === "revoke") store.revokeAll();
     else if (command === "stats")
       console.log(formatStats(store.stats(Date.now() - 30 * 86_400_000), 30));
-    else throw new Error("Choose serve, pair, revoke or stats");
+    else throw new Error("Choose serve, railway, pair, revoke or stats");
   } finally {
     store.close();
   }
