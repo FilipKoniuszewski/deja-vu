@@ -10,11 +10,18 @@ export function privateOrigin(value: string) {
 
 export function backendAddress(
   dev: boolean,
-  regular?: string,
-  railway?: string,
+  mac?: string,
+  production?: string,
 ) {
-  if (!dev || !railway) return regular;
-  const origin = privateOrigin(railway);
+  if (dev) {
+    const local = mac && privateOrigin(mac);
+    if (!local || isRailway(local)) return undefined;
+    const url = new URL(local);
+    url.port = "3444";
+    return url.origin;
+  }
+  if (!production) return mac;
+  const origin = privateOrigin(production);
   return origin && isRailway(origin) ? origin : undefined;
 }
 
@@ -26,19 +33,15 @@ export const macAddress = process.env.EXPO_PUBLIC_PRIVATE_BFF_URL;
 export const privateAddress = backendAddress(
   typeof __DEV__ !== "undefined" && __DEV__,
   macAddress,
-  process.env.EXPO_PUBLIC_DEV_RAILWAY_URL,
+  process.env.EXPO_PUBLIC_PRODUCTION_RAILWAY_URL,
 );
 
-const ready =
-  !privateAddress ||
-  !isRailway(privateAddress) ||
-  process.env.EXPO_PUBLIC_DEV_RAILWAY_AI === "true";
 export const memoryEnabled =
-  ready && process.env.EXPO_PUBLIC_PRIVATE_MEMORY_ENABLED === "true";
+  process.env.EXPO_PUBLIC_PRIVATE_MEMORY_ENABLED === "true";
 
 // A preview choice never grants permission to transfer data.
 export const reportsEnabled =
-  ready && process.env.EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED === "true";
+  process.env.EXPO_PUBLIC_PRIVATE_REPORTS_ENABLED === "true";
 export function preferenceKey(tokenKey: string, live = reportsEnabled) {
   return (live ? "aiConsent.live.v3." : "aiConsent.preview.v3.") + tokenKey;
 }

@@ -104,18 +104,20 @@ test("forget works locally without contacting the server", async () => {
   expect(values.size).toBe(0);
 });
 
-test("the Railway override is Dev-only and never falls back on invalid input", async () => {
+test("Dev uses the local watch server and only release builds select Railway", async () => {
   const { backendAddress } = await import("../origin");
   const railway = "https://fictional.up.railway.app";
-  expect(backendAddress(false, host, railway)).toBe(host);
-  expect(backendAddress(true, host)).toBe(host);
-  expect(backendAddress(true, host, railway + "/")).toBe(railway);
+  expect(backendAddress(false, host, railway)).toBe(railway);
+  expect(backendAddress(false, host)).toBe(host);
+  expect(backendAddress(true, host)).toBe("https://training-mac.local:3444");
+  expect(backendAddress(true, host, railway)).toBe("https://training-mac.local:3444");
+  expect(backendAddress(true, railway)).toBeUndefined();
   for (const invalid of [
     "http://fictional.up.railway.app",
     railway + ".example",
     railway + "/pair",
   ])
-    expect(backendAddress(true, host, invalid)).toBeUndefined();
+    expect(backendAddress(false, host, invalid)).toBeUndefined();
   const { run } = setup();
   expect(await run("pair", 201)).toBe("saved");
   expect(await run("load", 200, {}, railway)).toBe("empty");
