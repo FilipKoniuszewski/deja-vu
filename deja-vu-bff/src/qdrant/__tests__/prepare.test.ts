@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { morningCollection } from "../morningIndex";
 import { prepareMorningIndex } from "../prepare";
 
 const name = "deja_vu_morning_notes_v1";
@@ -34,4 +35,12 @@ test("unknown state and incompatible collections never trigger a write", async (
     })).rejects.toThrow();
     expect(methods.every(method => method === "GET")).toBe(true);
   }
+});
+
+test("only known Railway environments can select a note collection", () => {
+  expect(morningCollection("development", true)).toBe("deja_vu_morning_notes_dev_v1");
+  expect(morningCollection("production", true)).toBe(name);
+  expect(morningCollection(undefined, false)).toBe(name);
+  expect(() => morningCollection(undefined, true)).toThrow();
+  expect(() => morningCollection("preview", true)).toThrow();
 });
