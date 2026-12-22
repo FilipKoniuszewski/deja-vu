@@ -247,7 +247,7 @@ subjectAltName=IP:127.0.0.1
         cloud: async (_, path, body: any) => {
           const hit = (id: string) => ({ id, payload: { revision: 1 } });
           return path.endsWith("/query")
-            ? { points: [hit(body.filter.must[0].has_id[0])] }
+            ? { points: [{ ...hit(body.filter.must[0].has_id[0]), score: 0.64 }] }
             : [hit(body.ids[0])];
         },
         send: async (_, init) =>
@@ -258,7 +258,14 @@ subjectAltName=IP:127.0.0.1
             output: [
               {
                 type: "message",
-                content: [{ type: "output_text", text: '{"A":"match"}' }],
+                content: [
+                  {
+                    type: "output_text",
+                    text: JSON.stringify({
+                      A: { verdict: "match", reason: "Both describe a hard start after work." },
+                    }),
+                  },
+                ],
               },
             ],
           }),
@@ -387,24 +394,33 @@ subjectAltName=IP:127.0.0.1
                 current: row(),
                 candidates: [candidate],
               }),
-            ).toEqual({ candidates: [candidate] });
+            ).toEqual({ candidates: [{ ...candidate, score: 0.64 }] });
             const previous = "Znów trudno było zacząć po pracy.";
+            const verdicts = [
+              { verdict: "match", reason: "Both describe a hard start after work." },
+            ] as const;
             expect(
               await exchange({
                 operation: "verify",
                 current: note,
                 candidates: [previous],
               }),
-            ).toEqual({ index: 0 });
+            ).toEqual({ index: 0, verdicts });
             return {
-              localDate: +new Date(2025, 2, 30),
-              note: previous,
-              scores: { rested: 3, energy: 2, motivation: 1, soreness: 2 },
-              sleepMinutes: null,
-              hrvMs: null,
-              restingBpm: null,
-              workouts: [],
-              recordedSessions: null,
+              check: {
+                outcome: "verified",
+                candidates: [{ day: "2025-03-30", score: 0.64, ...verdicts[0] }],
+              },
+              recalled: {
+                localDate: +new Date(2025, 2, 30),
+                note: previous,
+                scores: { rested: 3, energy: 2, motivation: 1, soreness: 2 },
+                sleepMinutes: null,
+                hrvMs: null,
+                restingBpm: null,
+                workouts: [],
+                recordedSessions: null,
+              },
             };
           },
           build: async () => ({

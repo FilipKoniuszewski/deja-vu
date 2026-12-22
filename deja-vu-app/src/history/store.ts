@@ -1,6 +1,7 @@
 import { readSources, type ReportSources } from "../recall/reportSources";
 import { syncSchema } from "../sync/store";
 import type { ReportContextV2 } from "../recall/reportContextV2";
+import { readMemory, type MemoryCheck } from "../sync/memoryCheck";
 
 export type Vote = "Useful" | "Not useful" | "Dismiss";
 export type Version = {
@@ -11,6 +12,7 @@ export type Version = {
   model: string;
   promptVersion: string;
   sources?: ReportSources;
+  memory?: MemoryCheck;
 };
 export type SavedReport = Version & {
   source: "ai" | "local";
@@ -100,12 +102,20 @@ export async function openHistory(db: SQL) {
       END;
       PRAGMA user_version=4;
       COMMIT;`);
-  } else if (schema.user_version !== 4)
+  }
+  if (schema.user_version <= 4) {
+    // The note memory check of each AI version. Deleted with its report.
+    await db.execAsync(`
+      BEGIN IMMEDIATE;
+      ALTER TABLE reports ADD COLUMN memory TEXT;
+      PRAGMA user_version=5;
+      COMMIT;`);
+  } else if (schema.user_version !== 5)
     throw Error("Unsupported history version");
   return {
     async save(r: Version, c: ReportContextV2) {
       const result = await db.runAsync(
-        "INSERT INTO reports(id,day,savedAt,text,model,promptVersion,evidence,sourceDays) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO reports(id,day,savedAt,text,model,promptVersion,evidence,sourceDays,memory) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
         r.id,
         r.day,
         r.savedAt,
@@ -114,6 +124,7 @@ export async function openHistory(db: SQL) {
         r.promptVersion,
         evidence(c),
         r.sources ? JSON.stringify(r.sources) : "",
+        r.memory ? JSON.stringify(r.memory) : "",
       );
       if (!result.changes) {
         const [existing] = await db.getAllAsync(
@@ -160,12 +171,18 @@ export async function openHistory(db: SQL) {
       const sources = readSources(sourceDays, day);
       return { ...report, ...(sources && { sources }) };
     },
-    list(useful = false, limit = 20) {
-      return db.getAllAsync<SavedReport>(
-        "SELECT id,day,savedAt,text,model,promptVersion,source,vote FROM reports WHERE (?=0 OR vote='Useful') ORDER BY day DESC,savedAt DESC,rowid DESC LIMIT ?",
+    async list(useful = false, limit = 20): Promise<SavedReport[]> {
+      const rows = await db.getAllAsync<
+        Omit<SavedReport, "memory"> & { memory: string | null }
+      >(
+        "SELECT id,day,savedAt,text,model,promptVersion,source,vote,memory FROM reports WHERE (?=0 OR vote='Useful') ORDER BY day DESC,savedAt DESC,rowid DESC LIMIT ?",
         Number(useful),
         limit,
       );
+      return rows.map(({ memory, ...row }) => {
+        const check = readMemory(memory);
+        return check ? { ...row, memory: check } : row;
+      });
     },
     async choice(id: string) {
       const [row] = await db.getAllAsync<{ vote: Vote | null }>(

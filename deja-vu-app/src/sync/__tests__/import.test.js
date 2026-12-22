@@ -405,20 +405,25 @@ test("semantic search gates by local clock, current revisions and permission bef
     expect(await ask(send)).toBeUndefined();
     expect(calls).toBe(0);
     await saveConsent(address, vault, aiConsent(true));
-    expect((await ask(send)).note).toBe("test 18");
+    // An earlier backend returns no similarity or reasons.
+    const check = { outcome: "verified", candidates: [{ day: "2026-12-18" }] };
+    expect(await ask(send)).toEqual({
+      check,
+      source: expect.objectContaining({ note: "test 18" }),
+    });
     expect(await ask(async () => ({ candidates: [rows[0]] }))).toBeUndefined();
     expect(
       await ask(async (body) =>
         body.operation === "verify" ? { index: null } : send(body),
       ),
-    ).toBeUndefined();
+    ).toEqual({ check });
     expect(
       await ask(async (body) => {
         const r = await send(body);
         if (body.operation === "verify") notes.delete("2026-12-18");
         return r;
       }),
-    ).toBeUndefined();
+    ).toEqual({ check });
   } finally {
     db.close();
   }
@@ -466,13 +471,91 @@ test("resolve the verified candidate in search order and reject a stale revision
         options.signal,
       );
     let verified = 0;
-    const source = await ask(match);
+    const { source } = await ask(match);
     expect(localDay(new Date(source.date))).toBe(match.day);
     expect(source.note).toBe(notes.get(match.day).note);
     expect(
       await ask({ ...match, revision: match.revision + 1 }),
     ).toBeUndefined();
     expect(verified).toBe(1);
+  } finally {
+    db.close();
+  }
+});
+
+test("a memory check records why the search stopped and what the verifier said", async () => {
+  const { findMemory } = await import("../recall");
+  const { db, vault, notes, sync, run, read, options } = await fixture();
+  try {
+    notes.clear();
+    for (const [d, t] of [
+      [18, "08:00:00"],
+      [20, "14:00:00"],
+    ]) {
+      const day = "2026-12-" + d;
+      notes.set(day, { ...saved(day, t), note: "test " + d });
+    }
+    await run("approve");
+    await saveConsent(address, vault, aiConsent(true));
+    notes.set("2026-12-30", { ...saved("2026-12-30"), note: "test 30" });
+    const ask = (d, exchange = async () => fail()) =>
+      findMemory(
+        sync,
+        read,
+        vault,
+        address,
+        +new Date(2026, 11, d),
+        now,
+        "test " + d,
+        exchange,
+        options.signal,
+      );
+    const fail = () => {
+      throw Error("No request expected");
+    };
+    const skipped = (outcome) => ({ check: { outcome } });
+    expect(await ask(20)).toEqual(skipped("late"));
+    expect(await ask(18)).toEqual(skipped("no earlier notes"));
+    expect(await ask(30)).toEqual(skipped("not indexed"));
+    await run("resume");
+    expect(await ask(30, async () => ({ candidates: [] }))).toEqual(
+      skipped("no candidates"),
+    );
+    expect(await ask(30, async () => ({}))).toEqual(skipped("failed"));
+    const search = (body) => ({
+      candidates: body.candidates.map((c) => ({ ...c, score: 0.61234 })),
+    });
+    expect(
+      await ask(30, async (body) =>
+        body.operation === "search"
+          ? search(body)
+          : {
+              index: null,
+              verdicts: [{ verdict: "other", reason: " Different detail. " }],
+            },
+      ),
+    ).toEqual({
+      check: {
+        outcome: "verified",
+        candidates: [
+          {
+            day: "2026-12-18",
+            score: 0.612,
+            verdict: "other",
+            reason: "Different detail.",
+          },
+        ],
+      },
+    });
+    const invalid = await ask(30, async (body) =>
+      body.operation === "search"
+        ? search(body)
+        : { index: 0, verdicts: [{ verdict: "maybe", reason: "?" }] },
+    );
+    expect(invalid.check.candidates).toEqual([
+      { day: "2026-12-18", score: 0.612 },
+    ]);
+    expect(invalid.source.note).toBe("test 18");
   } finally {
     db.close();
   }

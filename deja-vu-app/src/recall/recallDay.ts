@@ -31,7 +31,7 @@ export async function recallDay(
     checkInCutoff(localDay(new Date(day.date)), day.refreshedAt),
   );
   const { sync } = await historyStore();
-  const source = await findMemory(
+  const found = await findMemory(
     sync,
     readMorning,
     vault,
@@ -42,7 +42,9 @@ export async function recallDay(
     exchange,
     signal,
   );
-  if (!source || stale()) return;
+  if (!found || stale()) return;
+  const { check, source } = found;
+  if (!source) return { check };
   const recalled = await experience(
     source,
     day.date,
@@ -77,6 +79,9 @@ export async function recallDay(
     },
     signal,
   );
-  if (!recalled || stale()) return;
-  return { ...recalled, localDate: source.date };
+  if (stale()) return;
+  return {
+    check,
+    ...(recalled && { recalled: { ...recalled, localDate: source.date } }),
+  };
 }

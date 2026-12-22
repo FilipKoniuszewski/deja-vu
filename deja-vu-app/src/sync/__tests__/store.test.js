@@ -32,7 +32,7 @@ test("upgrade v1, reopen a pending edit and keep history deletion independent", 
       INSERT INTO reports VALUES('r','2026-03-29',1,'Example','test','v1','{}','Useful');
       PRAGMA user_version=1;`);
     const { sync, history } = await setup(async () => entry, db);
-    expect(db.query("PRAGMA user_version").get().user_version).toBe(4);
+    expect(db.query("PRAGMA user_version").get().user_version).toBe(5);
     expect(await history.choice("r")).toBe("Useful");
     expect(await sync.pending()).toEqual([]);
     await sync.reconcile(day);

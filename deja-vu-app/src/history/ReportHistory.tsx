@@ -20,6 +20,7 @@ import {
   deleteReports,
 } from "./device";
 import type { SavedReport, Vote } from "./store";
+import type { MemoryCheck } from "../sync/memoryCheck";
 
 function Action({
   title,
@@ -256,6 +257,50 @@ const time = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
 });
+const verdicts = {
+  match: "Match",
+  conflict: "Conflict",
+  other: "Other",
+} as const;
+const skipped = {
+  late: "The note was saved after noon, so earlier notes weren’t searched.",
+  "not indexed":
+    "The note wasn’t indexed yet, so earlier notes weren’t searched.",
+  "no earlier notes": "No earlier notes were indexed.",
+  "no candidates": "The search returned no earlier notes.",
+  failed: "The search didn’t finish.",
+} as const;
+
+/** What the note search and its verifier said for this version. */
+function MemoryCheckView({ check }: { check: MemoryCheck }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text accessibilityRole="header" style={s.subtitle}>
+        Memory check
+      </Text>
+      {check.outcome === "verified" ? (
+        check.candidates.map((note, i) => (
+          <View key={note.day + i} style={{ gap: 2 }}>
+            <Text style={s.label}>
+              {[
+                format.format(new Date(note.day + "T12:00:00Z")),
+                note.verdict && verdicts[note.verdict],
+                note.score !== undefined &&
+                  "similarity " + note.score.toFixed(2),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+            {!!note.reason && <Text style={s.hint}>{note.reason}</Text>}
+          </View>
+        ))
+      ) : (
+        <Text style={s.hint}>{skipped[check.outcome]}</Text>
+      )}
+    </View>
+  );
+}
+
 export function HistoryView({
   reports,
   useful,
@@ -313,6 +358,7 @@ export function HistoryView({
             </Pressable>
             {expanded && (
               <>
+                {r.memory && <MemoryCheckView check={r.memory} />}
                 <VoteRow vote={r.vote} choose={(v) => choose(r.id, v)} />
                 <View style={s.row}>
                   <Action
@@ -452,6 +498,8 @@ const s = StyleSheet.create({
   card: { backgroundColor: c.panel, borderRadius: 18, padding: 16, gap: 12 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   title: { fontSize: 16, fontWeight: "600", color: c.text },
+  subtitle: { fontSize: 15, fontWeight: "600", color: c.text },
+  label: { fontSize: 15, lineHeight: 21, color: c.text },
   hint: { fontSize: 15, lineHeight: 21, color: c.muted },
   body: { fontSize: 17, lineHeight: 24, color: c.text },
 });

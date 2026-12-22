@@ -110,6 +110,50 @@ test("upgrade v2 without guessing old sources and keep dates tied to the saved v
   }
 });
 
+test("v4 migration keeps each version's memory check until the report is deleted", async () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`CREATE TABLE reports(id TEXT PRIMARY KEY,day TEXT,savedAt INTEGER,
+      text TEXT,model TEXT,promptVersion TEXT,evidence TEXT,vote TEXT,sourceDays TEXT,
+      source TEXT NOT NULL DEFAULT 'ai');
+      INSERT INTO reports VALUES('old','2026-03-16',1,'Earlier','test','v2','{}',NULL,NULL,'ai');
+      PRAGMA user_version=4;`);
+    const history = await openHistory(adapter(db));
+    const context = noteTrialContext("twoSessions", true);
+    const memory = {
+      outcome: "verified",
+      candidates: [
+        {
+          day: "2026-03-02",
+          score: 0.58,
+          verdict: "conflict",
+          reason: "The earlier soreness had already eased.",
+        },
+      ],
+    };
+    await history.save({ ...report, memory }, context);
+    await history.save(
+      { ...report, id: "two", savedAt: 2, memory: { outcome: "late" } },
+      context,
+    );
+    await history.rate("one", "Not useful");
+    const reopened = await openHistory(adapter(db));
+    expect(
+      (await reopened.list()).map((r) => [r.id, r.memory, r.vote]),
+    ).toEqual([
+      ["two", { outcome: "late" }, null],
+      ["one", memory, "Not useful"],
+      ["old", undefined, null],
+    ]);
+    await reopened.remove("one");
+    expect(
+      db.query("SELECT count(*) AS n FROM reports WHERE memory LIKE '%soreness%'").get().n,
+    ).toBe(0);
+  } finally {
+    db.close();
+  }
+});
+
 test("v3 migration separates local summaries from AI restore, feedback and deletion", async () => {
   const db = new Database(":memory:");
   try {

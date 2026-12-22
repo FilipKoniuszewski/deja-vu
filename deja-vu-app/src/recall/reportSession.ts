@@ -6,6 +6,7 @@ import { privateOrigin, tokenKey } from "../pairing/origin";
 import { readConsent, type Consent } from "../pairing/privacy";
 import { localDay } from "../checkin/morning";
 import type { ReportContextV2 } from "./reportContextV2";
+import type { MemoryCheck } from "../sync/memoryCheck";
 
 type Mode = "automatic" | "manual";
 type Input = {
@@ -43,7 +44,12 @@ type Run = {
     exchange: (body: object) => Promise<unknown>,
     signal: AbortSignal,
   ) => Promise<
-    | (NonNullable<ReportContextV2["recalled"]> & { localDate: number })
+    | {
+        recalled?: NonNullable<ReportContextV2["recalled"]> & {
+          localDate: number;
+        };
+        check?: MemoryCheck;
+      }
     | undefined
   >;
   loading: () => void;
@@ -209,6 +215,7 @@ export function createReportSession(
       const note = data.context.reference.note;
       let context = data.context;
       const dates = new Map(data.localDates);
+      let check: MemoryCheck | undefined;
       if (recall && consent.notes && note) {
         const child = new AbortController();
         const abort = () => child.abort();
@@ -241,10 +248,17 @@ export function createReportSession(
               once: true,
             }),
           );
-          const recalled = await Promise.race([
+          const found = await Promise.race([
             recall(note, exchange, child.signal),
             interrupted,
           ]);
+          // A search cut off by its time limit is recorded as failed.
+          check = found
+            ? found.check
+            : child.signal.aborted
+              ? { outcome: "failed" }
+              : undefined;
+          const recalled = found?.recalled;
           if (recalled && !child.signal.aborted) {
             const { localDate, ...memory } = recalled;
             dates.set("memory", localDate);
@@ -258,7 +272,8 @@ export function createReportSession(
             };
           }
         } catch {
-          /* The ordinary report remains available without the index. */
+          // The ordinary report remains available without the index.
+          check = { outcome: "failed" };
         } finally {
           clearTimeout(timeout);
           controller.signal.removeEventListener("abort", abort);
@@ -336,6 +351,7 @@ export function createReportSession(
               model,
               promptVersion,
               ...(sources && { sources }),
+              ...(check && { memory: check }),
             },
             data.context,
           );

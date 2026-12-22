@@ -299,7 +299,7 @@ test("recall runs only after consent and the automatic cache gate, with a safe f
         return;
       }
       if (mode === "declined") return;
-      return { note: "Fikcyjne wspomnienie" };
+      return { recalled: { note: "Fikcyjne wspomnienie" } };
     };
     const result = await run({ recall });
     if (mode === "cancel" || mode === "revoked") {
@@ -315,6 +315,35 @@ test("recall runs only after consent and the automatic cache gate, with a safe f
       mode === "ready" ? "Fikcyjne wspomnienie" : undefined,
     );
   }
+});
+
+test("each saved version keeps its memory check, including a failed search", async () => {
+  const rows = [];
+  const { run, vault, config } = await setup(async () => ({
+    save: async (row) => rows.push(row),
+  }));
+  await saveConsent(address, vault, { reports: true, notes: true });
+  config.reply = (id) => ({
+    ...answer(id),
+    writer: { model: "fictional", promptVersion: "V2" },
+  });
+  const check = {
+    outcome: "verified",
+    candidates: [{ day: "2026-12-01", score: 0.5, verdict: "other" }],
+  };
+  for (const recall of [
+    async () => ({ check }),
+    async () => {
+      throw Error("Index offline");
+    },
+    async () => undefined,
+  ])
+    await run({ mode: "manual", recall });
+  expect(rows.map((r) => r.memory)).toEqual([
+    check,
+    { outcome: "failed" },
+    undefined,
+  ]);
 });
 
 test("reopen the last saved report today without dispatching, including after an edit or a restart", async () => {
