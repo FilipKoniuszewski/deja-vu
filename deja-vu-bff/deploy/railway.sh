@@ -17,4 +17,4 @@ ENV PORT=8080
 ENTRYPOINT ["sh","-ec","test \"$RAILWAY_VOLUME_MOUNT_PATH\" = /data && chown bun:bun /data && exec gosu bun bun server.js railway"]
 CMD []
 DOCKER
-bunx @railway/cli up --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RAILWAY_SERVICE_ID" --detach
+bunx @railway/cli@5.91.2 up --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RAILWAY_SERVICE_ID" --detach

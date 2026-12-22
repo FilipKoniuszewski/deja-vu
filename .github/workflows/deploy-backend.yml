@@ -11,7 +11,7 @@ on:
       target:
         description: Destination (preview only verifies the published image)
         type: choice
-        options: [preview, staging, production]
+        options: [preview, railway-dev, staging, production]
         default: preview
         required: true
       notes:
@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           SHA=$(bash .github/scripts/resolve-commit.sh "$SHA")
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          [[ $TARGET =~ ^(preview|staging|production)$ && $NOTES =~ [^[:space:]] ]]
+          [[ $TARGET =~ ^(preview|railway-dev|staging|production)$ && $NOTES =~ [^[:space:]] ]]
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/backend.yml/runs?branch=main&head_sha=$SHA&status=success")
           build=$(jq -er --arg sha "$SHA" --arg repo "$GITHUB_REPOSITORY" '
             first(.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and
@@ -80,7 +80,7 @@ jobs:
 
   deploy:
     needs: resolve
-    if: inputs.target != 'preview' && github.ref == 'refs/heads/main'
+    if: (inputs.target == 'staging' || inputs.target == 'production') && github.ref == 'refs/heads/main'
     concurrency:
       group: backend-deploy-${{ inputs.target }}
       cancel-in-progress: false
@@ -122,3 +122,45 @@ jobs:
           docker tag "$IMAGE" "deja-vu-private:$SHA"
           docker save "deja-vu-private:$SHA" | tailscale ssh "deploy@$HOST" \
             "COMPOSE_PROJECT_NAME=dejavu-$TARGET DEJAVU_TLS_DIR=/opt/deja-vu/$TARGET-tls /opt/deja-vu/$TARGET/deploy/rollout.sh $SHA"
+
+  railway:
+    needs: resolve
+    if: inputs.target == 'railway-dev' && github.ref == 'refs/heads/main'
+    environment: railway-dev
+    concurrency: backend-deploy-railway-dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+      - name: Deploy the verified source revision to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
+          RAILWAY_SERVICE_ID: ${{ vars.RAILWAY_SERVICE_ID }}
+        run: |
+          set -euo pipefail
+          : "${RAILWAY_TOKEN:?Set the Railway project token in the railway-dev environment}"
+          output=$(./deja-vu-bff/deploy/railway.sh)
+          echo "$output"
+          id=$(grep -Eo 'id=[0-9a-f-]{36}' <<< "$output" | cut -d= -f2)
+          [[ $id =~ ^[0-9a-f-]{36}$ ]]
+          for attempt in {1..45}; do
+            sleep 10
+            status=$(bunx @railway/cli@5.91.2 deployment list --json \
+              -p "$RAILWAY_PROJECT_ID" -e "$RAILWAY_ENVIRONMENT_ID" -s "$RAILWAY_SERVICE_ID" |
+              jq -r --arg id "$id" '.[] | select(.id == $id) | .status')
+            case "$status" in
+              SUCCESS) echo "Railway accepted deployment $id" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+              FAILED|CRASHED|REMOVED|SKIPPED) exit 1 ;;
+            esac
+          done
+          exit 1
