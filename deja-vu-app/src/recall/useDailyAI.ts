@@ -9,7 +9,7 @@ import { AppState, Platform } from "react-native";
 import { uuid } from "expo-modules-core";
 import { fetch } from "expo/fetch";
 import { vault } from "../pairing/vault";
-import { reportsEnabled } from "../pairing/origin";
+import { reportsEnabled, memoryEnabled, privateAddress } from "../pairing/origin";
 import {
   accessBlocked,
   accessRevision,
@@ -29,7 +29,7 @@ import {
 import { createReportSession, type ReportView } from "./reportSession";
 import { morningRevision, subscribeMorning } from "../checkin/store";
 
-const address = process.env.EXPO_PUBLIC_PRIVATE_BFF_URL;
+const address = privateAddress;
 const session =
   reportsEnabled && address && Platform.OS === "ios"
     ? createReportSession(address, vault, fetch, uuid.v4, historyStore)
@@ -128,7 +128,7 @@ export function useDailyAI(
           build: (consent) =>
             dailySnapshot(snapshot, consent, controller.signal),
           recall:
-            address && process.env.EXPO_PUBLIC_PRIVATE_MEMORY_ENABLED === "true"
+            address && memoryEnabled
               ? (note, exchange, signal) =>
                   recallDay(address, snapshot, note, exchange, signal)
               : undefined,

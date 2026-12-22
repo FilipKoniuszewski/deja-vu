@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors } from "../colors";
+import { isRailway } from "./origin";
 import type { Action, State } from "./client";
 
 const messages: Record<State, string> = {
@@ -30,6 +31,17 @@ export function PairingPanel({
   privacy?: ReactNode;
   run: (action: Action, code?: string) => void;
 }) {
+  const railway = isRailway(origin);
+  const status = railway
+    ? {
+        ...messages,
+        verified: "Railway accepted this iPhone.",
+        revoked: "This pairing was revoked. Get a new code.",
+        offline: "Connection failed. Check your network and try again.",
+        unsaved:
+          "Couldn’t save the pairing. Revoke it on the server and try again.",
+      }
+    : messages;
   const [code, setCode] = useState("");
   function button(title: string, action: Action) {
     return (
@@ -51,7 +63,7 @@ export function PairingPanel({
       <Text style={s.heading}>{origin}</Text>
       <Text style={s.note}>Pairing shares no health data or notes.</Text>
       <Text accessibilityLiveRegion="polite" style={s.body}>
-        {busy ? "Working…" : messages[state]}
+        {busy ? "Working…" : status[state]}
       </Text>
       {state === "storage" ? (
         button("Retry", "load")
@@ -60,8 +72,8 @@ export function PairingPanel({
           {button("Check connection", "check")}
           {privacy}
           <Text style={s.note}>
-            Forgetting removes the token here. Revoke access on your Mac
-            separately.
+            Forgetting removes the token here. Revoke access on{" "}
+            {railway ? "Railway" : "your Mac"} separately.
           </Text>
           {button("Forget on this iPhone", "forget")}
         </>

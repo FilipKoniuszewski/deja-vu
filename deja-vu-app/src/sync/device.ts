@@ -4,13 +4,16 @@ import { AppState, Platform } from "react-native";
 import { subscribeMorning } from "../checkin/store";
 import { historyStore } from "../history/device";
 import { accessBlocked, subscribeAccess } from "../pairing/access";
-import { reportsEnabled, privateOrigin, tokenKey } from "../pairing/origin";
+import {
+  memoryEnabled as live,
+  reportsEnabled,
+  privateOrigin,
+  tokenKey,
+} from "../pairing/origin";
 import { readConsent } from "../pairing/privacy";
 import { vault } from "../pairing/vault";
 import { importNotes } from "./import";
 import { memoryChoice } from "./permission";
-
-const live = process.env.EXPO_PUBLIC_PRIVATE_MEMORY_ENABLED === "true";
 
 function transfer(
   address: string,

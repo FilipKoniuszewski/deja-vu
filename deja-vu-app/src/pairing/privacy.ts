@@ -1,7 +1,11 @@
-import { revokeMemory } from "../sync/permission";
+import {
+  memoryChoice,
+  saveMemoryChoice,
+  revokeMemory,
+} from "../sync/permission";
 import { changeAccess } from "./access";
 import type { Vault } from "./client";
-import { privateOrigin, tokenKey, preferenceKey } from "./origin";
+import { isRailway, privateOrigin, tokenKey, preferenceKey } from "./origin";
 
 export type Consent = Readonly<{ reports: boolean; notes: boolean }>;
 export const off: Consent = { reports: false, notes: false };
@@ -30,9 +34,25 @@ export async function saveConsent(
   address: string,
   vault: Vault,
   value: Consent,
+  previousMac?: string,
 ) {
   const name = key(address);
   await changeAccess(async () => {
+    // Only a new opt-in can move the existing Dev queue to the same Qdrant index.
+    const origin = privateOrigin(address)!;
+    if (value.notes && value.reports && previousMac && isRailway(origin)) {
+      const current = await memoryChoice(vault);
+      const previous = privateOrigin(previousMac);
+      if (current && current.owner !== tokenKey(origin)) {
+        if (
+          !previous ||
+          current.owner !== tokenKey(previous) ||
+          current.mode !== "on"
+        )
+          throw Error("Resolve the previous memory connection first");
+        await saveMemoryChoice(vault, { ...current, owner: tokenKey(origin) });
+      }
+    }
     if (value.reports)
       await vault.save(name, value.notes ? "notes" : "summaries");
     else await vault.remove(name);

@@ -102,3 +102,36 @@ test("preview and live permissions never cross pairing boundaries", async () => 
     );
   }
 });
+
+test("Railway needs fresh consent and keeps the existing Dev note IDs without reimport", async () => {
+  const { tokenKey } = await import("../origin");
+  const { memoryChoice, saveMemoryChoice } =
+    await import("../../sync/permission");
+  const { vault } = setup();
+  const railway = "https://fictional.up.railway.app";
+  const original = {
+    owner: tokenKey(address),
+    scope: "90000000-0000-4000-8000-000000000001",
+    mode: "on",
+    backfill: false,
+  };
+  await saveMemoryChoice(vault, original);
+  await saveConsent(address, vault, notes);
+  expect(await readConsent(railway, vault)).toEqual(off);
+  expect(await memoryChoice(vault)).toEqual(original);
+  await expect(
+    saveConsent(railway, vault, notes, "https://other.local"),
+  ).rejects.toThrow();
+  expect(await readConsent(railway, vault)).toEqual(off);
+  await saveMemoryChoice(vault, { ...original, mode: "removing" });
+  await expect(saveConsent(railway, vault, notes, address)).rejects.toThrow();
+  expect(await readConsent(railway, vault)).toEqual(off);
+  await saveMemoryChoice(vault, original);
+  await saveConsent(railway, vault, notes, address);
+  expect(await memoryChoice(vault)).toEqual({
+    ...original,
+    owner: tokenKey(railway),
+  });
+  await saveConsent(railway, vault, off, address);
+  expect((await memoryChoice(vault)).mode).toBe("removing");
+});

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { colors } from "../colors";
-import { reportsEnabled } from "./origin";
+import { reportsEnabled, isRailway, privateAddress } from "./origin";
 import type { Consent } from "./privacy";
 
 export type PrivacyState = {
@@ -44,10 +44,19 @@ export function ReportPrivacy({
         <Text style={s.notice}>AI sharing is unavailable in this build.</Text>
       )}
       <Text style={s.muted}>
-        Your paired Mac sends sleep, heart, training and check-in summaries,
-        selected notes and report drafts to OpenAI for reports and verification.
-        It also sends past and new morning notes for search. API charges apply.
+        {privateAddress && isRailway(privateAddress)
+          ? "Railway processes and forwards"
+          : "Your paired Mac sends"}{" "}
+        sleep, heart, training and check-in summaries, selected notes and report
+        drafts to OpenAI for reports and verification. It also sends past and
+        new morning notes for search. API charges apply.
       </Text>
+      {privateAddress && isRailway(privateAddress) && live && (
+        <Text style={s.muted}>
+          Turning this on moves note sync for this app to Railway. Existing
+          indexed notes keep their IDs.
+        </Text>
+      )}
       <Text style={s.muted}>
         Qdrant Cloud stores note vectors and technical IDs. Turning this off
         stops sharing and queues vector removal. Originals stay here. OpenAI

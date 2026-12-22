@@ -1,5 +1,5 @@
 import { memoryChoice } from "../sync/permission";
-import { tokenKey } from "./origin";
+import { macAddress, memoryEnabled, tokenKey } from "./origin";
 import { fetch } from "expo/fetch";
 import { vault } from "./vault";
 import { useEffect, useRef, useState } from "react";
@@ -41,7 +41,13 @@ export function MacConnection({ address }: { address: string }) {
     );
   async function preferences(next?: Consent) {
     try {
-      if (next) await saveConsent(address, vault, next);
+      if (next)
+        await saveConsent(
+          address,
+          vault,
+          next,
+          memoryEnabled ? macAddress : undefined,
+        );
       const value = next ?? (await readConsent(address, vault));
       pending.current = null;
       const memory = await memoryChoice(vault);

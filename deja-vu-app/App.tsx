@@ -18,8 +18,8 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { demo } from "../deja-vu-bff/src/mornings";
+import { privateAddress } from "./src/pairing/origin";
 
-const privateAddress = process.env.EXPO_PUBLIC_PRIVATE_BFF_URL;
 const showDemo = process.env.EXPO_PUBLIC_SHOW_DEMO === "true";
 const url = process.env.EXPO_PUBLIC_BFF_BASE_URL ?? "http://127.0.0.1:3017";
 const duration = (m: number) => Math.floor(m / 60) + " h " + (m % 60) + " min";

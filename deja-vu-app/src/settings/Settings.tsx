@@ -12,12 +12,14 @@ import {
 } from "react-native";
 import { colors as c } from "../colors";
 import { Chevron } from "../Chevron";
+import { isRailway } from "../pairing/origin";
 import { MacConnection } from "../pairing/MacConnection";
 import { useReducedMotion } from "../useReducedMotion";
 import { DataSources, type SourceDay } from "./DataSources";
 
 type Props = { day?: SourceDay; address?: string };
-type Page = "Data sources" | "Mac connection" | "Report history";
+type Page =
+  "Data sources" | "Mac connection" | "Railway connection" | "Report history";
 const date = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
@@ -155,7 +157,10 @@ export function Settings({
             {address && (
               <View style={s.group}>
                 <Text style={s.caption}>CONNECTIONS</Text>
-                {row("Mac connection", "Pairing and AI privacy")}
+                {row(
+                  isRailway(address) ? "Railway connection" : "Mac connection",
+                  "Pairing and AI privacy",
+                )}
               </View>
             )}
             <Text style={s.release}>{releaseLabel}</Text>
