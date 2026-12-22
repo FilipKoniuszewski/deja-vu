@@ -119,14 +119,6 @@ test("Railway needs fresh consent and keeps the existing Dev note IDs without re
   await saveConsent(address, vault, notes);
   expect(await readConsent(railway, vault)).toEqual(off);
   expect(await memoryChoice(vault)).toEqual(original);
-  await expect(
-    saveConsent(railway, vault, notes, "https://other.local"),
-  ).rejects.toThrow();
-  expect(await readConsent(railway, vault)).toEqual(off);
-  await saveMemoryChoice(vault, { ...original, mode: "removing" });
-  await expect(saveConsent(railway, vault, notes, address)).rejects.toThrow();
-  expect(await readConsent(railway, vault)).toEqual(off);
-  await saveMemoryChoice(vault, original);
   await saveConsent(railway, vault, notes, address);
   expect(await memoryChoice(vault)).toEqual({
     ...original,
@@ -134,4 +126,46 @@ test("Railway needs fresh consent and keeps the existing Dev note IDs without re
   });
   await saveConsent(railway, vault, off, address);
   expect((await memoryChoice(vault)).mode).toBe("removing");
+});
+
+test("Railway adopts notes indexed through an earlier Mac address and its pending removal", async () => {
+  const { tokenKey } = await import("../origin");
+  const { memoryChoice, saveMemoryChoice } =
+    await import("../../sync/permission");
+  const { vault } = setup();
+  const railway = "https://fictional.up.railway.app";
+  const earlier = {
+    owner: tokenKey("https://192.168.1.200:3443"),
+    scope: "90000000-0000-4000-8000-000000000002",
+    mode: "on",
+  };
+  await saveMemoryChoice(vault, earlier);
+  await saveConsent(railway, vault, notes, address);
+  expect(await memoryChoice(vault)).toEqual({
+    ...earlier,
+    owner: tokenKey(railway),
+  });
+  expect(await readConsent(railway, vault)).toEqual(notes);
+
+  const other = setup().vault;
+  await saveMemoryChoice(other, { ...earlier, mode: "removing" });
+  await saveConsent(railway, other, notes, address);
+  expect(await memoryChoice(other)).toEqual({
+    ...earlier,
+    mode: "removing",
+    owner: tokenKey(railway),
+  });
+
+  const foreign = setup().vault;
+  const elsewhere = { ...earlier, owner: tokenKey("https://other.up.railway.app") };
+  await saveMemoryChoice(foreign, elsewhere);
+  await expect(saveConsent(railway, foreign, notes, address)).rejects.toThrow();
+  expect(await memoryChoice(foreign)).toEqual(elsewhere);
+  expect(await readConsent(railway, foreign)).toEqual(off);
+
+  // Without a Mac in the build, consent never moves the index.
+  const dev = setup().vault;
+  await saveMemoryChoice(dev, earlier);
+  await saveConsent(railway, dev, notes);
+  expect(await memoryChoice(dev)).toEqual(earlier);
 });

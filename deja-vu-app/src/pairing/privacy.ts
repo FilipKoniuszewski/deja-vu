@@ -14,6 +14,10 @@ export function aiConsent(enabled: boolean): Consent {
   return enabled ? { reports: true, notes: true } : off;
 }
 
+function macOwner(owner: string) {
+  return owner.startsWith("private.") && !/\.up\.railway\.app$/.test(owner);
+}
+
 function key(address: string) {
   const origin = privateOrigin(address);
   if (!origin) throw Error("Invalid private address");
@@ -38,19 +42,23 @@ export async function saveConsent(
 ) {
   const name = key(address);
   await changeAccess(async () => {
-    // Only a new opt-in can move the existing Dev queue to the same Qdrant index.
+    // Only a new opt-in can move notes indexed through a Mac to Railway. Every
+    // Mac listener used the production index, including earlier addresses of
+    // the same Mac. A pending removal moves too, so Railway can finish it.
     const origin = privateOrigin(address)!;
-    if (value.notes && value.reports && previousMac && isRailway(origin)) {
+    if (
+      value.notes &&
+      value.reports &&
+      previousMac &&
+      privateOrigin(previousMac) &&
+      isRailway(origin)
+    ) {
       const current = await memoryChoice(vault);
-      const previous = privateOrigin(previousMac);
-      if (current && current.owner !== tokenKey(origin)) {
-        if (
-          !previous ||
-          current.owner !== tokenKey(previous) ||
-          current.mode !== "on"
-        )
+      const owner = tokenKey(origin);
+      if (current && current.owner !== owner) {
+        if (!macOwner(current.owner))
           throw Error("Resolve the previous memory connection first");
-        await saveMemoryChoice(vault, { ...current, owner: tokenKey(origin) });
+        await saveMemoryChoice(vault, { ...current, owner });
       }
     }
     if (value.reports)
