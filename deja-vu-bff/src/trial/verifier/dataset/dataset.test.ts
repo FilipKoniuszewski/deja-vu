@@ -5,7 +5,7 @@ import type { Row } from "./blocks";
 import { dataset, phrases, serialize, splits, type Split } from "./generate";
 import { groups } from "./phrases";
 
-const data = expanded();
+const data = expanded("v3");
 const legacy = dataset();
 const all = splits.flatMap((split) => data[split]);
 const blocks = (rows: Row[]) =>
@@ -22,14 +22,16 @@ function shared(a: Iterable<string>, b: Iterable<string>) {
   return [...new Set(b)].filter((text) => seen.has(text));
 }
 
-test("the original experiment stays reproducible and v2 retains its rows", () => {
+test("the original experiment stays reproducible and v3 preserves v2 rows and evaluation splits", () => {
   const hashes = {
     train: "d209594a19177b7d9285a3eac76d31bc256d0cb74fa074a430c493124adcfa2a",
     validation:
       "c415ae3415065077c8e9e0138764ad19215bdcda51dbe0d1328b73184e1e920a",
     test: "5cb0ba2abbbedc3d6890572194e84d6221c4cfce4d87fed6ef0113c39ccbb368",
   };
-  const again = expanded();
+  const v2 = expanded();
+  const again = expanded("v3");
+  expect(v2.train).toHaveLength(20000);
   for (const split of splits) {
     expect(
       new Bun.CryptoHasher("sha256")
@@ -37,6 +39,8 @@ test("the original experiment stays reproducible and v2 retains its rows", () =>
         .digest("hex"),
     ).toBe(hashes[split]);
     expect(serialize(data[split])).toBe(serialize(again[split]));
+    const prefix = data[split].slice(0, v2[split].length);
+    expect(serialize(prefix)).toBe(serialize(v2[split]));
     if (split !== "train")
       expect(data[split].slice(0, 400)).toEqual(legacy[split]);
     const lines = new Set(serialize(data[split]).split("\n"));
@@ -73,7 +77,10 @@ test("every rating has all ordered transitions with both labels", () => {
 });
 
 test("every split has the agreed size, fields and categories", () => {
-  expect(data.train).toHaveLength(20000);
+  expect(data.train).toHaveLength(23600);
+  expect(data.train.slice(20000).every((r) => r.group === "direction")).toBe(
+    true,
+  );
   expect(data.validation).toHaveLength(1280);
   expect(data.test).toHaveLength(1280);
   for (const split of splits)
@@ -335,6 +342,7 @@ function counts(evidence: string) {
 
 test("an independent reading of the text confirms the count labels", () => {
   const covered = new Map<string, number>();
+  const extra = new Set(data.train.slice(20000));
   for (const split of splits)
     for (const block of blocks(data[split]))
       for (const [i, row] of block.entries()) {
@@ -359,8 +367,10 @@ test("an independent reading of the text confirms the count labels", () => {
           known.has([days, metric[0], change[0], k, n, cohort[0]].join(" ")),
         );
         expect({ ...row, supported }).toEqual(row);
+        extra.delete(row);
         covered.set(split, (covered.get(split) ?? 0) + 1);
       }
+  expect(extra.size).toBe(0);
   expect(covered.get("train")).toBeGreaterThan(7000);
   expect(covered.get("validation")).toBeGreaterThan(700);
   expect(covered.get("test")).toBeGreaterThan(700);

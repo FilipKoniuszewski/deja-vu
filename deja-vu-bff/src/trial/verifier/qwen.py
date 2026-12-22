@@ -280,7 +280,8 @@ def batches(pool, previous, epoch, batch_size, replay=None):
     ]
 
 
-def run(root, output, rounds, smoke, batch_size, expanded=False):
+def run(root, output, rounds, smoke, batch_size, expanded=False, v3=False):
+    expanded = expanded or v3
     output.mkdir(parents=True, exist_ok=True)
     lock = (output / "lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -292,7 +293,7 @@ def run(root, output, rounds, smoke, batch_size, expanded=False):
             raise ValueError("Unexpected base weights")
     dataset = Path(__file__).with_name("dataset")
     if expanded:
-        dataset = dataset / "v2"
+        dataset = dataset / ("v3" if v3 else "v2")
     rows = {}
     fingerprint = hashlib.sha256(Path(__file__).read_bytes())
     for name in ("train", "validation", "test"):
@@ -316,8 +317,9 @@ def run(root, output, rounds, smoke, batch_size, expanded=False):
         "train, validation, test", len(pool), len(dev), len(tests["test"]), flush=True
     )
     if expanded and not smoke:
-        if [len(pool), len(dev), len(rows["test"])] != [20000, 1280, 1280]:
-            raise ValueError("Regenerate v2 with dataset/expanded.ts")
+        expected = 23600 if v3 else 20000
+        if [len(pool), len(dev), len(rows["test"])] != [expected, 1280, 1280]:
+            raise ValueError("Regenerate dataset/expanded.ts with the selected version")
         tests = {"legacy": rows["test"][:400], "new": rows["test"][400:]}
     model = Verifier(path)
     budget.check("loaded", mx, True)
@@ -398,6 +400,8 @@ if __name__ == "__main__":
     parser.add_argument("--rounds", type=int, choices=range(1, 6), default=2)
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--batch-size", type=int, choices=(2, 8), default=8)
-    parser.add_argument("--expanded", action="store_true", help="Use dataset/v2 and replay failed training pairs")
+    version = parser.add_mutually_exclusive_group()
+    version.add_argument("--v3", action="store_true", help="Use dataset/v3 with extra direction contrasts and training replay")
+    version.add_argument("--expanded", action="store_true", help="Use dataset/v2 and replay failed training pairs")
     args = parser.parse_args()
-    run(args.root, args.output, args.rounds, args.smoke, args.batch_size, args.expanded)
+    run(args.root, args.output, args.rounds, args.smoke, args.batch_size, args.expanded, args.v3)

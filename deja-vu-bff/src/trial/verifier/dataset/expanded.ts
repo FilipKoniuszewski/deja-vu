@@ -87,6 +87,10 @@ function countClaims(
       `Of ${n} paired observations for ${cohort}, ${k} showed ${direction} ${noun} on ${when}.`,
       `Using ${cohort} as a baseline, ${metric} was ${direction} on ${when} in ${k} of ${n} cases.`,
       `Looking at ${cohort}, the count with ${direction} ${noun} on ${when} was ${k} out of ${n}.`,
+      `Across ${n} pairs for ${cohort}, ${metric} was ${direction} in ${k} on ${when}.`,
+      `On ${when}, ${metric} was ${direction} for ${k} out of ${n} pairs in ${cohort}.`,
+      `For ${cohort}, ${k} of ${n} comparisons showed ${direction} ${noun} on ${when}.`,
+      `Of the ${n} pairs for ${cohort}, ${k} had ${direction} ${noun} on ${when}.`,
     ],
     validation: [
       `Taking ${cohort} as the reference, ${k} in ${n} pairs showed ${direction} ${noun} on ${when}.`,
@@ -97,7 +101,7 @@ function countClaims(
   };
 }
 
-export function expanded() {
+export function expanded(version: "v2" | "v3" = "v2") {
   const original = dataset();
   const reserved = new Set(
     cases.flatMap((c) => [...c.today, ...c.history].map(([x]) => x)),
@@ -181,108 +185,121 @@ export function expanded() {
             });
 
     // Vary one feature of the statement while holding the others fixed.
-    for (const metric of [...ratings, "hrv"] as const)
-      for (const days of [1, 3, 7] as const)
-        for (const change of ["up", "down", "same"] as const)
-          for (const group of [
-            "direction",
-            "window",
-            "denominator",
-            "population",
-          ] as const)
-            for (let i = 0; i < (split === "train" ? 10 : 1); i++)
-              add(group, () => {
-                const n = rng.int(5, 16),
-                  k = rng.int(1, n - 2);
-                const cohort = rng.pick(cohorts);
-                const style = rng.pick(styles);
-                const index = split === "train" ? rng.int(0, 5) : 0;
-                const other = rng.pick(
-                  (["up", "down", "same"] as const).filter((c) => c !== change),
-                );
-                const tally = (total: number, move: keyof Tally): Tally => {
-                  const rest = total - k;
-                  const t = { up: 0, down: 0, same: 0 };
-                  t[move] = k;
-                  const [l, r] = (["up", "down", "same"] as const).filter(
-                    (c) => c !== move,
+    const addCounts = (focused: boolean) => {
+      const groups = focused
+        ? (["direction"] as const)
+        : (["direction", "window", "denominator", "population"] as const);
+      const repeats = focused ? 20 : split === "train" ? 10 : 1;
+      for (const metric of [...ratings, "hrv"] as const)
+        for (const days of [1, 3, 7] as const)
+          for (const change of ["up", "down", "same"] as const)
+            for (const group of groups)
+              for (let i = 0; i < repeats; i++)
+                add(group, () => {
+                  const n = rng.int(5, 16),
+                    k = rng.int(1, n - 2);
+                  const cohort = rng.pick(cohorts);
+                  const style = rng.pick(styles);
+                  const index = focused
+                    ? rng.int(6, 9)
+                    : split === "train"
+                      ? rng.int(0, 5)
+                      : 0;
+                  const other = rng.pick(
+                    (["up", "down", "same"] as const).filter(
+                      (c) => c !== change,
+                    ),
                   );
-                  t[l!] = rng.int(0, rest);
-                  t[r!] = rest - t[l!];
-                  return t;
-                };
-                const a = tally(n, change);
-                if (group === "direction" && a[other] === k) return null;
-                const b =
-                  group === "direction"
-                    ? { ...a, [other]: k, [change]: a[other] }
-                    : group === "denominator"
-                      ? tally(n + rng.pick([-1, 1]), change)
-                      : a;
-                function observation(
-                  t: Tally,
-                  horizon: 1 | 3 | 7,
-                  c: typeof cohort,
-                  move: keyof Tally,
-                ) {
-                  const total = t.up + t.down + t.same;
-                  const facts =
-                    horizon === 1
-                      ? recoveryFacts({
-                          cohort: c,
-                          inRange: total,
-                          estimated: false,
-                          seed: 1,
-                          hrv: metric === "hrv" ? t : null,
-                          ratings: metric === "hrv" ? {} : { [metric]: t },
-                        })
-                      : followUpFacts([
-                          {
-                            horizon,
-                            cohort: c,
-                            possible: total,
-                            estimated: false,
-                            metrics: { [metric]: t },
-                          },
-                        ]);
-                  const name =
-                    metric === "rested" ? "your rested rating" : names[metric];
-                  const word = {
-                    up: "higher",
-                    down: "lower",
-                    same: "unchanged",
-                  }[move];
-                  return {
-                    evidence: render(facts, style),
-                    claim: countClaims(
-                      name,
-                      word,
-                      groupNames[c],
-                      horizon,
-                      k,
-                      total,
-                    )[split][index]!,
+                  const tally = (total: number, move: keyof Tally): Tally => {
+                    const rest = total - k;
+                    const t = { up: 0, down: 0, same: 0 };
+                    t[move] = k;
+                    const [l, r] = (["up", "down", "same"] as const).filter(
+                      (c) => c !== move,
+                    );
+                    t[l!] = rng.int(0, rest);
+                    t[r!] = rest - t[l!];
+                    return t;
                   };
-                }
-                const x = observation(a, days, cohort, change);
-                const y = observation(
-                  b,
-                  group === "window"
-                    ? rng.pick(([1, 3, 7] as const).filter((d) => d !== days))
-                    : days,
-                  group === "population"
-                    ? rng.pick(cohorts.filter((c) => c !== cohort))
-                    : cohort,
-                  group === "direction" ? other : change,
-                );
-                return contrast(
-                  group,
-                  x.evidence,
-                  y.evidence,
-                  x.claim,
-                  y.claim,
-                );
-              });
+                  const a = tally(n, change);
+                  if (group === "direction" && a[other] === k) return null;
+                  // Half the new blocks differ by just one paired observation.
+                  if (focused && i % 2 === 0 && Math.abs(a[other] - k) !== 1)
+                    return null;
+                  const b =
+                    group === "direction"
+                      ? { ...a, [other]: k, [change]: a[other] }
+                      : group === "denominator"
+                        ? tally(n + rng.pick([-1, 1]), change)
+                        : a;
+                  function observation(
+                    t: Tally,
+                    horizon: 1 | 3 | 7,
+                    c: typeof cohort,
+                    move: keyof Tally,
+                  ) {
+                    const total = t.up + t.down + t.same;
+                    const facts =
+                      horizon === 1
+                        ? recoveryFacts({
+                            cohort: c,
+                            inRange: total,
+                            estimated: false,
+                            seed: 1,
+                            hrv: metric === "hrv" ? t : null,
+                            ratings: metric === "hrv" ? {} : { [metric]: t },
+                          })
+                        : followUpFacts([
+                            {
+                              horizon,
+                              cohort: c,
+                              possible: total,
+                              estimated: false,
+                              metrics: { [metric]: t },
+                            },
+                          ]);
+                    const name =
+                      metric === "rested"
+                        ? "your rested rating"
+                        : names[metric];
+                    const word = {
+                      up: "higher",
+                      down: "lower",
+                      same: "unchanged",
+                    }[move];
+                    return {
+                      evidence: render(facts, style),
+                      claim: countClaims(
+                        name,
+                        word,
+                        groupNames[c],
+                        horizon,
+                        k,
+                        total,
+                      )[split][index]!,
+                    };
+                  }
+                  const x = observation(a, days, cohort, change);
+                  const y = observation(
+                    b,
+                    group === "window"
+                      ? rng.pick(([1, 3, 7] as const).filter((d) => d !== days))
+                      : days,
+                    group === "population"
+                      ? rng.pick(cohorts.filter((c) => c !== cohort))
+                      : cohort,
+                    group === "direction" ? other : change,
+                  );
+                  return contrast(
+                    group,
+                    x.evidence,
+                    y.evidence,
+                    x.claim,
+                    y.claim,
+                  );
+                });
+    };
+    addCounts(false);
 
     if (split === "train") {
       const extra = {
@@ -310,6 +327,12 @@ export function expanded() {
       for (let i = 0; i < old.length; i += 4)
         blocks.push(old.slice(i, i + 4) as Block);
       output[split] = rng.shuffle(blocks).flat();
+      if (version === "v3") {
+        // Preserve the v2 prefix. The trainer shuffles all pairs each epoch.
+        blocks.length = 0;
+        addCounts(true);
+        output[split].push(...blocks.flat());
+      }
     } else {
       // The trainer reports the legacy and new evaluation slices separately.
       output[split] = [...old, ...rng.shuffle(blocks).flat()];
@@ -319,10 +342,11 @@ export function expanded() {
 }
 
 if (import.meta.main) {
-  const rows = expanded();
+  const version = Bun.argv.includes("--v3") ? "v3" : "v2";
+  const rows = expanded(version);
   for (const split of splits) {
     await Bun.write(
-      join(import.meta.dir, "v2", split + ".jsonl"),
+      join(import.meta.dir, version, split + ".jsonl"),
       serialize(rows[split]),
     );
     console.log(split, rows[split].length);
