@@ -34,6 +34,12 @@ PROMPT = (
 )
 
 
+def save_report(path, data):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2))
+    tmp.replace(path)
+
+
 def write_states(path, states, positions, depth):
     tmp = path.with_suffix(".tmp.safetensors")
     mx.save_safetensors(
@@ -45,12 +51,14 @@ def write_states(path, states, positions, depth):
 
 
 class Verifier:
-    def __init__(self, path):
+    def __init__(self, path, layers=4, rank=8):
         mx.set_cache_limit(32 * MIB)
         mx.random.seed(42)
         self.model, self.tok = load(str(path.resolve()), lazy=True)
         self.model.freeze()
-        linear_to_lora_layers(self.model, 4, LORA)
+        self.layers = layers
+        self.lora = {**LORA, "rank": rank}
+        linear_to_lora_layers(self.model, layers, self.lora)
         self.optimizer = optim.Adam(learning_rate=0.00005)
         # Qwen ties input and output embeddings. Project only the final position
         # onto the two possible answer tokens to avoid full vocabulary logits.
@@ -85,7 +93,7 @@ class Verifier:
         # Each pair has one atomic cache file. Its depth travels with the
         # tensor, so an interruption never applies a frozen block twice.
         core = self.model.model
-        self.offset = len(core.layers) - 4
+        self.offset = len(core.layers) - self.layers
         cache.mkdir(exist_ok=True)
         self.states = {}
         files = []
@@ -108,6 +116,8 @@ class Verifier:
                 with path.open("rb") as f:
                     length = int.from_bytes(f.read(8), "little")
                     done = int(json.loads(f.read(length))["__metadata__"]["depth"])
+                if done > self.offset:
+                    raise ValueError("Cache extends into trainable layers")
                 if done > depth:
                     continue
                 if done != depth:
@@ -200,7 +210,11 @@ class Verifier:
         )
         (path / "adapter_config.json").write_text(
             json.dumps(
-                {"fine_tune_type": "lora", "num_layers": 4, "lora_parameters": LORA}
+                {
+                    "fine_tune_type": "lora",
+                    "num_layers": self.layers,
+                    "lora_parameters": self.lora,
+                }
             )
         )
 
@@ -280,8 +294,12 @@ def batches(pool, previous, epoch, batch_size, replay=None):
     ]
 
 
-def run(root, output, rounds, smoke, batch_size, expanded=False, v3=False):
-    expanded = expanded or v3
+def run(
+    root, output, rounds, smoke, batch_size, version=None, layers=4, rank=8, final=False
+):
+    expanded = version is not None
+    if final and (version != "v4" or smoke):
+        raise ValueError("Final challenge requires a completed v4 run")
     output.mkdir(parents=True, exist_ok=True)
     lock = (output / "lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -293,22 +311,35 @@ def run(root, output, rounds, smoke, batch_size, expanded=False, v3=False):
             raise ValueError("Unexpected base weights")
     dataset = Path(__file__).with_name("dataset")
     if expanded:
-        dataset = dataset / ("v3" if v3 else "v2")
+        dataset = dataset / version
     rows = {}
     fingerprint = hashlib.sha256(Path(__file__).read_bytes())
-    for name in ("train", "validation", "test"):
+    names = ["train", "validation", "test"]
+    if version == "v4":
+        names.append("challenge")
+    for name in names:
         raw = (dataset / f"{name}.jsonl").read_bytes()
         fingerprint.update(raw)
+        if name == "challenge" and not final:
+            continue
         rows[name] = [json.loads(line) for line in raw.splitlines()]
         if smoke:
-            rows[name] = rows[name][-8:] if expanded else rows[name][:8]
+            if name == "train" and version == "v4":
+                # Stress the memory budget with long training blocks.
+                blocks = [rows[name][i : i + 4] for i in range(0, len(rows[name]), 4)]
+                blocks.sort(key=lambda b: len(b[0]["evidence"]))
+                rows[name] = blocks[-1] + blocks[-2]
+            else:
+                rows[name] = rows[name][-8:] if expanded else rows[name][:8]
     if smoke:
         # Keep the final test out of subsequent pipeline checks.
         rows["test"] = rows["validation"]
-    fingerprint.update(str((smoke, batch_size)).encode())
+    fingerprint.update(str((smoke, batch_size, layers, rank, rounds)).encode())
     marker = output / "fingerprint"
     if marker.exists() and marker.read_text() != fingerprint.hexdigest():
         raise ValueError("Choose a fresh output directory for changed inputs")
+    if final and (not marker.exists() or not (output / "report.json").exists()):
+        raise ValueError("Missing validation results")
     marker.write_text(fingerprint.hexdigest())
     pool = rows["train"]
     dev = rows["validation"]
@@ -317,13 +348,32 @@ def run(root, output, rounds, smoke, batch_size, expanded=False, v3=False):
         "train, validation, test", len(pool), len(dev), len(tests["test"]), flush=True
     )
     if expanded and not smoke:
-        expected = 23600 if v3 else 20000
+        expected = 23600 if version in ("v3", "v4") else 20000
         if [len(pool), len(dev), len(rows["test"])] != [expected, 1280, 1280]:
             raise ValueError("Regenerate dataset/expanded.ts with the selected version")
         tests = {"legacy": rows["test"][:400], "new": rows["test"][400:]}
-    model = Verifier(path)
+    print("configuration", version, layers, "layers, rank", rank, flush=True)
+    model = Verifier(path, layers, rank)
     budget.check("loaded", mx, True)
+    if final:
+        challenge = rows["challenge"]
+        if len(challenge) != 720:
+            raise ValueError("Invalid challenge size")
+        report = json.loads((output / "report.json").read_text())
+        best = report["best"]
+        model.prepare(challenge, budget, output / "challenge-cache")
+        if best:
+            model.restore(output / f"round-{best}")
+        result = evaluate(model, challenge, budget, "challenge")
+        save_report(output / "challenge.json", result)
+        budget.check("complete", mx, True)
+        return
     model.prepare(pool + dev + rows["test"], budget, output / "cache")
+    if layers == 8:
+        # Recompute activations during backward passes to keep long rows within budget.
+        from mlx_lm.tuner.trainer import grad_checkpoint
+
+        grad_checkpoint(model.model.model.layers[0])
     base = tree_flatten(model.model.trainable_parameters())
     history = []
     best = 0
@@ -339,7 +389,11 @@ def run(root, output, rounds, smoke, batch_size, expanded=False, v3=False):
             if epoch:
                 replay = None
                 if expanded:
-                    replay = replay_indices(model, pool, epoch, budget, folder) if epoch > 1 else []
+                    replay = (
+                        replay_indices(model, pool, epoch, budget, folder)
+                        if epoch > 1
+                        else []
+                    )
                     print("training pairs replayed", len(replay), flush=True)
                 updates = batches(pool, history[-1], epoch, batch_size, replay)
                 progress = folder / "progress"
@@ -379,7 +433,14 @@ def run(root, output, rounds, smoke, batch_size, expanded=False, v3=False):
         ):
             best = epoch
     # The final test is used only after validation selects a checkpoint.
-    report = {"best": best, "validation": history, "tests": {}}
+    report = {
+        "best": best,
+        "validation": history,
+        "tests": {},
+        "layers": layers,
+        "rank": rank,
+        "dataset": version,
+    }
     print("selected", best, flush=True)
     for epoch in dict.fromkeys([best, 0, rounds]):
         if epoch == 0:
@@ -389,7 +450,7 @@ def run(root, output, rounds, smoke, batch_size, expanded=False, v3=False):
         report["tests"][epoch] = {
             k: evaluate(model, v, budget, f"{k}-{epoch}") for k, v in tests.items()
         }
-    (output / "report.json").write_text(json.dumps(report, indent=2))
+    save_report(output / "report.json", report)
     budget.check("complete", mx, True)
 
 
@@ -400,8 +461,14 @@ if __name__ == "__main__":
     parser.add_argument("--rounds", type=int, choices=range(1, 6), default=2)
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--batch-size", type=int, choices=(2, 8), default=8)
-    version = parser.add_mutually_exclusive_group()
-    version.add_argument("--v3", action="store_true", help="Use dataset/v3 with extra direction contrasts and training replay")
-    version.add_argument("--expanded", action="store_true", help="Use dataset/v2 and replay failed training pairs")
-    args = parser.parse_args()
-    run(args.root, args.output, args.rounds, args.smoke, args.batch_size, args.expanded, args.v3)
+    parser.add_argument("--layers", type=int, choices=(4, 8), default=4)
+    parser.add_argument("--rank", type=int, choices=(8, 16), default=8)
+    parser.add_argument(
+        "--final",
+        action="store_true",
+        help="Score the selected v4 checkpoint on the separate challenge",
+    )
+    versions = parser.add_mutually_exclusive_group()
+    for flag, name in (("--expanded", "v2"), ("--v3", "v3"), ("--v4", "v4")):
+        versions.add_argument(flag, dest="version", action="store_const", const=name)
+    run(**vars(parser.parse_args()))
