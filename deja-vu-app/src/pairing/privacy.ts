@@ -42,23 +42,25 @@ export async function saveConsent(
 ) {
   const name = key(address);
   await changeAccess(async () => {
-    // Only a new opt-in can move notes indexed through a Mac to Railway. Every
-    // Mac listener used the production index, including earlier addresses of
-    // the same Mac. A pending removal moves too, so Railway can finish it.
+    // Only a new opt-in can move an index to another backend. Railway uses the
+    // production collection of every earlier Mac listener, so the index moves
+    // in place, including a pending removal. The Dev listener has its own
+    // collection, so it indexes every note again under the same scope.
     const origin = privateOrigin(address)!;
-    if (
-      value.notes &&
-      value.reports &&
-      previousMac &&
-      privateOrigin(previousMac) &&
-      isRailway(origin)
-    ) {
+    if (value.notes && value.reports && previousMac && privateOrigin(previousMac)) {
       const current = await memoryChoice(vault);
       const owner = tokenKey(origin);
       if (current && current.owner !== owner) {
-        if (!macOwner(current.owner))
-          throw Error("Resolve the previous memory connection first");
-        await saveMemoryChoice(vault, { ...current, owner });
+        if (!isRailway(origin))
+          await saveMemoryChoice(vault, {
+            ...current,
+            owner,
+            mode: "on",
+            reindex: true,
+          });
+        else if (macOwner(current.owner))
+          await saveMemoryChoice(vault, { ...current, owner });
+        else throw Error("Resolve the previous memory connection first");
       }
     }
     if (value.reports)

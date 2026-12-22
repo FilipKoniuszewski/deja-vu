@@ -104,6 +104,16 @@ export function morningSync(
         );
       });
     },
+    // A new collection starts empty. Upload every current note again and drop
+    // removals that only the previous collection could apply.
+    restart() {
+      return serialize(async () => {
+        await db.runAsync("DELETE FROM morning_sync WHERE day IS NULL");
+        await db.runAsync(
+          "UPDATE morning_sync SET indexedRevision=0 WHERE day IS NOT NULL",
+        );
+      });
+    },
     withdraw() {
       return serialize(async () => {
         await db.runAsync(

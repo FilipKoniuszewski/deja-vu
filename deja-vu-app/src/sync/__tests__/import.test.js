@@ -199,6 +199,39 @@ test("a stale source cannot be sent or rebound to another origin", async () => {
   }
 });
 
+test("a Dev listener on another port indexes every note again in its own collection", async () => {
+  const { db, options, run, notes, calls, sync, vault } = await fixture();
+  try {
+    expect(await run("approve")).toBe(18);
+    const removed = localDay(new Date(2026, 11, 14));
+    notes.delete(removed);
+    await sync.reconcile(removed, +now);
+    const before = await memoryChoice(vault);
+    const dev = "https://fictional.local:3444";
+    await vault.save(tokenKey(dev), "b".repeat(64));
+    await saveConsent(dev, vault, aiConsent(true), address);
+    expect(await memoryChoice(vault)).toEqual({
+      ...before,
+      owner: tokenKey(dev),
+      mode: "on",
+      reindex: true,
+    });
+    options.address = dev;
+    calls.length = 0;
+    expect(await run("resume")).toBe(17);
+    // The removed note lives only in the previous collection.
+    expect(calls.every((c) => c.url === dev + "/v1/memory")).toBe(true);
+    expect(calls.every((c) => c.body.operation === "upsert")).toBe(true);
+    expect(calls.every((c) => c.body.scope === before.scope)).toBe(true);
+    expect(await memoryChoice(vault)).toEqual({ ...before, owner: tokenKey(dev) });
+    calls.length = 0;
+    expect(await run("resume")).toBe(0);
+    expect(calls).toHaveLength(0);
+  } finally {
+    db.close();
+  }
+});
+
 test("revoked pairing stops upload and only permits cleanup after pairing again", async () => {
   const { db, options, run, vault, calls } = await fixture();
   try {

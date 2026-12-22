@@ -89,10 +89,16 @@ export async function importNotes(
   const removing = choice.mode === "removing";
   if (action === "approve" && removing) throw Error("Removal pending");
   if (removing) await sync.withdraw();
-  else
+  else {
+    if (choice.reindex) {
+      await sync.restart();
+      const { reindex: _, ...moved } = choice;
+      await saveMemoryChoice(vault, moved);
+    }
     await days(now, signal, (day) =>
       sync.reconcile(day, +now, choice.backfill === true),
     );
+  }
 
   let confirmed = 0;
   while (true) {

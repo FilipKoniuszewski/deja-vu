@@ -7,6 +7,8 @@ type Choice = {
   owner: string;
   scope: string;
   backfill?: boolean;
+  // Set when the index moves to a backend with a different collection.
+  reindex?: boolean;
   mode: "on" | "removing";
 };
 
