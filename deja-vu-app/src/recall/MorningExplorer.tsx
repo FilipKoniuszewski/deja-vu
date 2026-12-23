@@ -1,5 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { colors as c } from "../colors";
 import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
@@ -17,7 +24,11 @@ import {
   minimumRatedDays,
 } from "./trainingSummary";
 import { Skeleton } from "../Skeleton";
-import { sportGroups, type ExplorerDay as Morning } from "./explorerDays";
+import {
+  explorerMetrics,
+  sportGroups,
+  type ExplorerDay as Morning,
+} from "./explorerDays";
 import { morningDate } from "./morningDifferences";
 
 const other = "Other sports";
@@ -60,6 +71,7 @@ function Summary({
   groups: Groups;
   workoutsReady: boolean;
 }) {
+  const [info, setInfo] = useState(false);
   const sessions = days.flatMap((d) => d.workouts);
   const active = days.filter((d) => d.workouts.length).length;
   const rated = sessions.filter((w) => w.rating);
@@ -138,9 +150,29 @@ function Summary({
       )}
       {next && (
         <View style={[s.section, workoutsReady && s.rule]}>
-          <Text style={[dailyCard.kicker, { color: c.fitness }]}>
-            THE NEXT MORNING
-          </Text>
+          <View style={s.row}>
+            <Text style={[dailyCard.kicker, s.grow, { color: c.fitness }]}>
+              THE NEXT MORNING
+            </Text>
+            {!!metrics.length && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="How changes are calculated"
+                accessibilityState={{ expanded: info }}
+                hitSlop={10}
+                onPress={() => setInfo(!info)}
+                style={s.info}
+              >
+                <Text style={s.meta}>ⓘ</Text>
+              </Pressable>
+            )}
+          </View>
+          {info && !!metrics.length && (
+            <Text style={s.caption}>
+              Each change compares a matched morning with the next. Averages
+              include only pairs with both readings.
+            </Text>
+          )}
           {energy.length >= minimumPairedDays && (
             <Text style={s.body}>
               Energy was higher on {energy.filter((x) => x > 0).length} of{" "}
@@ -156,12 +188,6 @@ function Summary({
               </Text>
             </View>
           ))}
-          {!!metrics.length && (
-            <Text style={s.caption}>
-              Average change from each matched morning to the next. Only dates
-              with both readings count.
-            </Text>
-          )}
         </View>
       )}
     </View>
@@ -258,27 +284,43 @@ function Detail({
   );
 }
 
+type Metric = ReturnType<typeof explorerMetrics>[number];
+
 function Workouts({
   day,
   colorOf,
+  ratings,
 }: {
   day: Morning;
   colorOf: (sport: string) => string;
+  ratings: boolean;
 }) {
-  if (!day.workouts.length) return <Text style={s.rest}>No workout</Text>;
+  if (!day.workouts.length)
+    return <Text style={s.rest}>No workout recorded</Text>;
   return (
-    <View style={s.chips}>
+    <View style={s.stack}>
       {day.workouts.map((w, i) => (
         <View key={i} style={s.row}>
           <View style={[s.dot, { backgroundColor: colorOf(w.sport) }]} />
-          <Text style={s.body}>
+          <Text style={[s.body, s.grow]}>
             {shortActivity(w.sport)}{" "}
             <Text style={s.muted}>{time(rounded(w.seconds))}</Text>
           </Text>
+          {ratings && (
+            <Text style={[s.key, s.rating, !w.satisfaction && s.muted]}>
+              {w.satisfaction ?? "Not rated"}
+            </Text>
+          )}
         </View>
       ))}
     </View>
   );
+}
+
+function reading(day: Morning, metric: Metric) {
+  if (metric === "Next energy")
+    return day.nextEnergy == null ? null : day.nextEnergy + "/5";
+  return day.nextHrv == null ? null : sign(day.nextHrv - day.hrv) + "\u00a0ms";
 }
 
 export function MorningExplorer({
@@ -308,6 +350,10 @@ export function MorningExplorer({
   workoutsReady?: boolean;
   notice?: ReactNode;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const metrics = explorerMetrics(days);
+  const [choice, choose] = useState<Metric>();
+  const metric = choice && metrics.includes(choice) ? choice : metrics[0];
   const [selection, select] = useState<number | null>();
   // The bar keeps the title and today's morning once the header scrolls away.
   const [compact, setCompact] = useState(false);
@@ -394,19 +440,58 @@ export function MorningExplorer({
             )}
             <View>
               <View style={s.subhead}>
-                <Text style={s.heading}>
-                  {days.length === 1
-                    ? "One similar morning"
-                    : days.length + " mornings"}
-                </Text>
-                <Text style={s.caption}>
-                  {(days.length > 1 ? "Newest first. " : "") +
-                    "Next HRV compares the following morning with that day."}
-                </Text>
+                <View style={s.row}>
+                  <Text style={[s.heading, s.grow]}>
+                    {days.length === 1
+                      ? "One similar morning"
+                      : days.length + " mornings"}
+                  </Text>
+                  {days.length > 1 && (
+                    <Text style={s.caption}>Newest first</Text>
+                  )}
+                </View>
+                {metrics.length > 1 && (
+                  <View style={s.switcher}>
+                    {metrics.map((m) => (
+                      <Pressable
+                        key={m}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          m === "Satisfaction" ? "Workout satisfaction" : m
+                        }
+                        accessibilityState={{ selected: m === metric }}
+                        onPress={() => choose(m)}
+                        style={[s.option, m === metric && s.active]}
+                      >
+                        <Text
+                          style={[
+                            s.caption,
+                            s.optionLabel,
+                            m === metric && s.chosen,
+                          ]}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+                {metrics.length === 1 && (
+                  <Text style={s.caption}>
+                    {metric === "Next HRV"
+                      ? "HRV change the next morning"
+                      : metric === "Next energy"
+                        ? "Energy the next morning"
+                        : "Workout satisfaction"}
+                  </Text>
+                )}
               </View>
               {days.map((d) => {
                 const open = selected === d.date;
-                const change = d.nextHrv == null ? null : d.nextHrv - d.hrv;
+                const value =
+                  metric && metric !== "Satisfaction"
+                    ? reading(d, metric)
+                    : null;
                 return (
                   <View key={d.date} style={s.item}>
                     <Pressable
@@ -418,27 +503,41 @@ export function MorningExplorer({
                         pressed && { opacity: 0.65 },
                       ]}
                     >
-                      <View style={[s.grow, s.stack]}>
-                        <Text style={s.strong}>{displayDate(d.date)}</Text>
-                        {showWorkouts && <Workouts day={d} colorOf={colorOf} />}
-                        {!open && d.note && (
-                          <Text numberOfLines={1} style={s.quote}>
-                            “{d.note}”
+                      <View style={s.dateRow}>
+                        <Text style={[s.strong, s.grow]}>
+                          {displayDate(d.date)}
+                        </Text>
+                        {metric && metric !== "Satisfaction" && (
+                          <Text
+                            accessibilityLabel={
+                              metric + ", " + (value ?? "No reading")
+                            }
+                            style={[s.value, value === null && s.muted]}
+                          >
+                            {value ?? "–"}
                           </Text>
                         )}
-                      </View>
-                      <View style={s.next}>
-                        <Text style={s.caption}>Next HRV</Text>
-                        <Text
-                          accessibilityLabel={
-                            change === null ? "No reading" : undefined
-                          }
-                          style={[s.value, change === null && s.muted]}
+                        <View
+                          style={{
+                            height: 22 * fontScale,
+                            justifyContent: "center",
+                          }}
                         >
-                          {change === null ? "–" : sign(change) + "\u00a0ms"}
-                        </Text>
+                          <Chevron expanded={open} />
+                        </View>
                       </View>
-                      <Chevron expanded={open} />
+                      {showWorkouts && (
+                        <Workouts
+                          day={d}
+                          colorOf={colorOf}
+                          ratings={metric === "Satisfaction"}
+                        />
+                      )}
+                      {!open && d.note && (
+                        <Text numberOfLines={1} style={s.quote}>
+                          “{d.note}”
+                        </Text>
+                      )}
                     </Pressable>
                     {open && (
                       <Detail
@@ -547,19 +646,40 @@ const s = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
-  subhead: { gap: 3, paddingBottom: 10 },
+  subhead: { gap: 8, paddingBottom: 10 },
   item: {
     borderTopColor: c.tileEdge,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  entry: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 14,
+  entry: { gap: 5, paddingVertical: 14 },
+  dateRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  rating: {
+    fontWeight: "600",
+    maxWidth: "45%",
+    textAlign: "right",
+    marginRight: 30,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 2 },
-  next: { alignItems: "flex-end", gap: 1 },
+  info: {
+    minWidth: 24,
+    minHeight: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  switcher: {
+    flexDirection: "row",
+    padding: 3,
+    borderRadius: 14,
+    backgroundColor: c.panel,
+  },
+  option: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: "center",
+    borderRadius: 11,
+  },
+  optionLabel: { textAlign: "center", fontWeight: "600" },
+  chosen: { color: c.text },
+  active: { backgroundColor: c.secondaryAction },
   detail: {
     backgroundColor: c.panel,
     borderRadius: 16,
