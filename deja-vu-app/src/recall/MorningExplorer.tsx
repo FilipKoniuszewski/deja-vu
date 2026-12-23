@@ -580,7 +580,9 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1 },
   stack: { gap: 4 },
+  // A little more than the 18 pt between steps sets the action apart.
   toggle: {
+    marginTop: 8,
     minHeight: 46,
     flexDirection: "row",
     alignItems: "center",
