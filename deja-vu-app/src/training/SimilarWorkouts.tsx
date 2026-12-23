@@ -5,20 +5,43 @@ import { Chevron } from "../Chevron";
 import { shiftDay } from "../health/dayNavigation";
 import {
   clock,
+  shortActivity,
+  unbroken,
   workoutDistance,
   workoutDuration,
   workoutPace,
 } from "../health/formatWorkout";
-import { feedbackText } from "../health/dayText";
+import { StoryStep } from "../StoryStep";
+import { morningDate } from "../recall/morningDifferences";
+import type { Feedback } from "../checkin/workout";
 import { heartText, noun, sameYear, withHeart, type Rated } from "./heartText";
 import { basis, positive, type Measured, type Workout } from "./match";
 import { matchingWorkouts, workoutContext, type Index } from "./readTraining";
 import { date, s, useRead } from "./shared";
 
-function description(w: Measured) {
+// Dates and steps follow the days in Similar mornings.
+const dayLabel = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+const displayDate = (t: number) =>
+  (new Date(t).getFullYear() === new Date().getFullYear()
+    ? dayLabel
+    : morningDate
+  ).format(t);
+const sign = (n: number) => (n < 0 ? "−" : n > 0 ? "+" : "") + Math.abs(n);
+const rating = (f: Feedback) =>
+  "version" in f
+    ? f.difficulty + " · " + f.satisfaction
+    : "feeling" in f
+      ? f.feeling
+      : null;
+
+/** Distance, power, pace and heart rate. The duration sits on the step. */
+function measures(w: Measured) {
   const speed = basis(w) === "pace" ? workoutPace(w) : null;
   return [
-    workoutDuration(w.seconds),
     positive(w.meters) && workoutDistance(w.meters),
     positive(w.watts) && w.watts + " W",
     speed && speed.value + " " + speed.per,
@@ -199,34 +222,79 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
       [item, cutoff],
     ),
   );
-  const before = context?.before,
-    after = context?.after;
-  const metrics = [
-    before?.hrv &&
-      after?.hrv &&
-      `HRV ${Math.round(before.hrv)} → ${Math.round(after.hrv)} ms`,
-    before?.energy &&
-      after?.energy &&
-      `Energy ${before.energy} → ${after.energy}/5`,
-  ].filter(Boolean);
+  const hrv = context?.before?.hrv && Math.round(context.before.hrv);
+  const nextHrv = context?.after?.hrv && Math.round(context.after.hrv);
+  const energy = context?.before?.energy;
+  const nextEnergy = context?.after?.energy;
+  const change = hrv && nextHrv ? sign(nextHrv - hrv) + "\u00a0ms" : null;
+  const after = !!(nextHrv || nextEnergy);
+  const felt = context?.feedback && rating(context.feedback);
+  const details = measures(item);
   return (
-    <View style={s.divider}>
-      <Text style={s.strong}>
-        {date.format(item.start)} · {clock.format(item.start)}
-      </Text>
-      <Text style={s.note}>{description(item)}</Text>
-      {context === undefined && (
-        <Text style={s.caption}>Reading morning data…</Text>
-      )}
-      {context?.feedback && (
-        <Text style={s.note}>{feedbackText(context.feedback)}</Text>
-      )}
-      {!!context?.feedback?.note && (
-        <Text style={{ color: c.fitness, fontSize: 15, lineHeight: 21 }}>
-          “{context.feedback.note}”
+    <View style={styles.item}>
+      <View style={styles.head}>
+        <Text style={[styles.date, styles.grow]}>
+          {displayDate(item.start)} · {clock.format(item.start)}
         </Text>
-      )}
-      {!!metrics.length && <Text style={s.note}>{metrics.join(" · ")}</Text>}
+        {context !== undefined && (
+          <Text
+            accessibilityLabel={"Next HRV, " + (change ?? "no reading")}
+            style={[styles.change, !change && { color: c.muted }]}
+          >
+            {change ?? "–"}
+          </Text>
+        )}
+      </View>
+      <View style={styles.card}>
+        <StoryStep
+          label="Morning"
+          color={c.easier}
+          detail={hrv ? "HRV\u00a0" + hrv + "\u00a0ms" : undefined}
+        >
+          <Text style={energy ? styles.body : s.note}>
+            {context === undefined
+              ? "Reading morning data…"
+              : context === null
+                ? "Morning data unavailable"
+                : energy
+                  ? "Energy " + energy + "/5"
+                  : "No check-in"}
+          </Text>
+        </StoryStep>
+        <StoryStep
+          label={shortActivity(item.activity)}
+          color={c.accentText}
+          detail={unbroken(workoutDuration(item.seconds))}
+          last={!after}
+        >
+          {!!details && <Text style={styles.body}>{details}</Text>}
+          {context !== undefined && (
+            <Text style={felt ? styles.body : s.note}>
+              {felt || "Not rated"}
+            </Text>
+          )}
+          {!!context?.feedback?.note && (
+            <Text style={styles.body}>“{context.feedback.note}”</Text>
+          )}
+        </StoryStep>
+        {after && (
+          <StoryStep
+            label="Next morning"
+            color={c.fitness}
+            detail={displayDate(shiftDay(item.start, 1))}
+            last
+          >
+            {!!nextHrv && (
+              <Text style={styles.body}>
+                {hrv ? "HRV " + hrv + " → " + nextHrv : "HRV " + nextHrv} ms
+              </Text>
+            )}
+            {!!nextEnergy && (
+              <Text style={styles.body}>Energy {nextEnergy}/5</Text>
+            )}
+          </StoryStep>
+        )}
+      </View>
     </View>
   );
 }
@@ -304,9 +372,10 @@ export function SimilarSection({
             <Chevron expanded={all} color={c.background} />
           </Pressable>
           {all && (
-            <View style={{ gap: 12 }}>
-              <Text style={s.note}>
-                Newest first · workout morning → next morning
+            <View>
+              <Text style={[s.caption, styles.intro]}>
+                {(matches.length > 1 ? "Newest first · " : "") +
+                  "HRV change by the next morning"}
               </Text>
               {[...matches]
                 .sort((a, b) => b.start - a.start)
@@ -327,6 +396,36 @@ export function SimilarSection({
 
 const styles = StyleSheet.create({
   heading: { fontSize: 18, fontWeight: "700", color: c.text },
+  // Earlier workouts use the spacing of a day in Similar mornings: 14 pt
+  // above the date, 10 pt to its card and 14 pt below the card.
+  intro: { paddingBottom: 12 },
+  item: {
+    borderTopColor: c.tileEdge,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingTop: 14,
+    paddingBottom: 10,
+  },
+  grow: { flex: 1 },
+  date: { fontSize: 16, lineHeight: 22, fontWeight: "600", color: c.text },
+  change: {
+    color: c.text,
+    fontSize: 15,
+    lineHeight: 21,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  card: {
+    backgroundColor: c.panel,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 14,
+  },
+  body: { fontSize: 15, lineHeight: 21, color: c.text },
   // Whole-number sizes and a stroke on device pixels keep both rings round
   // and even. The margin lowers them 1 pt onto the centre of the figures.
   echo: { width: 17, height: 12, marginTop: 2 },
