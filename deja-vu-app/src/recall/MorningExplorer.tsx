@@ -1,17 +1,14 @@
 import { useState, type ReactNode } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
 import { StoryStep, StoryText } from "../StoryStep";
-import { workoutDuration } from "../health/formatWorkout";
+import {
+  shortActivity,
+  unbroken,
+  workoutDuration,
+} from "../health/formatWorkout";
 import { shiftDay } from "../health/dayNavigation";
 import type { Outcomes } from "./outcomes";
 import {
@@ -23,7 +20,8 @@ import { Skeleton } from "../Skeleton";
 import { sportGroups, type ExplorerDay as Morning } from "./explorerDays";
 import { morningDate } from "./morningDifferences";
 
-const palette = [c.easier, c.fitness, c.improved, c.accentText];
+const other = "Other sports";
+const palette = [c.easier, c.fitness, c.improved, c.steel];
 const dateLabel = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
@@ -34,68 +32,38 @@ const displayDate = (date: number) =>
     ? dateLabel
     : morningDate
   ).format(date);
-const time = (minutes: number) => workoutDuration(minutes * 60);
+const time = (seconds: number) => unbroken(workoutDuration(seconds));
+const rounded = (seconds: number) =>
+  seconds < 60 ? seconds : Math.round(seconds / 60) * 60;
 const sign = (n: number) => (n < 0 ? "−" : n > 0 ? "+" : "") + Math.abs(n);
-function Overview({ days }: { days: Morning[] }) {
-  const sessions = days.flatMap((d) => d.workouts);
-  const active = days.filter((d) => d.workouts.length);
-  const rated = sessions.filter((w) => w.rating);
-  const ratedDays = days.filter((d) => d.workouts.some((w) => w.rating));
-  const groups = sportGroups(days).map((g, i) => ({ ...g, color: palette[i] }));
-  if (!sessions.length)
-    return <Text style={s.meta}>No workouts recorded on these dates.</Text>;
-  return (
-    <View style={s.card}>
-      <Text style={dailyCard.kicker}>ON SIMILAR DAYS</Text>
-      <View style={s.baseline}>
-        <Text style={s.big}>{sessions.length}</Text>
-        <Text style={s.heading}>
-          {"workout" + (sessions.length === 1 ? "" : "s")} on {active.length} of{" "}
-          {days.length} days
-        </Text>
-      </View>
-      <View style={s.row}>
-        {groups.map((g) => (
-          <View
-            key={g.name}
-            style={{
-              flex: g.count,
-              height: 7,
-              borderRadius: 4,
-              backgroundColor: g.color,
-            }}
-          />
-        ))}
-      </View>
-      <View style={s.legend}>
-        {groups.map((g) => (
-          <View key={g.name} style={s.row}>
-            <View style={[s.dot, { backgroundColor: g.color }]} />
-            <Text style={s.key}>
-              {g.name} {g.count}
-            </Text>
-          </View>
-        ))}
-      </View>
-      {rated.length >= minimumRatedSessions &&
-        ratedDays.length >= minimumRatedDays && (
-          <View style={s.rule}>
-            <StoryText>
-              {"*" +
-                rated.filter((w) => w.rating === "Harder than expected")
-                  .length +
-                " of " +
-                rated.length +
-                "* rated workouts felt harder than expected."}
-            </StoryText>
-          </View>
-        )}
-    </View>
-  );
+const plural = (n: number, noun: string) =>
+  n + " " + noun + (n === 1 ? "" : "s");
+
+type Groups = ReturnType<typeof sportGroups>;
+// Rows reuse the legend's colors. Sports outside the top three share the last.
+function sportColor(groups: Groups) {
+  const named = groups.filter((g) => g.name !== other);
+  return (sport: string) => {
+    const i = named.findIndex((g) => g.name === sport);
+    return palette[i < 0 ? 3 : i];
+  };
 }
 
-function NextMorning({ days, report }: { days: Morning[]; report: Outcomes }) {
-  const [open, setOpen] = useState(false);
+function Summary({
+  days,
+  report,
+  groups,
+  workoutsReady,
+}: {
+  days: Morning[];
+  report: Outcomes;
+  groups: Groups;
+  workoutsReady: boolean;
+}) {
+  const sessions = days.flatMap((d) => d.workouts);
+  const active = days.filter((d) => d.workouts.length).length;
+  const rated = sessions.filter((w) => w.rating);
+  const ratedDays = days.filter((d) => d.workouts.some((w) => w.rating));
   const energy = days.flatMap((d) =>
     d.energy != null && d.nextEnergy != null ? [d.nextEnergy - d.energy] : [],
   );
@@ -105,21 +73,74 @@ function NextMorning({ days, report }: { days: Morning[]; report: Outcomes }) {
       ["Resting HR", "bpm", report.resting],
     ] as const
   ).filter(([, , m]) => m.count >= minimumPairedDays);
-  if (!metrics.length && energy.length < minimumPairedDays) return null;
+  const next = metrics.length > 0 || energy.length >= minimumPairedDays;
+  if (!workoutsReady && !next) return null;
   return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={s.toggle}
-      >
-        <Text style={s.strong}>The next morning</Text>
-        <Chevron expanded={open} />
-      </Pressable>
-      {open && (
-        <View style={s.stats}>
-          <Text style={s.meta}>Compared with each matched morning</Text>
+    <View style={s.card}>
+      {workoutsReady && (
+        <>
+          <Text style={dailyCard.kicker}>ON THESE {days.length} MORNINGS</Text>
+          {sessions.length ? (
+            <>
+              <View style={s.hero}>
+                <Text style={s.big}>{active}</Text>
+                <View style={s.grow}>
+                  <Text style={s.heading}>
+                    of {days.length} days had a workout
+                  </Text>
+                  <Text style={s.meta}>
+                    {plural(sessions.length, "workout")}
+                    {active < days.length &&
+                      " · " + plural(days.length - active, "day") + " without"}
+                  </Text>
+                </View>
+              </View>
+              <View style={s.bar}>
+                {groups.map((g, i) => (
+                  <View
+                    key={g.name}
+                    style={[
+                      s.segment,
+                      { flex: g.count, backgroundColor: palette[i] },
+                    ]}
+                  />
+                ))}
+              </View>
+              <View style={s.legend}>
+                {groups.map((g, i) => (
+                  <View key={g.name} style={[s.row, s.legendCell]}>
+                    <View style={[s.dot, { backgroundColor: palette[i] }]} />
+                    <Text style={[s.key, s.grow]} numberOfLines={1}>
+                      {g.name === other ? "Other" : shortActivity(g.name)}
+                    </Text>
+                    <Text style={[s.key, s.count]}>{g.count}</Text>
+                  </View>
+                ))}
+              </View>
+              {rated.length >= minimumRatedSessions &&
+                ratedDays.length >= minimumRatedDays && (
+                  <View style={s.rule}>
+                    <StoryText>
+                      {"*" +
+                        rated.filter((w) => w.rating === "Harder than expected")
+                          .length +
+                        " of " +
+                        rated.length +
+                        "* rated workouts felt harder than expected."}
+                    </StoryText>
+                  </View>
+                )}
+            </>
+          ) : (
+            <Text style={s.body}>No workouts recorded on these dates.</Text>
+          )}
+        </>
+      )}
+      {next && (
+        <View style={[s.section, workoutsReady && s.rule]}>
+          <Text style={[dailyCard.kicker, { color: c.fitness }]}>
+            THE NEXT MORNING
+          </Text>
           {energy.length >= minimumPairedDays && (
             <Text style={s.body}>
               Energy was higher on {energy.filter((x) => x > 0).length} of{" "}
@@ -129,16 +150,16 @@ function NextMorning({ days, report }: { days: Morning[]; report: Outcomes }) {
           {metrics.map(([name, unit, m]) => (
             <View key={name} style={s.row}>
               <Text style={[s.body, s.grow]}>{name}</Text>
-              <Text style={s.meta}>{m.count} pairs</Text>
+              <Text style={s.caption}>{m.count} pairs</Text>
               <Text style={s.value}>
                 {sign(Number(m.mean!.toFixed(1)))} {unit}
               </Text>
             </View>
           ))}
           {!!metrics.length && (
-            <Text style={s.meta}>
-              Average changes use only dates with both readings. Open a day
-              below to see its readings.
+            <Text style={s.caption}>
+              Average change from each matched morning to the next. Only dates
+              with both readings count.
             </Text>
           )}
         </View>
@@ -168,6 +189,7 @@ function Detail({
       <StoryStep
         label="Morning"
         color={c.easier}
+        detail={time(d.sleep * 60) + " · " + d.hrv + "\u00a0ms"}
         last={!d.workouts.length && !after}
       >
         <Text style={s.meta}>
@@ -178,24 +200,23 @@ function Detail({
         {d.energy != null && <Text style={s.body}>Energy {d.energy}/5</Text>}
         {d.note && <Text style={s.body}>“{d.note}”</Text>}
       </StoryStep>
-      {d.workouts.map((w, i) => (
-        <StoryStep
-          key={i}
-          label={w.sport}
-          detail={workoutDuration(w.seconds)}
-          color={c.accentText}
-          last={!after && i === d.workouts.length - 1}
-        >
-          {(w.intensity || w.rating) && (
-            <Text style={s.body}>
-              {[w.intensity, w.rating, w.satisfaction]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-          )}
-          {w.note && <Text style={s.body}>“{w.note}”</Text>}
-        </StoryStep>
-      ))}
+      {d.workouts.map((w, i) => {
+        const info = [w.intensity, w.rating, w.satisfaction]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <StoryStep
+            key={i}
+            label={shortActivity(w.sport)}
+            detail={time(w.seconds)}
+            color={c.accentText}
+            last={!after && i === d.workouts.length - 1}
+          >
+            <Text style={info ? s.body : s.meta}>{info || "Not rated"}</Text>
+            {w.note && <Text style={s.body}>“{w.note}”</Text>}
+          </StoryStep>
+        );
+      })}
       {after && (
         <StoryStep
           label="Next morning"
@@ -203,9 +224,6 @@ function Detail({
           detail={displayDate(shiftDay(d.date, 1))}
           last
         >
-          {d.nextEnergy != null && (
-            <Text style={s.body}>Energy {d.nextEnergy}/5</Text>
-          )}
           {d.nextHrv != null && (
             <Text style={s.body}>
               HRV {d.hrv} → {d.nextHrv} ms
@@ -215,6 +233,9 @@ function Detail({
             <Text style={s.body}>
               Resting HR {d.resting} → {d.nextResting} bpm
             </Text>
+          )}
+          {d.nextEnergy != null && (
+            <Text style={s.body}>Energy {d.nextEnergy}/5</Text>
           )}
         </StoryStep>
       )}
@@ -233,6 +254,29 @@ function Detail({
           {more && details(d.date)}
         </>
       )}
+    </View>
+  );
+}
+
+function Workouts({
+  day,
+  colorOf,
+}: {
+  day: Morning;
+  colorOf: (sport: string) => string;
+}) {
+  if (!day.workouts.length) return <Text style={s.rest}>No workout</Text>;
+  return (
+    <View style={s.chips}>
+      {day.workouts.map((w, i) => (
+        <View key={i} style={s.row}>
+          <View style={[s.dot, { backgroundColor: colorOf(w.sport) }]} />
+          <Text style={s.body}>
+            {shortActivity(w.sport)}{" "}
+            <Text style={s.muted}>{time(rounded(w.seconds))}</Text>
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -264,12 +308,22 @@ export function MorningExplorer({
   workoutsReady?: boolean;
   notice?: ReactNode;
 }) {
-  const { fontScale } = useWindowDimensions();
   const [selection, select] = useState<number | null>();
+  // The bar keeps the title and today's morning once the header scrolls away.
+  const [compact, setCompact] = useState(false);
   const selected =
     selection === undefined && days.length === 1 ? days[0].date : selection;
   const showWorkouts =
     workoutsReady && (days.length === 1 || days.some((d) => d.workouts.length));
+  const groups = sportGroups(days);
+  const colorOf = sportColor(groups);
+  const line =
+    (today ? "Today" : morningDate.format(reference.date)) +
+    " · Sleep " +
+    time(reference.minutes * 60) +
+    " · HRV\u00a0" +
+    reference.hrv +
+    "\u00a0ms";
   const empty = days.length
     ? null
     : available
@@ -277,21 +331,37 @@ export function MorningExplorer({
       : "No comparable mornings";
   return (
     <View style={s.screen}>
-      <View style={s.toggle}>
-        <Text style={dailyCard.kicker}>DÉJÀ VU</Text>
+      <View style={[s.topBar, compact && s.topEdge]}>
+        {compact ? (
+          <View style={s.grow}>
+            <Text style={s.strong} numberOfLines={1}>
+              Similar mornings
+            </Text>
+            <Text style={s.caption} numberOfLines={1}>
+              {line}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[dailyCard.kicker, s.grow]}>DÉJÀ VU</Text>
+        )}
         <Pressable accessibilityRole="button" onPress={close} style={s.done}>
           <Text style={s.strong}>Done</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={s.content}>
+      <ScrollView
+        style={s.grow}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const past = e.nativeEvent.contentOffset.y > 64;
+          if (past !== compact) setCompact(past);
+        }}
+        contentContainerStyle={s.content}
+      >
         <View style={s.header}>
           <Text accessibilityRole="header" style={s.title}>
             Similar mornings
           </Text>
-          <Text style={s.meta}>
-            {today ? "Today" : morningDate.format(reference.date)} · Sleep{" "}
-            {time(reference.minutes)} · HRV {reference.hrv} ms
-          </Text>
+          <Text style={s.meta}>{line}</Text>
         </View>
         {loading ? (
           <Skeleton loading variant="search" label="Finding similar mornings">
@@ -315,22 +385,28 @@ export function MorningExplorer({
           <>
             {notice}
             {days.length > 1 && (
-              <>
-                {workoutsReady && <Overview days={days} />}
-                <NextMorning days={days} report={report} />
-              </>
+              <Summary
+                days={days}
+                report={report}
+                groups={groups}
+                workoutsReady={workoutsReady}
+              />
             )}
             <View>
               <View style={s.subhead}>
                 <Text style={s.heading}>
                   {days.length === 1
                     ? "One similar morning"
-                    : days.length + " similar mornings"}
+                    : days.length + " mornings"}
                 </Text>
-                {days.length > 1 && <Text style={s.meta}>Recent first</Text>}
+                <Text style={s.caption}>
+                  {(days.length > 1 ? "Newest first. " : "") +
+                    "Next HRV compares the following morning with that day."}
+                </Text>
               </View>
               {days.map((d) => {
                 const open = selected === d.date;
+                const change = d.nextHrv == null ? null : d.nextHrv - d.hrv;
                 return (
                   <View key={d.date} style={s.item}>
                     <Pressable
@@ -342,43 +418,27 @@ export function MorningExplorer({
                         pressed && { opacity: 0.65 },
                       ]}
                     >
-                      <View style={[s.row, { alignItems: "flex-start" }]}>
-                        <View style={[s.dateRow, s.grow]}>
-                          <Text style={s.strong}>{displayDate(d.date)}</Text>
-                          <Text style={s.meta}>
-                            {time(d.sleep)} · {d.hrv} ms
+                      <View style={[s.grow, s.stack]}>
+                        <Text style={s.strong}>{displayDate(d.date)}</Text>
+                        {showWorkouts && <Workouts day={d} colorOf={colorOf} />}
+                        {!open && d.note && (
+                          <Text numberOfLines={1} style={s.quote}>
+                            “{d.note}”
                           </Text>
-                        </View>
-                        <View
-                          style={{
-                            height: 22 * fontScale,
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Chevron expanded={open} />
-                        </View>
+                        )}
                       </View>
-                      {showWorkouts && (
-                        <Text style={s.body}>
-                          {d.workouts
-                            .map(
-                              (w) =>
-                                w.sport +
-                                " " +
-                                workoutDuration(
-                                  w.seconds < 60
-                                    ? w.seconds
-                                    : Math.round(w.seconds / 60) * 60,
-                                ),
-                            )
-                            .join("  ·  ") || "No workout recorded"}
+                      <View style={s.next}>
+                        <Text style={s.caption}>Next HRV</Text>
+                        <Text
+                          accessibilityLabel={
+                            change === null ? "No reading" : undefined
+                          }
+                          style={[s.value, change === null && s.muted]}
+                        >
+                          {change === null ? "–" : sign(change) + "\u00a0ms"}
                         </Text>
-                      )}
-                      {!open && d.note && (
-                        <Text numberOfLines={1} style={s.link}>
-                          “{d.note}”
-                        </Text>
-                      )}
+                      </View>
+                      <Chevron expanded={open} />
                     </Pressable>
                     {open && (
                       <Detail
@@ -400,13 +460,19 @@ export function MorningExplorer({
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-    paddingTop: 10,
+  screen: { flex: 1, paddingTop: 10, backgroundColor: c.background },
+  // The scroll indicator sits at the screen edge, clear of the chevrons.
+  content: { gap: 16, paddingHorizontal: 20, paddingBottom: 40 },
+  topBar: {
+    minHeight: 52,
     paddingHorizontal: 20,
-    backgroundColor: c.background,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "transparent",
   },
-  content: { gap: 14, paddingBottom: 40 },
+  topEdge: { borderBottomColor: c.tileEdge },
   header: { gap: 5 },
   title: {
     fontSize: 28,
@@ -429,10 +495,21 @@ const s = StyleSheet.create({
     color: c.muted,
     fontVariant: ["tabular-nums"],
   },
-  key: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: c.text },
+  caption: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: c.muted,
+    fontVariant: ["tabular-nums"],
+  },
+  muted: { color: c.muted },
+  quote: { fontSize: 14, lineHeight: 20, color: c.easier },
+  rest: { fontSize: 15, lineHeight: 21, color: c.steel },
+  key: { fontSize: 14, lineHeight: 19, color: c.text },
+  count: { color: c.muted, fontVariant: ["tabular-nums"] },
   link: { fontSize: 14, lineHeight: 20, color: c.easier },
-  row: { flexDirection: "row", alignItems: "center", gap: 6 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1 },
+  stack: { gap: 4 },
   toggle: {
     minHeight: 46,
     flexDirection: "row",
@@ -446,36 +523,43 @@ const s = StyleSheet.create({
     alignItems: "flex-end",
   },
   card: { backgroundColor: c.panel, borderRadius: 18, padding: 17, gap: 12 },
-  baseline: { flexDirection: "row", alignItems: "baseline", gap: 10 },
-  big: { fontSize: 36, fontWeight: "700", letterSpacing: -1, color: c.text },
-  legend: { flexDirection: "row", gap: 14, flexWrap: "wrap" },
+  hero: { flexDirection: "row", alignItems: "center", gap: 12 },
+  big: {
+    fontSize: 40,
+    lineHeight: 46,
+    fontWeight: "800",
+    color: c.text,
+    fontVariant: ["tabular-nums"],
+  },
+  bar: { flexDirection: "row", gap: 4 },
+  segment: { height: 7, borderRadius: 4 },
+  legend: { flexDirection: "row", flexWrap: "wrap", rowGap: 8 },
+  legendCell: { width: "50%", paddingRight: 16 },
   dot: { height: 8, width: 8, borderRadius: 4 },
+  section: { gap: 8 },
   rule: { borderTopColor: c.tileEdge, borderTopWidth: 1, paddingTop: 12 },
-  stats: { gap: 12, padding: 14, backgroundColor: c.panel, borderRadius: 14 },
   value: {
     color: c.text,
     fontSize: 15,
+    lineHeight: 21,
     textAlign: "right",
-    minWidth: 80,
+    minWidth: 64,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
-  subhead: {
+  subhead: { gap: 3, paddingBottom: 10 },
+  item: {
+    borderTopColor: c.tileEdge,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  entry: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    paddingBottom: 12,
+    gap: 12,
+    paddingVertical: 14,
   },
-  item: { borderTopColor: c.tileEdge, borderTopWidth: 1 },
-  entry: { gap: 5, paddingVertical: 14 },
-  dateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 5,
-    flexWrap: "wrap",
-  },
+  chips: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 2 },
+  next: { alignItems: "flex-end", gap: 1 },
   detail: {
     backgroundColor: c.panel,
     borderRadius: 16,

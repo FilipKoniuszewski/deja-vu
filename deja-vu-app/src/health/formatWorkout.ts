@@ -5,6 +5,18 @@ export const clock = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   hourCycle: "h23",
 });
+// Long HealthKit names wrap in compact rows. Keep the sport, drop the qualifier.
+const shortNames: Record<string, string> = {
+  "Traditional strength training": "Strength",
+  "Functional strength training": "Functional strength",
+  "High intensity interval training": "HIIT",
+};
+export const shortActivity = (activity: string) =>
+  shortNames[activity] ?? activity;
+
+/** Keeps a figure such as “1 h 23 min” on one line. */
+export const unbroken = (text: string) => text.replace(/ /g, "\u00a0");
+
 export function workoutDuration(seconds: number) {
   const h = Math.floor(seconds / 3600),
     m = Math.floor((seconds % 3600) / 60);
