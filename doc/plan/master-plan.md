@@ -167,7 +167,7 @@ The same question, asked at other scales:
 ### v9 · Learning from feedback 💡
 
 - Turn reviewed **Useful** reports into examples. This needs a separate opt-in for personal training data.
-- Fine-tune a local verifier, possibly a writer too, and compare it blind with Sol and mini.
+- Keep GPT-5.4 mini for sentence checks after the [Qwen trial](../experiments/ai/sentence-verifiers.md). Evaluate any future writer separately against Sol.
 - Switch only when accuracy holds and the result is more useful or cheaper.
 
 ### v10 · Reports anywhere 💡

@@ -78,11 +78,7 @@ Optional AI reports use a [Bun backend](deja-vu-bff) hosted on [Railway](doc/adr
 
 ### Local AI experiments
 
-The [local verifier](deja-vu-bff/src/trial/verifier) runs separately from the app’s AI reports.
-
-- **Qwen3-4B-Instruct-2507** — a 4-bit model trained on fictional examples to identify unsupported report sentences.
-- **Python · MLX · MLX-LM** — local training and evaluation on Apple silicon.
-- **QLoRA** — fine-tuning with low-rank adapters while keeping the base model weights frozen.
+We [retired the Qwen3 4B sentence verifier](doc/experiments/ai/sentence-verifiers.md) after it misclassified 11 of 36 claims in fictional reports. GPT-5.4 mini still checks production reports. The [comparison](deja-vu-bff/src/trial/comparison) uses fictional data only.
 
 ### Testing and delivery
 

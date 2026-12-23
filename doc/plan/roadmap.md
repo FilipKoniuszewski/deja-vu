@@ -84,7 +84,7 @@ Keep report versions and feedback in SQLite on the iPhone. [Storage tests](../..
 
 Offer a separate, confirmed action to permanently delete all local AI report versions, feedback and linked evidence snapshots. Preserve the original check-ins, notes, workout feedback and HealthKit records. Re-enabling AI allows new reports and cannot restore deleted history.
 
-Offer [optional feedback](../adr/0016-report-feedback.md) only for generated reports. Review accuracy independently of usefulness. Follow the [evaluation plan](report-feedback.md) before considering another writer or fine-tuning.
+Offer [optional feedback](../adr/0016-report-feedback.md) only for generated reports. Review accuracy independently of usefulness. Follow the [evaluation plan](report-feedback.md) before considering another writer or fine-tuning. We [retired the local Qwen sentence verifier](../experiments/ai/sentence-verifiers.md) on 23 December 2026. GPT-5.4 mini remains in production.
 
 **Done when** saved reports survive relaunch, a regenerated version stays distinct, Useful, Not useful and Dismiss work independently per version, and deletion removes the associated local evidence.
 
