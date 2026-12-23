@@ -89,12 +89,3 @@ export function sportGroups(days: readonly ExplorerDay[]) {
     },
   ];
 }
-
-export function explorerMetrics(days: readonly ExplorerDay[]) {
-  const metrics: ("Next HRV" | "Next energy" | "Satisfaction")[] = [];
-  if (days.some((d) => d.nextHrv != null)) metrics.push("Next HRV");
-  if (days.some((d) => d.nextEnergy != null)) metrics.push("Next energy");
-  if (days.some((d) => d.workouts.some((w) => w.satisfaction)))
-    metrics.push("Satisfaction");
-  return metrics;
-}

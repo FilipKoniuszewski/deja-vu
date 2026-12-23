@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { explorerDays, sportGroups, explorerMetrics } from "../explorerDays";
+import { explorerDays, sportGroups } from "../explorerDays";
 import { outcomes } from "../outcomes";
 
 const date = (n) => +new Date(2026, 2, n);
@@ -90,19 +90,4 @@ test("a long sport legend preserves the workout count", () => {
   ];
   expect(sportGroups(days).map((g) => g.count)).toEqual([3, 2, 2, 2]);
   expect(sportGroups([])).toEqual([]);
-});
-
-test("offer only populated columns, including zero HRV change and a standalone next energy score", () => {
-  const day = { hrv: 60, nextHrv: null, workouts: [] };
-  expect(explorerMetrics([day])).toEqual([]);
-  const energy = { ...day, nextEnergy: 2 };
-  expect(explorerMetrics([energy])).toEqual(["Next energy"]);
-  const pair = { ...day, nextHrv: 60 };
-  const rated = { ...day, workouts: [{}, { satisfaction: "Neutral" }] };
-  expect(explorerMetrics([rated])).toEqual(["Satisfaction"]);
-  expect(explorerMetrics([rated, energy, pair])).toEqual([
-    "Next HRV",
-    "Next energy",
-    "Satisfaction",
-  ]);
 });
