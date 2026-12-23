@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
+import { Face } from "../checkin/WorkoutCheckIn";
 import { StoryStep, StoryText } from "../StoryStep";
 import {
   shortActivity,
@@ -257,59 +258,37 @@ function Detail({
   );
 }
 
-type Metric = "Next HRV" | "Next day energy" | "Workout satisfaction";
+type Metric = "Next HRV" | "Next energy" | "Satisfaction";
+// The caption names the value on the right, so rows carry no label.
+const explain: Record<Metric, string> = {
+  "Next HRV": "HRV change by the next morning",
+  "Next energy": "Energy on the next morning",
+  Satisfaction: "How you rated each workout",
+};
 
-function MetricPicker({
-  multipleDays,
+function MetricTabs({
   metrics,
   metric,
   onSelect,
 }: {
-  multipleDays: boolean;
   metrics: Metric[];
   metric: Metric;
   onSelect: (m: Metric) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <View style={s.stack}>
-      <View style={s.row}>
-        <View style={s.grow}>
-          {multipleDays && <Text style={s.caption}>Newest first</Text>}
-        </View>
-        {metrics.length > 1 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={"Choose metric, " + metric}
-            accessibilityState={{ expanded: open }}
-            hitSlop={8}
-            style={s.picker}
-            onPress={() => setOpen(!open)}
-          >
-            <Text style={[s.caption, { flexShrink: 1 }]}>{metric}</Text>
-            <Chevron expanded={open} />
-          </Pressable>
-        )}
-      </View>
-      {open && metrics.length > 1 && (
-        <View style={s.choices}>
-          {metrics.map((m) => (
-            <Pressable
-              key={m}
-              accessibilityRole="button"
-              accessibilityState={{ selected: m === metric }}
-              style={s.toggle}
-              onPress={() => {
-                onSelect(m);
-                setOpen(false);
-              }}
-            >
-              <Text style={m === metric ? s.link : s.body}>{m}</Text>
-              {m === metric && <Text style={s.link}>✓</Text>}
-            </Pressable>
-          ))}
-        </View>
-      )}
+    <View accessibilityRole="tablist" style={s.tabs}>
+      {metrics.map((m) => (
+        <Pressable
+          key={m}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: m === metric }}
+          hitSlop={{ top: 3, bottom: 3 }}
+          onPress={() => onSelect(m)}
+          style={[s.tab, m === metric && s.chosen]}
+        >
+          <Text style={[s.tabText, m !== metric && s.muted]}>{m}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -333,11 +312,14 @@ function Workouts({
             {shortActivity(w.sport)}{" "}
             <Text style={s.muted}>{time(rounded(w.seconds))}</Text>
           </Text>
-          {ratings && (
-            <Text style={[s.key, s.rating, !w.satisfaction && s.muted]}>
-              {w.satisfaction ?? "Not rated"}
-            </Text>
-          )}
+          {ratings &&
+            (w.satisfaction ? (
+              <View accessibilityLabel={w.satisfaction}>
+                <Face rating={w.satisfaction} size={20} />
+              </View>
+            ) : (
+              <Text style={s.caption}>Not rated</Text>
+            ))}
         </View>
       ))}
     </View>
@@ -371,20 +353,20 @@ export function MorningExplorer({
   workoutsReady?: boolean;
   notice?: ReactNode;
 }) {
+  const showWorkouts =
+    workoutsReady && (days.length === 1 || days.some((d) => d.workouts.length));
   const metrics: Metric[] = ["Next HRV"];
-  if (days.some((d) => d.nextEnergy != null)) metrics.push("Next day energy");
-  if (days.some((d) => d.workouts.some((w) => w.satisfaction)))
-    metrics.push("Workout satisfaction");
+  if (days.some((d) => d.nextEnergy != null)) metrics.push("Next energy");
+  if (showWorkouts && days.some((d) => d.workouts.some((w) => w.satisfaction)))
+    metrics.push("Satisfaction");
   const [choice, choose] = useState<Metric>("Next HRV");
   const metric = metrics.includes(choice) ? choice : "Next HRV";
-  const ratings = metric === "Workout satisfaction";
+  const ratings = metric === "Satisfaction";
   const [selection, select] = useState<number | null>();
   // The bar keeps the title and today's morning once the header scrolls away.
   const [compact, setCompact] = useState(false);
   const selected =
     selection === undefined && days.length === 1 ? days[0].date : selection;
-  const showWorkouts =
-    workoutsReady && (days.length === 1 || days.some((d) => d.workouts.length));
   const groups = sportGroups(days);
   const colorOf = sportColor(groups);
   const line =
@@ -469,19 +451,21 @@ export function MorningExplorer({
                     ? "One similar morning"
                     : days.length + " mornings"}
                 </Text>
-                {(days.length > 1 || metrics.length > 1) && (
-                  <MetricPicker
-                    multipleDays={days.length > 1}
+                {metrics.length > 1 && (
+                  <MetricTabs
                     metrics={metrics}
                     metric={metric}
                     onSelect={choose}
                   />
                 )}
+                <Text style={s.caption}>
+                  {(days.length > 1 ? "Newest first · " : "") + explain[metric]}
+                </Text>
               </View>
               {days.map((d) => {
                 const open = selected === d.date;
                 const value =
-                  metric === "Next day energy"
+                  metric === "Next energy"
                     ? d.nextEnergy == null
                       ? null
                       : d.nextEnergy + "/5"
@@ -515,17 +499,14 @@ export function MorningExplorer({
                         )}
                       </View>
                       {!ratings && (
-                        <View style={s.next}>
-                          <Text style={s.caption}>{metric}</Text>
-                          <Text
-                            accessibilityLabel={
-                              value === null ? "No reading" : undefined
-                            }
-                            style={[s.value, value === null && s.muted]}
-                          >
-                            {value ?? "–"}
-                          </Text>
-                        </View>
+                        <Text
+                          accessibilityLabel={
+                            metric + ", " + (value ?? "no reading")
+                          }
+                          style={[s.value, value === null && s.muted]}
+                        >
+                          {value ?? "–"}
+                        </Text>
                       )}
                       <Chevron expanded={open} />
                     </Pressable>
@@ -636,20 +617,34 @@ const s = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
-  picker: {
-    flexShrink: 1,
+  // Heading to tabs 12, tabs to caption 8, caption to the first row 12.
+  subhead: { gap: 4, paddingBottom: 12 },
+  // Overview's segmented control. The 38 pt segments and 3 pt track make a
+  // 44 pt target.
+  tabs: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minHeight: 28,
-  },
-  choices: {
-    paddingHorizontal: 14,
+    marginTop: 8,
+    marginBottom: 4,
+    padding: 3,
+    borderRadius: 12,
     backgroundColor: c.panel,
-    borderRadius: 14,
   },
-  rating: { maxWidth: "45%", textAlign: "right", fontWeight: "600" },
-  subhead: { gap: 3, paddingBottom: 10 },
+  tab: {
+    flex: 1,
+    minHeight: 38,
+    paddingHorizontal: 6,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chosen: { backgroundColor: c.secondaryAction },
+  tabText: {
+    color: c.text,
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: "600",
+    textAlign: "center",
+  },
   item: {
     borderTopColor: c.tileEdge,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -661,7 +656,6 @@ const s = StyleSheet.create({
     paddingVertical: 14,
   },
   chips: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 2 },
-  next: { alignItems: "flex-end", gap: 1 },
   detail: {
     backgroundColor: c.panel,
     borderRadius: 16,

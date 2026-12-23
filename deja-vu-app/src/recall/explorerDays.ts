@@ -1,4 +1,5 @@
 import type { Scores } from "../checkin/morning";
+import type { Satisfaction } from "../checkin/workout";
 import { shiftDay } from "../health/dayNavigation";
 import type { Match } from "./morningDifferences";
 import type { Outcomes } from "./outcomes";
@@ -19,7 +20,7 @@ export type ExplorerDay = {
     seconds: number;
     intensity?: string;
     rating?: string;
-    satisfaction?: string;
+    satisfaction?: Satisfaction;
     note?: string;
   }[];
 };
