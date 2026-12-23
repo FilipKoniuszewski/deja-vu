@@ -1,12 +1,5 @@
 import { useState, type ReactNode } from "react";
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
@@ -295,14 +288,13 @@ function Workouts({
   colorOf: (sport: string) => string;
   ratings: boolean;
 }) {
-  if (!day.workouts.length)
-    return <Text style={s.rest}>No workout recorded</Text>;
+  if (!day.workouts.length) return <Text style={s.rest}>No workout</Text>;
   return (
-    <View style={s.stack}>
+    <View style={ratings ? s.stack : s.chips}>
       {day.workouts.map((w, i) => (
         <View key={i} style={s.row}>
           <View style={[s.dot, { backgroundColor: colorOf(w.sport) }]} />
-          <Text style={[s.body, s.grow]}>
+          <Text style={ratings ? [s.body, s.grow] : s.body}>
             {shortActivity(w.sport)}{" "}
             <Text style={s.muted}>{time(rounded(w.seconds))}</Text>
           </Text>
@@ -350,7 +342,6 @@ export function MorningExplorer({
   workoutsReady?: boolean;
   notice?: ReactNode;
 }) {
-  const { fontScale } = useWindowDimensions();
   const metrics = explorerMetrics(days);
   const [choice, choose] = useState<Metric>();
   const metric = choice && metrics.includes(choice) ? choice : metrics[0];
@@ -440,16 +431,12 @@ export function MorningExplorer({
             )}
             <View>
               <View style={s.subhead}>
-                <View style={s.row}>
-                  <Text style={[s.heading, s.grow]}>
-                    {days.length === 1
-                      ? "One similar morning"
-                      : days.length + " mornings"}
-                  </Text>
-                  {days.length > 1 && (
-                    <Text style={s.caption}>Newest first</Text>
-                  )}
-                </View>
+                <Text style={s.heading}>
+                  {days.length === 1
+                    ? "One similar morning"
+                    : days.length + " mornings"}
+                </Text>
+                {days.length > 1 && <Text style={s.caption}>Newest first</Text>}
                 {metrics.length > 1 && (
                   <View style={s.switcher}>
                     {metrics.map((m) => (
@@ -476,15 +463,6 @@ export function MorningExplorer({
                     ))}
                   </View>
                 )}
-                {metrics.length === 1 && (
-                  <Text style={s.caption}>
-                    {metric === "Next HRV"
-                      ? "HRV change the next morning"
-                      : metric === "Next energy"
-                        ? "Energy the next morning"
-                        : "Workout satisfaction"}
-                  </Text>
-                )}
               </View>
               {days.map((d) => {
                 const open = selected === d.date;
@@ -503,41 +481,35 @@ export function MorningExplorer({
                         pressed && { opacity: 0.65 },
                       ]}
                     >
-                      <View style={s.dateRow}>
-                        <Text style={[s.strong, s.grow]}>
-                          {displayDate(d.date)}
-                        </Text>
-                        {metric && metric !== "Satisfaction" && (
+                      <View style={[s.grow, s.stack]}>
+                        <Text style={s.strong}>{displayDate(d.date)}</Text>
+                        {showWorkouts && (
+                          <Workouts
+                            day={d}
+                            colorOf={colorOf}
+                            ratings={metric === "Satisfaction"}
+                          />
+                        )}
+                        {!open && d.note && (
+                          <Text numberOfLines={1} style={s.quote}>
+                            “{d.note}”
+                          </Text>
+                        )}
+                      </View>
+                      {metric && metric !== "Satisfaction" && (
+                        <View style={s.next}>
+                          <Text style={s.caption}>{metric}</Text>
                           <Text
                             accessibilityLabel={
-                              metric + ", " + (value ?? "No reading")
+                              value === null ? "No reading" : undefined
                             }
                             style={[s.value, value === null && s.muted]}
                           >
                             {value ?? "–"}
                           </Text>
-                        )}
-                        <View
-                          style={{
-                            height: 22 * fontScale,
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Chevron expanded={open} />
                         </View>
-                      </View>
-                      {showWorkouts && (
-                        <Workouts
-                          day={d}
-                          colorOf={colorOf}
-                          ratings={metric === "Satisfaction"}
-                        />
                       )}
-                      {!open && d.note && (
-                        <Text numberOfLines={1} style={s.quote}>
-                          “{d.note}”
-                        </Text>
-                      )}
+                      <Chevron expanded={open} />
                     </Pressable>
                     {open && (
                       <Detail
@@ -646,18 +618,23 @@ const s = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
-  subhead: { gap: 8, paddingBottom: 10 },
+  subhead: { gap: 3, paddingBottom: 10 },
   item: {
     borderTopColor: c.tileEdge,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  entry: { gap: 5, paddingVertical: 14 },
-  dateRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  entry: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 14,
+  },
+  chips: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 2 },
+  next: { alignItems: "flex-end", gap: 1 },
   rating: {
     fontWeight: "600",
     maxWidth: "45%",
     textAlign: "right",
-    marginRight: 30,
   },
   info: {
     minWidth: 24,
@@ -666,6 +643,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   switcher: {
+    marginTop: 5,
     flexDirection: "row",
     padding: 3,
     borderRadius: 14,
