@@ -158,46 +158,67 @@ function Tiles() {
 
 // B · Each run is a row like a day in Similar mornings and opens into the
 // same morning, workout and next morning timeline.
-function Rows({ initial = null }: { initial?: number | null }) {
+function Rows({
+  initial = null,
+  all = false,
+}: {
+  initial?: number | null;
+  /** Every run open: a plain header over its timeline, nothing to tap. */
+  all?: boolean;
+}) {
   const [open, setOpen] = useState<number | null>(initial);
   return (
     <Sheet caption="Newest first · HRV change by the next morning">
       <View>
         {runs.map((r) => {
-          const expanded = open === r.start;
+          const expanded = all || open === r.start;
           const change = r.hrv && sign(r.hrv[1] - r.hrv[0]) + "\u00a0ms";
           return (
             <View key={r.start} style={s.item}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded }}
-                onPress={() => setOpen(expanded ? null : r.start)}
-                style={s.entry}
-              >
-                <View style={[s.grow, s.stack]}>
-                  <Text style={s.strong}>
+              {all ? (
+                <View style={s.head}>
+                  <Text style={[s.strong, s.grow]}>
                     {day(r.start)} · {clock.format(r.start)}
                   </Text>
-                  <Text style={s.body}>
-                    {unbroken(r.duration)}{" "}
-                    <Text style={s.muted}>
-                      · {unbroken(r.details.split(" · ")[0])}
-                    </Text>
+                  <Text
+                    accessibilityLabel={"Next HRV, " + (change ?? "no reading")}
+                    style={[s.value, !change && s.muted]}
+                  >
+                    {change ?? "–"}
                   </Text>
-                  {!expanded && r.note && (
-                    <Text numberOfLines={1} style={s.blue}>
-                      “{r.note}”
-                    </Text>
-                  )}
                 </View>
-                <Text
-                  accessibilityLabel={"Next HRV, " + (change ?? "no reading")}
-                  style={[s.value, !change && s.muted]}
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  onPress={() => setOpen(expanded ? null : r.start)}
+                  style={s.entry}
                 >
-                  {change ?? "–"}
-                </Text>
-                <Chevron expanded={expanded} />
-              </Pressable>
+                  <View style={[s.grow, s.stack]}>
+                    <Text style={s.strong}>
+                      {day(r.start)} · {clock.format(r.start)}
+                    </Text>
+                    <Text style={s.body}>
+                      {unbroken(r.duration)}{" "}
+                      <Text style={s.muted}>
+                        · {unbroken(r.details.split(" · ")[0])}
+                      </Text>
+                    </Text>
+                    {!expanded && r.note && (
+                      <Text numberOfLines={1} style={s.blue}>
+                        “{r.note}”
+                      </Text>
+                    )}
+                  </View>
+                  <Text
+                    accessibilityLabel={"Next HRV, " + (change ?? "no reading")}
+                    style={[s.value, !change && s.muted]}
+                  >
+                    {change ?? "–"}
+                  </Text>
+                  <Chevron expanded={expanded} />
+                </Pressable>
+              )}
               {expanded && (
                 <View style={s.detail}>
                   <StoryStep
@@ -309,6 +330,10 @@ export const B: Story = {
   name: "B · Rows like Similar mornings",
   render: () => <Rows />,
 };
+export const BAll: Story = {
+  name: "B · All open",
+  render: () => <Rows all />,
+};
 export const BOpen: Story = {
   name: "B · One run open",
   render: () => <Rows initial={runs[0].start} />,
@@ -372,6 +397,14 @@ const s = StyleSheet.create({
   item: {
     borderTopColor: c.tileEdge,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  // Same 14 pt above as a row; 10 pt to the card keeps the date with it.
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
   entry: {
     flexDirection: "row",
