@@ -250,7 +250,13 @@ export async function readLoadRecords(
       issue: MissingIntensity,
       coverage?: number,
     ): ScoredWorkout {
-      return { ...record, points: null, issue, coverage };
+      return {
+        ...record,
+        seconds: Math.round(workout.duration.quantity),
+        points: null,
+        issue,
+        coverage,
+      };
     }
     if (record.end > end) return missing("cutoff");
     const sport = workout.workoutActivityType;

@@ -79,7 +79,7 @@ export const SimilarMornings: Story = {
     await userEvent.click(
       await screen.findByRole(
         "button",
-        { name: "What happened next?" },
+        { name: "The next morning" },
         { timeout: 15000 },
       ),
     );

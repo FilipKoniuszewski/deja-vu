@@ -12,6 +12,7 @@ export type SessionOutcome = {
   coverage?: number;
   start: number;
   end: number;
+  seconds?: number;
   mean?: number;
   estimated?: boolean;
   note?: string;
