@@ -78,7 +78,7 @@ Optional AI reports use a [Bun backend](deja-vu-bff) hosted on [Railway](doc/adr
 
 ### Local AI experiments
 
-We [retired the Qwen3 4B sentence verifier](doc/experiments/ai/sentence-verifiers.md) after it misclassified 11 of 36 claims in fictional reports. GPT-5.4 mini still checks production reports. The [comparison](deja-vu-bff/src/trial/comparison) uses fictional data only.
+We [closed the local sentence verification trials](doc/experiments/ai/sentence-verifiers.md). GPT-5.4 mini accepted 2 unsupported claims in the final fictional comparison. Gemma 3 12B accepted 13. We kept GPT-5.4 mini for production reports.
 
 ### Testing and delivery
 
