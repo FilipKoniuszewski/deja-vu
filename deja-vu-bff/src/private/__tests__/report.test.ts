@@ -149,10 +149,10 @@ test("invalid inputs consume no quota, rejected drafts never escape and revocati
 });
 
 const prose = {
-  recovery: [],
+  focus: "difficulty",
   familiar: [],
   context: ["You logged 6 h 5 min of sleep."],
-  training: [
+  observation: [
     "You rated 5 of 8 hard workouts harder than expected.",
     "You logged 800 sessions.",
   ],
@@ -201,12 +201,12 @@ test("a single attempt pays for both stages and retains no draft, note or creden
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       id: f.id,
-      writer: { model: "gpt-6.2-sol", promptVersion: "C-sections-1" },
+      writer: { model: "gpt-6.2-sol", promptVersion: "C-focus-1" },
       similarMornings: 8,
       recovery: [],
       familiar: [],
       context: prose.context,
-      training: [prose.training[0]],
+      training: [prose.observation[0]],
     });
     expect(payloads.length).toBe(2);
     for (const raw of payloads) {
@@ -231,7 +231,7 @@ test("a single attempt pays for both stages and retains no draft, note or creden
       f.id,
       provider.key,
       ...prose.context,
-      ...prose.training,
+      ...prose.observation,
       f.context.reference.note!,
     ])
       expect(bytes.includes(value)).toBe(false);
@@ -396,8 +396,8 @@ test("local memories require notes consent, distinct eligible sources and one ch
     draftEvidence(
       JSON.stringify({
         context: ["You logged 6 h 5 min of sleep."],
-        training: [],
-        recovery: [],
+        focus: "familiar",
+        observation: [],
         familiarSource,
         familiar: ["Your HRV was 88 ms on the day of the run."],
       }),
@@ -449,23 +449,22 @@ test("later recovery facts cannot borrow a denominator, horizon or consent", asy
   const facts = evidence(inputData.data.context);
   const valid = {
     context: ["You slept 6 h 5 min."],
-    training: [],
-    recovery: [],
-    day3: ["HRV rose in 5 of 6 pairs."],
-    day7: ["HRV rose in 5 of 6 pairs."],
+    focus: "day3.hrv",
+    observation: ["HRV rose in 5 of 6 pairs."],
     familiar: [],
   };
-  const draft = draftEvidence(JSON.stringify(valid), facts)!;
-  const output = selectSentences(
-    draft.items,
-    { s1: supported, s2: supported, s3: supported },
-    draft.facts,
-  );
-  expect(output?.kept.day3).toEqual(valid.day3);
-  expect(output?.kept.day7).toBeUndefined();
-  expect(output?.usable).toBe(true);
+  const run = (focus: string) => {
+    const draft = draftEvidence(JSON.stringify({ ...valid, focus }), facts)!;
+    return selectSentences(
+      draft.items,
+      { s1: supported, s2: supported },
+      draft.facts,
+    );
+  };
+  expect(run("day3.hrv")?.kept.day3).toEqual(valid.observation);
+  expect(run("day7.hrv")?.usable).toBe(false);
   expect(
-    draftEvidence(JSON.stringify({ ...valid, day7: undefined }), facts),
+    draftEvidence(JSON.stringify({ ...valid, focus: "day7.energy" }), facts),
   ).toBeNull();
 });
 

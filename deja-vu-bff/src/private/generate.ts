@@ -13,6 +13,7 @@ import type { Limits, Attempt } from "./limits";
 import type { PrivateStore } from "./store";
 import {
   draftEvidence,
+  focusOptions,
   verifyPrompt,
   writePrompt,
   decisions,
@@ -46,6 +47,7 @@ export async function generate(
   if (!provider.key.trim()) return { error: "unavailable" } as const;
   const current = () => !signal.aborted && store.accepts(token);
   if (!current()) return { error: "access" } as const;
+  if (!focusOptions(facts).length) return { error: "rejected" } as const;
   const writer = writePrompt(facts);
   const hold = store.reserve(attempt, provider.limits, estimate(writer, model));
   if (typeof hold === "string") return { error: hold } as const;

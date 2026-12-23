@@ -294,18 +294,13 @@ subjectAltName=IP:127.0.0.1
                     text: JSON.stringify(
                       calls === 1
                         ? {
-                            recovery: [
-                              "Your HRV rose on 3 of 6 paired mornings after single-workout days.",
-                            ],
-                            day7: [
-                              "You felt more rested in 4 of 5 comparisons after matched days.",
-                            ],
+                            focus: "difficulty",
                             familiarSource: "memory",
                             familiar: [
                               "On one earlier morning you described difficulty getting started after work.",
                             ],
                             context: ["You logged 6 h 5 min of sleep."],
-                            training: [
+                            observation: [
                               "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
                               "You rode 900 km.",
                             ],
@@ -315,8 +310,6 @@ subjectAltName=IP:127.0.0.1
                               s1: { verdict: "supported", reason: "none" },
                               s2: { verdict: "supported", reason: "none" },
                               s4: { verdict: "supported", reason: "none" },
-                              s5: { verdict: "supported", reason: "none" },
-                              s6: { verdict: "supported", reason: "none" },
                               s3: {
                                 verdict: "contradicted",
                                 reason: "incorrect_number",
@@ -463,13 +456,11 @@ subjectAltName=IP:127.0.0.1
       expect(first?.text).toContain(
         "Training\nYou found 5 of 8 rated hard workouts",
       );
-      expect(first?.text).toContain("Recovery\nYour HRV rose");
+      expect(first?.text).not.toContain("Recovery");
       expect(first?.text).toContain(
         "Something familiar\nSun, 30 Mar 2025 · One experience\nOn one earlier morning",
       );
-      expect(first?.text).toContain(
-        "7 days later · You felt more rested in 4 of 5",
-      );
+      expect(first?.text).not.toContain("7 days later");
       expect(first?.text).not.toContain("900 km");
       expect(cacheControl).toEqual(Array(4).fill("no-store"));
       expect(String(outbound?.body)).toContain("Znów trudno");

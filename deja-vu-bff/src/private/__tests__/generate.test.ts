@@ -9,6 +9,13 @@ import { tmpdir } from "node:os";
 
 const draft = new Map([
   [
+    "rise",
+    {
+      section: "recovery" as const,
+      fact: "HRV rose on 2 of 3 paired mornings",
+    },
+  ],
+  [
     "currentNote",
     { section: "context" as const, fact: "your note", note: "fictional note" },
   ],
@@ -54,7 +61,7 @@ test("a concurrent retry cannot spend twice, refused output is billed without re
     try {
       expect(db.query("SELECT * FROM usage").get()).toMatchObject({
         model: "gpt-6.2-sol",
-        prompt_version: "C-sections-1",
+        prompt_version: "C-focus-1",
         input_tokens: 80,
         cached_tokens: 10,
         output_tokens: 5,

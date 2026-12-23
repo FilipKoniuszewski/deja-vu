@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { cases, facts } from "./fixtures/verification";
 import {
   writePrompt,
+  draftEvidence,
   verifyPrompt,
   decisions,
   numberSentences,
@@ -210,4 +211,87 @@ test("a sparse report can use one matched day without claiming a pattern", () =>
     }),
   )!;
   expect(selectSentences(items, { s1: ok, s2: ok }, sparse)?.usable).toBe(true);
+});
+
+test("the selected training question determines which counts can support the answer", () => {
+  const prompt = writePrompt(e);
+  expect(JSON.parse(prompt.input).satisfaction.fact).toBe(
+    "4 of 8 rated hard workouts across 7 days were satisfying",
+  );
+  expect(prompt.format.schema).toMatchObject({
+    properties: {
+      focus: {
+        enum: expect.arrayContaining(["satisfaction", "difficulty", "rise"]),
+      },
+    },
+  });
+  const body = {
+    context: draft.context,
+    focus: "satisfaction",
+    observation: [
+      "You were satisfied with 4 of 8 rated hard workouts across 7 days.",
+    ],
+    familiar: [],
+  };
+  const parse = (patch: object) =>
+    draftEvidence(JSON.stringify({ ...body, ...patch }), e);
+  const selected = parse({})!;
+  expect(selected.items[1].section).toBe("training");
+  expect(numericCheck(selected.items[1], selected.facts)).toBe(true);
+  for (const id of ["difficulty", "overlap", "rise"])
+    expect(selected.facts.has(id)).toBe(false);
+  expect(
+    numericCheck(
+      {
+        ...selected.items[1],
+        text: "You were satisfied with 5 of 8 rated hard workouts.",
+      },
+      selected.facts,
+    ),
+  ).toBe(false);
+  for (const focus of [
+    "overlap",
+    "matches",
+    "currentNote",
+    "familiar",
+    "unknown",
+  ])
+    expect(parse({ focus })).toBeNull();
+  expect(parse({ observation: [] })).toBeNull();
+  expect(parse({ familiar: ["A ride."] })).toBeNull();
+  expect(parse({ recovery: draft.recovery })).toBeNull();
+  expect(parse({ observation: draft.recovery })).toBeNull();
+  const joint = parse({
+    focus: "difficulty",
+    observation: [
+      "You found 5 of 8 hard workouts harder than expected.",
+      "You were satisfied with 4 of 5 harder-than-expected hard workouts.",
+    ],
+  })!;
+  expect(joint.facts.has("overlap")).toBe(true);
+  expect(joint.facts.has("satisfaction")).toBe(false);
+  expect(joint.items.every((item) => numericCheck(item, joint.facts))).toBe(
+    true,
+  );
+});
+
+test("one recovery observation cannot borrow a count from another metric", () => {
+  const selected = draftEvidence(
+    JSON.stringify({
+      context: draft.context,
+      focus: "rise",
+      observation: [draft.recovery[0]],
+      familiar: [],
+    }),
+    e,
+  )!;
+  expect(selected.items[1].section).toBe("recovery");
+  expect(selected.facts.has("fall")).toBe(false);
+  expect(numericCheck(selected.items[1], selected.facts)).toBe(true);
+  expect(
+    numericCheck(
+      { ...selected.items[1], text: draft.recovery[1] },
+      selected.facts,
+    ),
+  ).toBe(false);
 });

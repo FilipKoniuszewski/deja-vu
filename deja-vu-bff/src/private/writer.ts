@@ -121,6 +121,11 @@ export function evidence(c: Context) {
       "difficulty",
       harder + " of " + sample + caveat + " felt harder than expected",
     );
+    past(
+      "training",
+      "satisfaction",
+      t.satisfaction.Satisfied + " of " + sample + caveat + " were satisfying",
+    );
     if (harder > 0)
       past(
         "training",

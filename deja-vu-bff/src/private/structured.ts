@@ -57,31 +57,29 @@ function candidates(facts: Facts) {
   ];
 }
 
-function laterSections(facts: Facts) {
-  return (["day3", "day7"] as const).filter((key) =>
-    [...facts.values()].some((f) => f.section === key),
-  );
+// A joint count belongs to its parent sample. One memory can stand alone.
+export function focusOptions(facts: Facts) {
+  const options = new Set<string>();
+  for (const [id, { section }] of facts) {
+    if (section === "context" || section === "background" || id === "overlap")
+      continue;
+    options.add(section === "familiar" ? "familiar" : id);
+  }
+  return [...options];
 }
+
 export function writePrompt(facts: Facts): Prompt {
-  const later = laterSections(facts);
   const choices = candidates(facts);
   return {
-    promptVersion: later.length
-      ? "C-sections-4"
-      : choices.length
-        ? "C-sections-2"
-        : "C-sections-1",
+    promptVersion: "C-focus-1",
     format: {
       type: "json_schema",
       name: "morning_report",
       strict: true,
       schema: object({
         context: { ...array, minItems: 1, maxItems: 1 },
-        training: array,
-        recovery: array,
-        ...Object.fromEntries(
-          later.map((key) => [key, { ...array, maxItems: 1 }]),
-        ),
+        focus: { type: "string", enum: focusOptions(facts) },
+        observation: array,
         ...(choices.length && {
           familiarSource: { type: "string", enum: ["none", ...choices] },
         }),
@@ -89,16 +87,12 @@ export function writePrompt(facts: Facts): Prompt {
       }),
     },
     instructions: [
-      "Write a concise English report to an endurance athlete in the second person. Aim for 45–60 words. Use one self-contained sentence per array item. Each must still make sense if another is removed.",
-      "Use only facts in the corresponding section. Return [] for any unsupported historical section. Do not write headings.",
-      "Context: one sentence about this morning. Prefer the athlete's own experience and recent load. Do not speculate about why mornings matched or repeat the match count.",
-      "Training: how rated sessions felt across matched days. Recovery: how next-morning ratings or paired readings changed. Preserve each comparison group.",
-      ...(later.length
-        ? [
-            "Use day3 and day7 for exact changes from the matched morning, only when supplied. Highlight a useful longer comparison when available. Use at most two recovery sentences across all horizons. The app supplies day labels. Omit timing from day3 and day7 sentences. Prefer the form <Metric> was <higher/lower/unchanged> on <count> of <total> <group>. Copy the exact group and preserve any estimated-load qualifier. Do not combine time windows, imply continuous change, or assume identical samples. Lower soreness means less soreness.",
-          ]
-        : []),
-      "Familiar: describe one earlier day only from familiar evidence. If it is the only historical evidence, use it. Link the attributed feeling to its recorded workout or next morning if available. Never generalize from it.",
+      "Write a brief English report to an endurance athlete in the second person. Each array item is one self-contained sentence. No headings or internal labels.",
+      "Context: one sentence about this morning. Prefer the athlete's own experience and recent load. Do not speculate about why mornings matched.",
+      "Choose one focus by relevance to today's note and check-in. Prefer a directly relevant experience over a generic statistic. Never rank by the largest change or proportion. Prefer next-morning experience over distant follow-ups when equally relevant.",
+      "For an aggregate focus, write one observation sentence using only that fact. For difficulty you may add a second standalone sentence using overlap. Satisfaction covers all rated sessions in the group. Never assume a planned sport, symptom or concern applied to the matched group. Do not claim a difference from usual without a baseline.",
+      "Recovery describes the next morning. For day3 or day7 compare only that exact day to the matched morning. The app supplies the time label. Omit timing and use <Metric> was <higher/lower/unchanged> on <count> of <total> <group>. Lower soreness means less soreness.",
+      "For familiar focus return observation [] and describe one earlier day in familiar. Otherwise include a familiar day only if it illustrates the same concern. Use only familiar evidence for it. Link the attributed feeling to its recorded workout or next morning if available. Never generalize from it or imply it belongs to an aggregate.",
       ...(choices.length
         ? [
             "Choose one familiarSource for every familiar sentence. Prefer memory for a directly relevant note, otherwise choose a concrete local experience. Never mix candidates or include internal labels. Use none exactly when familiar is empty. A featured session need not be the only workout.",
@@ -120,39 +114,76 @@ function parse(text: string): unknown {
   }
 }
 
-// Both the verifier and the numeric guard get the chosen day alone.
+const focusedDraft = z
+  .object({
+    context: sentences.length(1),
+    focus: z.string(),
+    observation: sentences,
+    familiar: sentences,
+    familiarSource: z.string().optional(),
+  })
+  .strict();
+
+// Route the chosen fact to the existing phone section. Neither the verifier
+// nor the numeric guard can borrow evidence from a different observation.
 export function draftEvidence(text: string, facts: Facts) {
   const choices = candidates(facts);
-  let input = parse(text);
-  let selected = facts;
-  let source: string | undefined;
+  const draft = focusedDraft.safeParse(parse(text));
+  if (!draft.success) return null;
+  const {
+    focus,
+    observation,
+    context,
+    familiar,
+    familiarSource: source,
+  } = draft.data;
+  const options = focusOptions(facts);
+  if (!options.includes(focus)) return null;
+  if (familiar.length && !options.includes("familiar")) return null;
   if (choices.length) {
-    const draft = prose.extend({ familiarSource: z.string() }).safeParse(input);
-    if (!draft.success) return null;
-    const { familiarSource, ...body } = draft.data;
     if (
-      body.familiar.length
-        ? !choices.includes(familiarSource)
-        : familiarSource !== "none"
+      !source ||
+      (familiar.length ? !choices.includes(source) : source !== "none")
     )
       return null;
-    if (body.familiar.length) source = familiarSource;
-    input = body;
-    selected = new Map(
-      [...facts].filter(
-        ([, f]) => f.section !== "familiar" || f.candidate === familiarSource,
-      ),
-    );
-  }
-  const later = laterSections(facts);
-  if (
-    !input ||
-    typeof input !== "object" ||
-    (["day3", "day7"] as const).some((k) => k in input !== later.includes(k))
+  } else if (source !== undefined) return null;
+
+  const section = facts.get(focus)?.section;
+  if (focus === "familiar") {
+    if (observation.length || !familiar.length) return null;
+  } else if (
+    !section ||
+    !observation.length ||
+    (observation.length > 1 &&
+      !(focus === "difficulty" && facts.has("overlap")))
   )
     return null;
-  const items = parseSentences(input);
-  return items && { items, facts: selected, source };
+
+  const selected = new Map(
+    [...facts].filter(
+      ([id, fact]) =>
+        fact.section === "context" ||
+        id === focus ||
+        (focus === "difficulty" && id === "overlap") ||
+        (familiar.length &&
+          fact.section === "familiar" &&
+          fact.candidate === source),
+    ),
+  );
+  const items = parseSentences({
+    context,
+    training: [],
+    recovery: [],
+    familiar,
+    ...(section && { [section]: observation }),
+  });
+  return (
+    items && {
+      items,
+      facts: selected,
+      source: familiar.length ? source : undefined,
+    }
+  );
 }
 
 export function numberSentences(text: string): Sentence[] | null {
