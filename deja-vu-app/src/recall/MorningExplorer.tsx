@@ -158,8 +158,7 @@ function Summary({
           ))}
           {!!metrics.length && (
             <Text style={s.caption}>
-              Average change from each matched morning to the next. Only dates
-              with both readings count.
+              Average change across paired mornings.
             </Text>
           )}
         </View>
@@ -258,23 +257,87 @@ function Detail({
   );
 }
 
+type Metric = "Next HRV" | "Next day energy" | "Workout satisfaction";
+
+function MetricPicker({
+  multipleDays,
+  metrics,
+  metric,
+  onSelect,
+}: {
+  multipleDays: boolean;
+  metrics: Metric[];
+  metric: Metric;
+  onSelect: (m: Metric) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={s.stack}>
+      <View style={s.row}>
+        <View style={s.grow}>
+          {multipleDays && <Text style={s.caption}>Newest first</Text>}
+        </View>
+        {metrics.length > 1 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={"Choose metric, " + metric}
+            accessibilityState={{ expanded: open }}
+            hitSlop={8}
+            style={s.picker}
+            onPress={() => setOpen(!open)}
+          >
+            <Text style={[s.caption, { flexShrink: 1 }]}>{metric}</Text>
+            <Chevron expanded={open} />
+          </Pressable>
+        )}
+      </View>
+      {open && metrics.length > 1 && (
+        <View style={s.choices}>
+          {metrics.map((m) => (
+            <Pressable
+              key={m}
+              accessibilityRole="button"
+              accessibilityState={{ selected: m === metric }}
+              style={s.toggle}
+              onPress={() => {
+                onSelect(m);
+                setOpen(false);
+              }}
+            >
+              <Text style={m === metric ? s.link : s.body}>{m}</Text>
+              {m === metric && <Text style={s.link}>✓</Text>}
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 function Workouts({
   day,
   colorOf,
+  ratings,
 }: {
   day: Morning;
   colorOf: (sport: string) => string;
+  ratings: boolean;
 }) {
   if (!day.workouts.length) return <Text style={s.rest}>No workout</Text>;
   return (
-    <View style={s.chips}>
+    <View style={ratings ? s.stack : s.chips}>
       {day.workouts.map((w, i) => (
         <View key={i} style={s.row}>
           <View style={[s.dot, { backgroundColor: colorOf(w.sport) }]} />
-          <Text style={s.body}>
+          <Text style={ratings ? [s.body, s.grow] : s.body}>
             {shortActivity(w.sport)}{" "}
             <Text style={s.muted}>{time(rounded(w.seconds))}</Text>
           </Text>
+          {ratings && (
+            <Text style={[s.key, s.rating, !w.satisfaction && s.muted]}>
+              {w.satisfaction ?? "Not rated"}
+            </Text>
+          )}
         </View>
       ))}
     </View>
@@ -308,6 +371,13 @@ export function MorningExplorer({
   workoutsReady?: boolean;
   notice?: ReactNode;
 }) {
+  const metrics: Metric[] = ["Next HRV"];
+  if (days.some((d) => d.nextEnergy != null)) metrics.push("Next day energy");
+  if (days.some((d) => d.workouts.some((w) => w.satisfaction)))
+    metrics.push("Workout satisfaction");
+  const [choice, choose] = useState<Metric>("Next HRV");
+  const metric = metrics.includes(choice) ? choice : "Next HRV";
+  const ratings = metric === "Workout satisfaction";
   const [selection, select] = useState<number | null>();
   // The bar keeps the title and today's morning once the header scrolls away.
   const [compact, setCompact] = useState(false);
@@ -399,14 +469,25 @@ export function MorningExplorer({
                     ? "One similar morning"
                     : days.length + " mornings"}
                 </Text>
-                <Text style={s.caption}>
-                  {(days.length > 1 ? "Newest first. " : "") +
-                    "Next HRV compares the following morning with that day."}
-                </Text>
+                {(days.length > 1 || metrics.length > 1) && (
+                  <MetricPicker
+                    multipleDays={days.length > 1}
+                    metrics={metrics}
+                    metric={metric}
+                    onSelect={choose}
+                  />
+                )}
               </View>
               {days.map((d) => {
                 const open = selected === d.date;
-                const change = d.nextHrv == null ? null : d.nextHrv - d.hrv;
+                const value =
+                  metric === "Next day energy"
+                    ? d.nextEnergy == null
+                      ? null
+                      : d.nextEnergy + "/5"
+                    : d.nextHrv == null
+                      ? null
+                      : sign(d.nextHrv - d.hrv) + "\u00a0ms";
                 return (
                   <View key={d.date} style={s.item}>
                     <Pressable
@@ -420,24 +501,32 @@ export function MorningExplorer({
                     >
                       <View style={[s.grow, s.stack]}>
                         <Text style={s.strong}>{displayDate(d.date)}</Text>
-                        {showWorkouts && <Workouts day={d} colorOf={colorOf} />}
+                        {showWorkouts && (
+                          <Workouts
+                            day={d}
+                            colorOf={colorOf}
+                            ratings={ratings}
+                          />
+                        )}
                         {!open && d.note && (
                           <Text numberOfLines={1} style={s.quote}>
                             “{d.note}”
                           </Text>
                         )}
                       </View>
-                      <View style={s.next}>
-                        <Text style={s.caption}>Next HRV</Text>
-                        <Text
-                          accessibilityLabel={
-                            change === null ? "No reading" : undefined
-                          }
-                          style={[s.value, change === null && s.muted]}
-                        >
-                          {change === null ? "–" : sign(change) + "\u00a0ms"}
-                        </Text>
-                      </View>
+                      {!ratings && (
+                        <View style={s.next}>
+                          <Text style={s.caption}>{metric}</Text>
+                          <Text
+                            accessibilityLabel={
+                              value === null ? "No reading" : undefined
+                            }
+                            style={[s.value, value === null && s.muted]}
+                          >
+                            {value ?? "–"}
+                          </Text>
+                        </View>
+                      )}
                       <Chevron expanded={open} />
                     </Pressable>
                     {open && (
@@ -547,6 +636,19 @@ const s = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
+  picker: {
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minHeight: 28,
+  },
+  choices: {
+    paddingHorizontal: 14,
+    backgroundColor: c.panel,
+    borderRadius: 14,
+  },
+  rating: { maxWidth: "45%", textAlign: "right", fontWeight: "600" },
   subhead: { gap: 3, paddingBottom: 10 },
   item: {
     borderTopColor: c.tileEdge,
