@@ -248,3 +248,24 @@ test("a limited top-20 result can use an older sequence without changing the con
   expect(await build(raw, [report.text])).toBe(draft);
   expect(await build({ limited: true })).toBe(draft);
 });
+
+test("two weeks of reports rotate distinct facts rather than relabelling the same story with a new date", () => {
+  const memories = Array.from({ length: 12 }, (_, i) => ({
+    date: day(40 + i),
+    rank: 2,
+    body: "Shared topic " + Math.floor(i / 2),
+  }));
+  const reports = [];
+  for (let i = 0; i < 14; i++) {
+    const recent = reports.slice(-5);
+    const next = yearMemory(memories, recent);
+    const report = "Today\n\n" + next;
+    const section = reportSections(report).sections[0];
+    expect(
+      recent.some((r) => reportSections(r).sections[0].body === section.body),
+    ).toBe(false);
+    expect(section.title).toBe("Something familiar");
+    reports.push(report);
+  }
+  expect(yearMemory(memories.slice(0, 2), reports.slice(0, 1))).toBeUndefined();
+});

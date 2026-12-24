@@ -232,19 +232,42 @@ export async function readYear(
   return { rated, memories };
 }
 
+const normalizedObservation = (body: string) =>
+  body
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?]+$/, "");
+
+export function recentObservations(recent: readonly string[]) {
+  const dates = new Set<number>();
+  const memories = new Set<string>();
+  const training = new Set<string>();
+  for (const text of recent) {
+    for (const section of reportSections(text).sections) {
+      const key = normalizedObservation(section.body);
+      if (section.title === "Training") training.add(key);
+      if (section.title !== "Something familiar") continue;
+      const date = familiarDay(section.detail);
+      if (date !== undefined) dates.add(date);
+      memories.add(key);
+    }
+  }
+  return {
+    repeated: (date: number, body: string) =>
+      dates.has(date) || memories.has(normalizedObservation(body)),
+    training: (body: string) => training.has(normalizedObservation(body)),
+  };
+}
+
 export function yearMemory(memories: Memory[], recent: readonly string[]) {
-  const used = new Set(
-    recent.flatMap((text) =>
-      reportSections(text).sections.map((s) => familiarDay(s.detail)),
-    ),
-  );
-  const best = [...memories].sort(
-    (a, b) =>
-      b.rank - a.rank ||
-      Number(used.has(a.date)) - Number(used.has(b.date)) ||
-      b.date - a.date,
-  )[0];
-  if (!best || used.has(best.date)) return;
+  const { repeated } = recentObservations(recent);
+  const rank = memories.reduce((highest, m) => Math.max(highest, m.rank), 0);
+  // Do not lower the evidence threshold to fill a slot.
+  const best = memories
+    .filter((m) => m.rank === rank && !repeated(m.date, m.body))
+    .sort((a, b) => b.date - a.date)[0];
+  if (!best) return;
   return (
     "Something familiar\n" +
     memoryDate.format(best.date) +

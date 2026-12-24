@@ -4,6 +4,7 @@ import { personalBaseline } from "./personalBaseline";
 import { familiarDay, reportSections } from "./reportSections";
 import type { ReportSources } from "./reportSources";
 import {
+  recentObservations,
   readYear,
   searchHints,
   yearMemory,
@@ -13,8 +14,6 @@ import {
 import type { Snapshot } from "./dailySnapshot";
 
 type Draft = { text: string; sources?: ReportSources };
-const normalized = (body: string) =>
-  body.toLowerCase().replace(/\s+/g, " ").trim();
 export function enrich(
   draft: Draft,
   limited: boolean,
@@ -26,23 +25,19 @@ export function enrich(
   const { context, sections } = reportSections(draft.text);
   if (!limited && sections.some((s) => s.title === "Looking back"))
     return draft;
-  const past = recent.flatMap((t) => reportSections(t).sections);
+  const past = recentObservations(recent);
   const memory = sections.find((s) => s.title === "Something familiar");
   const date = familiarDay(memory?.detail);
   const repeated =
-    date !== undefined && past.some((s) => familiarDay(s.detail) === date);
+    date !== undefined && !!memory && past.repeated(date, memory.body);
   const training = sections.find((s) => s.title === "Training");
-  const repeats = (body: string) =>
-    past.some(
-      (s) => s.title === "Training" && normalized(s.body) === normalized(body),
-    );
   const direct =
     hint.question === "difficulty" || hint.question === "satisfaction";
   const useBaseline =
     baseline &&
     (direct ||
-      (!repeats(baseline.body) &&
-        (limited || (training && repeats(training.body)))));
+      (!past.training(baseline.body) &&
+        (limited || (training && past.training(training.body)))));
   const alternative =
     (limited || repeated) && !direct && !useBaseline
       ? yearMemory(year.memories, recent)
