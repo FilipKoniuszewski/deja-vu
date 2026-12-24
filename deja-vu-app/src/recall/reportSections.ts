@@ -41,6 +41,25 @@ export function reportText(
   if (!raw || typeof raw !== "object") return;
   const data = raw as Record<string, unknown>;
   if (data.id !== id || data.similarMornings !== facts.similarMornings) return;
+  if ("limited" in data) {
+    if (
+      data.limited !== true ||
+      !sentences(data.context, 1) ||
+      data.context.length !== 1 ||
+      !keys.every((key) => sentences(data[key], 0)) ||
+      ["today", "history", "familiarSource", "day3", "day7"].some(
+        (key) => key in data,
+      )
+    )
+      return;
+    // Describe the search boundary, never the absence of an experience.
+    const n = facts.similarMornings;
+    const summary =
+      n === 1
+        ? "The one similar morning offered no clear comparison for today."
+        : "No close comparison stood out among " + n + " similar mornings.";
+    return data.context[0] + "\n\n" + summary;
+  }
   if ("today" in data || "history" in data) {
     if (
       ["context", "day3", "day7", "familiarSource", ...keys].some(

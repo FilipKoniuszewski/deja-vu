@@ -68,17 +68,19 @@ export function focusOptions(facts: Facts) {
   return [...options];
 }
 
-export function writePrompt(facts: Facts): Prompt {
+export function writePrompt(facts: Facts, allowLimited = false): Prompt {
+  const options = focusOptions(facts);
+  if (allowLimited) options.push("limited");
   const choices = candidates(facts);
   return {
-    promptVersion: "C-focus-1",
+    promptVersion: allowLimited ? "C-focus-2" : "C-focus-1",
     format: {
       type: "json_schema",
       name: "morning_report",
       strict: true,
       schema: object({
         context: { ...array, minItems: 1, maxItems: 1 },
-        focus: { type: "string", enum: focusOptions(facts) },
+        focus: { type: "string", enum: options },
         observation: array,
         ...(choices.length && {
           familiarSource: { type: "string", enum: ["none", ...choices] },
@@ -90,6 +92,12 @@ export function writePrompt(facts: Facts): Prompt {
       "Write a brief English report to an endurance athlete in the second person. Each array item is one self-contained sentence. No headings or internal labels.",
       "Context: one sentence about this morning. Prefer the athlete's own experience and recent load. Do not speculate about why mornings matched.",
       "Choose one focus by relevance to today's note and check-in. Prefer a directly relevant experience over a generic statistic. Never rank by the largest change or proportion. Prefer next-morning experience over distant follow-ups when equally relevant.",
+      ...(allowLimited
+        ? [
+            "Identify the specific concern in the check-in before choosing evidence. Distinguish what already happened, what the athlete plans to do and what they intend to skip. Give priority to a comparable situation with a recorded experience. A shared sport alone is insufficient. A plan is not a completed workout.",
+            "If nothing directly addresses that concern, choose limited and return empty observation and familiar arrays. Use none for familiarSource when present. Write only the context sentence. The phone explains the gap. Do not invent missing data or fill space with HRV, unrelated workout ratings or distant follow-ups. When there is no specific concern, choose a useful supported fact if available.",
+          ]
+        : []),
       "For an aggregate focus, write one observation sentence using only that fact. For difficulty you may add a second standalone sentence using overlap. Satisfaction covers all rated sessions in the group. Never assume a planned sport, symptom or concern applied to the matched group. Do not claim a difference from usual without a baseline.",
       "Recovery describes the next morning. For day3 or day7 compare only that exact day to the matched morning. The app supplies the time label. Omit timing and use <Metric> was <higher/lower/unchanged> on <count> of <total> <group>. Lower soreness means less soreness.",
       "For familiar focus return observation [] and describe one earlier day in familiar. Otherwise include a familiar day only if it illustrates the same concern. Use only familiar evidence for it. Link the attributed feeling to its recorded workout or next morning if available. Never generalize from it or imply it belongs to an aggregate.",
@@ -126,7 +134,11 @@ const focusedDraft = z
 
 // Route the chosen fact to the existing phone section. Neither the verifier
 // nor the numeric guard can borrow evidence from a different observation.
-export function draftEvidence(text: string, facts: Facts) {
+export function draftEvidence(
+  text: string,
+  facts: Facts,
+  allowLimited = false,
+) {
   const choices = candidates(facts);
   const draft = focusedDraft.safeParse(parse(text));
   if (!draft.success) return null;
@@ -138,7 +150,8 @@ export function draftEvidence(text: string, facts: Facts) {
     familiarSource: source,
   } = draft.data;
   const options = focusOptions(facts);
-  if (!options.includes(focus)) return null;
+  const limited = allowLimited && focus === "limited";
+  if (!limited && !options.includes(focus)) return null;
   if (familiar.length && !options.includes("familiar")) return null;
   if (choices.length) {
     if (
@@ -149,7 +162,9 @@ export function draftEvidence(text: string, facts: Facts) {
   } else if (source !== undefined) return null;
 
   const section = facts.get(focus)?.section;
-  if (focus === "familiar") {
+  if (limited) {
+    if (observation.length || familiar.length) return null;
+  } else if (focus === "familiar") {
     if (observation.length || !familiar.length) return null;
   } else if (
     !section ||
@@ -170,16 +185,20 @@ export function draftEvidence(text: string, facts: Facts) {
           fact.candidate === source),
     ),
   );
-  const items = parseSentences({
-    context,
-    training: [],
-    recovery: [],
-    familiar,
-    ...(section && { [section]: observation }),
-  });
+  const items = parseSentences(
+    {
+      context,
+      training: [],
+      recovery: [],
+      familiar,
+      ...(section && { [section]: observation }),
+    },
+    limited,
+  );
   return (
     items && {
       items,
+      limited,
       facts: selected,
       source: familiar.length ? source : undefined,
     }
@@ -190,7 +209,7 @@ export function numberSentences(text: string): Sentence[] | null {
   return parseSentences(parse(text));
 }
 
-function parseSentences(input: unknown): Sentence[] | null {
+function parseSentences(input: unknown, limited = false): Sentence[] | null {
   const result = prose.safeParse(input);
   if (!result.success) return null;
   const items: Sentence[] = [];
@@ -199,7 +218,7 @@ function parseSentences(input: unknown): Sentence[] | null {
       if (/[\r\n]/.test(text)) return null;
       items.push({ id: "s" + (items.length + 1), section, text });
     }
-  return items.length > 1 ? items : null;
+  return items.length > 1 || limited ? items : null;
 }
 
 const verdicts = [

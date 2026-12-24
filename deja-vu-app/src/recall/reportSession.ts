@@ -288,6 +288,7 @@ export function createReportSession(
         credentials: "omit",
         signal: controller.signal,
         headers: {
+          "X-Report-Format": "focus-v2",
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,
         },

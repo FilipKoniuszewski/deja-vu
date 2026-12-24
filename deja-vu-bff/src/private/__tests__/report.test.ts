@@ -509,3 +509,70 @@ test("follow-up counts must fit the named metric and direction even if the verif
   expect(check("HRV was lower on 4 of 6 matched days.")).toBe(false);
   expect(check("Soreness was higher on 4 of 6 matched days.")).toBe(false);
 });
+
+test("limited reports require a verified context and client support", async () => {
+  for (const mode of ["verified", "unsupported", "legacy", "bad count"]) {
+    const store = openStore(":memory:");
+    try {
+      const token = store.pair(store.issueCode())!;
+      const f = fixture();
+      const req = request(f);
+      if (mode !== "legacy") req.headers.set("X-Report-Format", "focus-v2");
+      let calls = 0;
+      const response = await report(
+        req,
+        store,
+        {
+          key: "fictional",
+          limits: reportLimits({}),
+          send: async (_, init) => {
+            calls++;
+            const { model, text, input } = JSON.parse(String(init.body));
+            if (model === verifier) {
+              expect(JSON.stringify(input)).not.toContain(
+                "harder than expected",
+              );
+              return output(model, {
+                sentences: {
+                  s1:
+                    mode === "unsupported"
+                      ? {
+                          verdict: "insufficient_evidence",
+                          reason: "unsupported_claim",
+                        }
+                      : supported,
+                },
+              });
+            }
+            expect(
+              text.format.schema.properties.focus.enum.includes("limited"),
+            ).toBe(mode !== "legacy");
+            return output(model, {
+              focus: "limited",
+              context:
+                mode === "bad count" ? ["You slept 999 hours."] : prose.context,
+              observation: [],
+              familiar: [],
+            });
+          },
+        },
+        token,
+      );
+      expect(calls).toBe(mode === "legacy" ? 1 : 2);
+      expect(response.status).toBe(mode === "verified" ? 200 : 502);
+      if (mode === "verified")
+        expect(await response.json()).toEqual({
+          id: f.id,
+          similarMornings: 8,
+          writer: { model: "gpt-6.2-sol", promptVersion: "C-focus-2" },
+          limited: true,
+          context: prose.context,
+          training: [],
+          recovery: [],
+          familiar: [],
+        });
+    } finally {
+      store.close();
+    }
+  }
+});

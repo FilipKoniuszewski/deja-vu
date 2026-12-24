@@ -43,12 +43,13 @@ export async function generate(
   facts: ReturnType<typeof evidence>,
   token: string,
   signal: AbortSignal,
+  allowLimited = false,
 ) {
   if (!provider.key.trim()) return { error: "unavailable" } as const;
   const current = () => !signal.aborted && store.accepts(token);
   if (!current()) return { error: "access" } as const;
   if (!focusOptions(facts).length) return { error: "rejected" } as const;
-  const writer = writePrompt(facts);
+  const writer = writePrompt(facts, allowLimited);
   const hold = store.reserve(attempt, provider.limits, estimate(writer, model));
   if (typeof hold === "string") return { error: hold } as const;
   const deadline = AbortSignal.timeout(60000);
@@ -86,7 +87,9 @@ export async function generate(
   try {
     const first = await call(writer, model);
     const draft =
-      first.text && current() ? draftEvidence(first.text, facts) : null;
+      first.text && current()
+        ? draftEvidence(first.text, facts, allowLimited)
+        : null;
     const items = draft?.items;
     const judge = draft ? verifyPrompt(draft.facts, draft.items) : null;
     const blocked = store.settle(
@@ -116,8 +119,12 @@ export async function generate(
         ...finding,
         section: finding.section === "context" ? "today" : "history",
       });
-    if (!selected.usable) return reject(judge, "empty-section");
+    // Only an explicit abstention may survive with just a verified context.
+    // Never reinterpret a failed historical claim as an abstention.
+    if (draft.limited ? selected.kept.context.length !== 1 : !selected.usable)
+      return reject(judge, "empty-section");
     return {
+      limited: draft.limited,
       kept: selected.kept,
       source: draft.source,
       writer: { model, promptVersion: writer.promptVersion },

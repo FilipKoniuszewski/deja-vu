@@ -589,3 +589,61 @@ test("a revoked device cannot send a report", async () => {
   expect(values.has(tokenKey(address))).toBe(false);
   expect(calls).toHaveLength(0);
 });
+
+test("a deliberate lack of a relevant comparison is a valid report without source links", async () => {
+  const { run, calls, config } = await setup();
+  config.reply = (id) => ({
+    id,
+    similarMornings: 8,
+    limited: true,
+    context: today,
+    training: [],
+    recovery: [],
+    familiar: [],
+  });
+  expect(await run()).toEqual({
+    status: "ready",
+    text:
+      today[0] + "\n\nNo close comparison stood out among 8 similar mornings.",
+  });
+  expect(calls[0].init.headers["X-Report-Format"]).toBe("focus-v2");
+});
+
+test("limited responses cannot contain historical claims, mixed formats or an empty context", async () => {
+  const { reportText, reportSections } = await import("../reportSections");
+  const input = {
+    ...noteTrialContext("twoSessions", false),
+    similarMornings: 1,
+  };
+  const limited = {
+    id: "r",
+    similarMornings: 1,
+    limited: true,
+    context: today,
+    training: [],
+    recovery: [],
+    familiar: [],
+  };
+  const render = (patch) =>
+    reportText({ ...limited, ...patch }, "r", input, new Map(), date);
+  expect(reportSections(render({})).sections).toEqual([
+    {
+      title: "Looking back",
+      body: "The one similar morning offered no clear comparison for today.",
+    },
+  ]);
+  for (const patch of [
+    { context: [] },
+    { limited: false },
+    { limited: undefined },
+    { similarMornings: 2 },
+    { training: history },
+    { recovery: history },
+    { familiar: history },
+    { familiarSource: "m1" },
+    { day7: history },
+    { day3: history },
+    { today, history },
+  ])
+    expect(render(patch)).toBeUndefined();
+});

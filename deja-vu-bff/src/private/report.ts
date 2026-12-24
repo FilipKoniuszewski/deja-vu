@@ -37,6 +37,7 @@ export async function report(
       sources,
       token,
       request.signal,
+      request.headers.get("X-Report-Format") === "focus-v2",
     );
     if (result.error) {
       switch (result.error) {
@@ -61,6 +62,7 @@ export async function report(
         similarMornings: context.similarMornings,
         writer: result.writer,
         ...result.kept,
+        ...(result.limited && { limited: true }),
         // A single eligible day needs no model selection. Resolve its date only on the phone.
         ...(result.kept.familiar.length > 0 && {
           familiarSource:

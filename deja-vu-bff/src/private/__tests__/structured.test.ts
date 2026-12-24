@@ -295,3 +295,46 @@ test("one recovery observation cannot borrow a count from another metric", () =>
     ),
   ).toBe(false);
 });
+
+test("only a capable phone can request an explicit abstention, with no history or source", () => {
+  const limited = {
+    context: ["You mentioned a planned swim."],
+    focus: "limited",
+    observation: [],
+    familiar: [],
+  };
+  const parse = (patch: object) =>
+    draftEvidence(JSON.stringify({ ...limited, ...patch }), e, true);
+  expect(draftEvidence(JSON.stringify(limited), e)).toBeNull();
+  const result = parse({})!;
+  expect(result.limited).toBe(true);
+  expect(result.items).toEqual([
+    { id: "s1", section: "context", text: limited.context[0] },
+  ]);
+  expect([...result.facts.values()].every((f) => f.section === "context")).toBe(
+    true,
+  );
+  for (const patch of [
+    { context: [] },
+    { context: ["Today.\nHistory."] },
+    { observation: ["You trained."] },
+    { familiar: ["A past swim."] },
+    { focus: "rise" },
+    { focus: "inferred" },
+  ])
+    expect(parse(patch)).toBeNull();
+  const multiple = new Map(e);
+  multiple.set("local.m1", {
+    section: "familiar",
+    candidate: "m1",
+    fact: "An earlier morning",
+  });
+  const withSource = (familiarSource: string) =>
+    draftEvidence(
+      JSON.stringify({ ...limited, familiarSource }),
+      multiple,
+      true,
+    );
+  expect(withSource("m1")).toBeNull();
+  expect(withSource("none")?.source).toBeUndefined();
+});
