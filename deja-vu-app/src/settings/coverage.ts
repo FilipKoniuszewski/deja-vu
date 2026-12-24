@@ -1,3 +1,4 @@
+import { completeExperience, inComparisonGroup } from "../checkin/experience";
 import {
   eligibleMorning,
   fields,
@@ -39,12 +40,8 @@ function count(rows: Pair[]) {
 // Screen for sample size only. Neither rating value affects the split.
 function comparisons(rows: Pair[]) {
   return fields.map(([key, label]) => {
-    const target = rows.filter(({ scores }) =>
-      key === "soreness" ? scores[key] >= 4 : scores[key] <= 2,
-    );
-    const other = rows.filter(({ scores }) =>
-      key === "soreness" ? scores[key] < 4 : scores[key] > 2,
-    );
+    const target = rows.filter(({ scores }) => inComparisonGroup(scores, key));
+    const other = rows.filter(({ scores }) => !inComparisonGroup(scores, key));
     return {
       label: label + (key === "soreness" ? " 4–5" : " 1–2"),
       target: count(target),
@@ -114,19 +111,9 @@ export async function readCoverage(
     rated++;
     const date = shiftDay(time, 0);
     const entry = mornings.get(date) ?? null;
-    const recorded = Date.parse(feedback.recordedAt);
-    const edited = Date.parse(feedback.updatedAt);
-    if (
-      !eligibleMorning(entry, date, time - 1) ||
-      !(
-        time < workout.end &&
-        workout.end <= recorded &&
-        recorded <= edited &&
-        edited <= now
-      )
-    )
-      return;
-    const pair = { date, scores: entry.scores };
+    const scores = completeExperience(entry, date, workout, feedback, now);
+    if (!scores) return;
+    const pair = { date, scores };
     sport.pairs.push(pair);
     pairs.push(pair);
   });

@@ -105,3 +105,118 @@ test("Daily keeps the chosen matches and week, waits for skip or save, and never
     else values.set(key, existing);
   }
 });
+
+test("one documented workout matching today's check-in survives the five-memory limit without exposing timing", async () => {
+  const date = new Date().setHours(0, 0, 0, 0);
+  const day = {
+    date,
+    hrv: 65,
+    count: 1,
+    minutes: 401,
+    partial: false,
+    refreshedAt: new Date(),
+  };
+  const matches = Array.from({ length: 7 }, (_, i) => ({
+    date: shiftDay(date, -2 * (i + 1)),
+    score: 99 - i,
+    minutes: 401,
+    hrv: 65,
+  }));
+  const result = { matches, available: 7 };
+  const signal = new AbortController().signal;
+  const entry = await dailySearch(
+    day,
+    morningRevision() + "-" + zoneRevision(),
+    signal,
+    async () => ({ history: [], result }),
+  );
+  entry.summaries = new Map();
+  const snapshot = {
+    entry,
+    result,
+    day,
+    week: null,
+    feedback: feedbackRevision(),
+  };
+  const previous = new Map(values);
+  const stamp = (time) => new Date(time).toISOString();
+  const hour = 3600000;
+  function check(d, motivation, h = 0) {
+    values.set(
+      "dejavu.morning.v1." + localDay(new Date(d)),
+      JSON.stringify({
+        status: "saved",
+        scores: { energy: 3, motivation, soreness: 1, rested: 3 },
+        updatedAt: stamp(d + h * hour),
+        recordedAt: stamp(d),
+        note: "",
+      }),
+    );
+  }
+  function workout(
+    index,
+    sport,
+    startHour,
+    feedbackHour,
+    satisfaction = "Neutral",
+  ) {
+    const d = matches[index].date;
+    const id = "private-" + sport + index;
+    const start = d + hour * startHour;
+    const list = entry.summaries.get(d) ?? [];
+    entry.summaries.set(d, [
+      ...list.filter((w) => w.id !== id),
+      { start, end: start + hour, id, activity: sport },
+    ]);
+    values.set(
+      "dejavu.workout.v1." + id,
+      JSON.stringify({
+        status: "saved",
+        version: 2,
+        satisfaction,
+        difficulty: "As expected",
+        note: sport === "Running" ? "Fictional note" : "",
+        recordedAt: stamp(d + hour * feedbackHour),
+        updatedAt: stamp(d + hour * feedbackHour),
+      }),
+    );
+  }
+  const build = async (notes = true) =>
+    (await dailySnapshot(snapshot, { reports: true, notes }, signal)).context;
+  try {
+    check(date, 1);
+    matches.forEach(({ date: d }, i) => {
+      check(d, i >= 5 ? 2 : 4, 8);
+      workout(i, "Running", i === 6 ? 7 : 10, i === 5 ? 10 : 12);
+    });
+    workout(6, "Cycling", 11, 13);
+    const context = await build();
+    expect(context.localMemories.map((m) => m.source)).toEqual([
+      "m7",
+      "m1",
+      "m2",
+      "m3",
+      "m4",
+    ]);
+    expect(context.localMemories[0].workout.activity).toBe("Cycling");
+    expect(JSON.stringify(context)).not.toMatch(
+      /private-|recordedAt|updatedAt|relevance/,
+    );
+    workout(6, "Cycling", 11, 13, "Disappointed");
+    expect((await build()).localMemories[0].source).toBe("m7");
+    expect((await build(false)).localMemories).toBeUndefined();
+    check(date, 3);
+    expect((await build()).localMemories.map((m) => m.source)).toEqual([
+      "m1",
+      "m2",
+      "m3",
+      "m4",
+      "m5",
+    ]);
+    check(date, 1, 14);
+    expect((await build()).localMemories[0].source).toBe("m1");
+  } finally {
+    values.clear();
+    for (const [key, value] of previous) values.set(key, value);
+  }
+});

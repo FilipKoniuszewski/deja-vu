@@ -14,6 +14,7 @@ export type MemoryInputs<T extends Session = SessionOutcome> = {
   nextDay: Outcomes;
   scores?: ReadonlyMap<number, Scores>;
   notes?: ReadonlyMap<number, string>;
+  relevance?: ReadonlyMap<string, number>;
 };
 
 export function memories<T extends Session = SessionOutcome>({
@@ -22,6 +23,7 @@ export function memories<T extends Session = SessionOutcome>({
   nextDay,
   scores,
   notes,
+  relevance,
 }: MemoryInputs<T>) {
   const unique = [...new Map(sessions.map((s) => [s.id, s])).values()].sort(
     (a, b) => a.start - b.start,
@@ -32,7 +34,12 @@ export function memories<T extends Session = SessionOutcome>({
     const morning = scores?.get(date);
     const note = morning && notes?.get(date);
     const workouts = unique.filter((s) => s.start >= date && s.start < next);
+    const relevant = workouts.filter(
+      (s) => s.rating && (relevance?.get(s.id) ?? 0) > 0,
+    );
     const featured =
+      relevant.find((s) => s.note?.trim()) ??
+      relevant[0] ??
       workouts.find((s) => s.rating && s.note?.trim()) ??
       workouts.find((s) => s.rating) ??
       workouts.find((s) => s.note?.trim()) ??
@@ -66,9 +73,14 @@ export function memories<T extends Session = SessionOutcome>({
   const sports = new Set<string>();
   const fresh = (c: (typeof candidates)[number]) =>
     Number(!!c.featured && !sports.has(c.featured.activity));
+  // Reserve one of the five places for a shared check-in concern. Keep
+  // the other places diverse and never inspect how a workout turned out.
+  const shared = (c: (typeof candidates)[number]) =>
+    c.featured ? (relevance?.get(c.featured.id) ?? 0) : 0;
   while (candidates.length && selected.length < 5) {
     candidates.sort(
       (a, b) =>
+        (selected.length === 0 ? shared(b) - shared(a) : 0) ||
         b.coverage - a.coverage ||
         Number(b.followUp) - Number(a.followUp) ||
         fresh(b) - fresh(a) ||

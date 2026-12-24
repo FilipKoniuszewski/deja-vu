@@ -50,7 +50,7 @@ export function extendContext(
   build: (
     scores: ReadonlyMap<number, ReturnType<typeof ratings>>,
   ) => ReturnType<typeof reportContext>,
-  explore?: Pick<MemoryInputs, "matches" | "nextDay">,
+  explore?: Pick<MemoryInputs, "matches" | "nextDay" | "relevance">,
   followUps?: import("./followUps").FollowUp[],
 ) {
   if (consent.reports !== true || !input.matches.length) return null;

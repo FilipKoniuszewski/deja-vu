@@ -1,3 +1,4 @@
+import { completeExperience, sharedConcerns } from "../checkin/experience";
 import { followUps } from "./followUps";
 import { reportHistory } from "./outcomes";
 import {
@@ -6,7 +7,7 @@ import {
   feedbackRevision,
   morningRevision,
 } from "../checkin/store";
-import { localDay, type Entry } from "../checkin/morning";
+import { eligibleMorning, localDay, type Entry } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
 import { zoneRevision } from "../health/zoneStore";
 import type { RecentLoad } from "../health/recentLoad";
@@ -85,6 +86,7 @@ export async function dailySnapshot(
     SessionOutcome,
     "id" | "activity" | "start" | "rating" | "note"
   >[] = [];
+  const relevance = new Map<string, number>();
   const longer = consent.notes && result.matches.length >= minimumPairedDays;
   if (sparse || consent.notes) {
     const dates = new Set<number>();
@@ -113,8 +115,25 @@ export async function dailySnapshot(
     const workouts = result.matches.flatMap(
       ({ date }) => summaries.get(date) ?? [],
     );
-    await batches(workouts, signal, async ({ id, activity, start }) => {
+    const now = Date.now();
+    const current =
+      consent.notes && eligibleMorning(today, day.date, now)
+        ? today.scores
+        : undefined;
+    await batches(workouts, signal, async (workout) => {
+      const { id, activity, start } = workout;
       const feedback = await readFeedback(id);
+      if (current) {
+        const date = shiftDay(start, 0);
+        const earlier = completeExperience(
+          entries.get(date) ?? null,
+          date,
+          workout,
+          feedback,
+          now,
+        );
+        if (earlier) relevance.set(id, sharedConcerns(current, earlier));
+      }
       sessions.push({
         id,
         activity,
@@ -146,6 +165,7 @@ export async function dailySnapshot(
     consent.notes
       ? {
           matches: result.matches,
+          relevance,
           nextDay: nextDayReport(entry, result, day.date),
         }
       : undefined,
