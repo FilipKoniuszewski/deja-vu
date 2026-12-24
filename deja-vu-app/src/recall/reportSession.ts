@@ -43,7 +43,7 @@ type Run = {
   ) => Promise<{
     text: string;
     sources?: ReportSources;
-    skipped?: ("training" | "familiar")[];
+    skipped?: ("training" | "recovery" | "familiar")[];
   }>;
   date: number;
   mode: Mode;

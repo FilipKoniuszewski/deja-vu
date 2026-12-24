@@ -17,7 +17,7 @@ import type { Snapshot } from "./dailySnapshot";
 type Draft = {
   text: string;
   sources?: ReportSources;
-  skipped?: ("training" | "familiar")[];
+  skipped?: ("training" | "recovery" | "familiar")[];
 };
 export function enrich(
   draft: Draft,
@@ -55,11 +55,11 @@ export function enrich(
   const skipped: NonNullable<Draft["skipped"]> = [];
   if (!training && baseline && !useBaseline && past.training(baseline.body))
     skipped.push("training");
+  if (response && !recovery && !useResponse) skipped.push("recovery");
   if (
-    !direct &&
     !alternative &&
-    year.memories.length &&
-    (!memory || (repeated && useBaseline))
+    ((!direct && !memory && year.memories.length) ||
+      (repeated && (useBaseline || useResponse)))
   )
     skipped.push("familiar");
   if (!useBaseline && !alternative && !useResponse)

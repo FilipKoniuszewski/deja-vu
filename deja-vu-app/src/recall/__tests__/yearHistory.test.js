@@ -458,3 +458,32 @@ test("an explicit load question selects day three but a generic recovery questio
   );
   expect(result.sources.Recovery[0].metric).toBe("load");
 });
+
+test("repeat diagnostics cover suppressed recovery and displaced familiar sections", () => {
+  const response = { body: "Matched loads.", sources: [] };
+  const year = { memories: [] };
+  const text =
+    "Today\n\n" + yearMemory([{ date: day(4), rank: 2, body: "Shared." }], []);
+  const first = enrich(
+    { text },
+    false,
+    [text],
+    hint,
+    year,
+    undefined,
+    response,
+  );
+  expect(first.skipped).toEqual(["familiar"]);
+  expect(first.text).toContain("Recovery");
+  const next = enrich(
+    { text },
+    false,
+    [first.text],
+    hint,
+    year,
+    undefined,
+    response,
+  );
+  expect(next.skipped).toEqual(["recovery"]);
+  expect(next.text).toBe(text);
+});

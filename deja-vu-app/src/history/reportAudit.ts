@@ -17,6 +17,7 @@ const reasons = {
   omitted: "Available but not selected",
   unavailable: "No eligible evidence",
   insufficient: "Too few rated workouts",
+  sample: "Too few workouts or distinct days to scan ratings",
   group: "No qualifying intensity group",
   incomplete: "Incomplete feedback",
 };
@@ -58,7 +59,8 @@ export function auditReport(
     if (key === "training" && reason === "unavailable") {
       const { ratedSessions, incompleteFeedbackRead } = context.coverage;
       if (incompleteFeedbackRead) decision.reason = "incomplete";
-      else if (ratedSessions != null)
+      else if (ratedSessions == null) decision.reason = "sample";
+      else
         decision.reason =
           ratedSessions < minimumRatedSessions ? "insufficient" : "group";
     }
@@ -99,7 +101,7 @@ export function auditLines(audit: Audit) {
   return keys.map((k) => {
     const { reason, local } = audit[k];
     const minimum =
-      reason === "insufficient" || reason === "group"
+      reason === "insufficient" || reason === "group" || reason === "sample"
         ? " (minimum " +
           minimumRatedSessions +
           " ratings across " +
