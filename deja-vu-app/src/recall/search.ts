@@ -12,7 +12,11 @@ import { eligibleMorning, localDay, type Scores } from "../checkin/morning";
 import { readMorning, checkInCutoff } from "../checkin/store";
 import { compareMornings, historyDays, type Morning } from "./compare";
 
-export async function checkIns(cutoff: Date, signal: AbortSignal) {
+export async function checkIns(
+  cutoff: Date,
+  signal: AbortSignal,
+  priorMornings?: Set<number>,
+) {
   const scores = new Map<number, Scores>();
   async function read(offset: number) {
     const date = shiftDay(+cutoff, -offset);
@@ -24,6 +28,10 @@ export async function checkIns(cutoff: Date, signal: AbortSignal) {
       cutoff.getMilliseconds(),
     );
     const entry = await readMorning(localDay(limit)).catch(() => null);
+    // A previous morning can precede a workout even if it was logged later
+    // on the clock than today's check-in. Keep the ranking cutoff unchanged.
+    if (offset > 0 && eligibleMorning(entry, date, +cutoff))
+      priorMornings?.add(date);
     if (eligibleMorning(entry, date, +limit)) scores.set(date, entry.scores);
   }
   await read(0);
@@ -60,10 +68,11 @@ export async function searchMornings(
     checkInCutoff(localDay(new Date(day.date)), day.refreshedAt),
   );
   const count = historyDays + baselineDays;
+  const priorMornings = new Set<number>();
   const [history, rates, scores] = await Promise.all([
     readEarlierMornings(day.date, count, health, signal),
     readMorningRates(shiftDay(day.date, -count), health).catch(() => undefined),
-    checkIns(ratings, signal),
+    checkIns(ratings, signal, priorMornings),
   ]);
   if (signal.aborted) throw new Error("Search cancelled");
   const result = compareMornings(day, history, { rates, scores });
@@ -97,5 +106,12 @@ export async function searchMornings(
       sleepingRates,
     });
   }
-  return { history, result, refine, rates, scoresToday: scores.get(day.date) };
+  return {
+    history,
+    result,
+    refine,
+    rates,
+    priorMornings,
+    scoresToday: scores.get(day.date),
+  };
 }

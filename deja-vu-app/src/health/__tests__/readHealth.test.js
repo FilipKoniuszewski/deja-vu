@@ -413,7 +413,10 @@ test("a saved morning check-in contributes only when saved and last edited by th
         }),
       );
     }
-    const scores = await checkIns(cutoff, new AbortController().signal);
+    const prior = new Set();
+    const scores = await checkIns(cutoff, new AbortController().signal, prior);
+    expect(prior.has(+yesterday)).toBe(true);
+    expect(prior.size).toBe(2);
     expect(scores.size).toBe(2);
     expect(scores.has(+yesterday)).toBe(false);
   } finally {

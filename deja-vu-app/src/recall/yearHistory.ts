@@ -1,0 +1,254 @@
+import { completeExperience, inComparisonGroup } from "../checkin/experience";
+import {
+  eligibleMorning,
+  fields,
+  localDay,
+  type Scores,
+} from "../checkin/morning";
+import { readFeedback, readMorning } from "../checkin/store";
+import { shiftDay } from "../health/dayNavigation";
+import type { WorkoutSummaries } from "../health/workouts";
+import { historyDays } from "./compare";
+import { familiarDay, memoryDate, reportSections } from "./reportSections";
+import { savedRating } from "./trainingSummary";
+
+const sports = [
+  "Running",
+  "Swimming",
+  "Cycling",
+  "Traditional strength training",
+];
+const questions = ["experience", "difficulty", "satisfaction"];
+const words = (note: string) =>
+  new Set(note.toLowerCase().match(/[a-ząćęłńóśźż]+/g));
+
+// Report shared subjects only. Even opposite statements can mention the same
+// subject. Never infer intent, pain or a skipped session from a keyword.
+const topics: [string, RegExp][] = [
+  ["shoulders", /^(shoulders?|bark(i|ów|ach|ami|u|iem)?)$/],
+  ["legs", /^(legs?|nog(i|ach|ami|ę|a)|nóg)$/],
+  ["knees", /^(knees?|kolan(a|o|em|ie|ach|ami)?)$/],
+  ["cycling", /^(cycling|bike|rower(em|u|ze|owy|owa)?|trenażer(a|ze)?)$/],
+  ["running", /^(running|runs|biegan(ie|ia|iu)|biegać|bieg(u|iem)?)$/],
+  ["swimming", /^(swimming|swim|basen(ie|u)?|pływa(ć|nie|nia|niu))$/],
+  ["motivation", /^(motivation|motywacj(a|i|ę|ą))$/],
+  ["energy", /^(energy|energi(a|i|ę|ą))$/],
+  ["sleep", /^(sleep|snem|śnie|spanie|spania)$/],
+  ["stress", /^(stress|stres(u|em|ie)?)$/],
+];
+function sharedTopics(terms: string[], tokens: Set<string>) {
+  return topics
+    .filter(
+      ([, pattern]) =>
+        terms.some((t) => pattern.test(t)) &&
+        [...tokens].some((t) => pattern.test(t)),
+    )
+    .map(([label]) => label);
+}
+type Metric = keyof Scores;
+export type Search = {
+  sport: string;
+  previous: string;
+  metric: Metric | undefined;
+  question: string;
+  terms: string[];
+};
+export function searchHints(
+  raw: unknown,
+  note: string,
+  today: Scores,
+): Search | undefined {
+  if (!raw || typeof raw !== "object" || !note.trim()) return;
+  const { sport, previous, metric, question, terms } = raw as Record<
+    string,
+    unknown
+  >;
+  if (
+    typeof sport !== "string" ||
+    typeof previous !== "string" ||
+    typeof question !== "string" ||
+    !questions.includes(question) ||
+    ![sport, previous].every((s) => s === "none" || sports.includes(s)) ||
+    !Array.isArray(terms) ||
+    terms.length > 3
+  )
+    return;
+  const tokens = words(note);
+  const grounded = [
+    ...new Set<string>(
+      terms.filter(
+        (t) =>
+          typeof t === "string" &&
+          t.length >= 4 &&
+          t.length <= 40 &&
+          tokens.has(t),
+      ),
+    ),
+  ];
+  const key = fields.find(
+    ([k]) => metric === k && inComparisonGroup(today, k),
+  )?.[0];
+  return { sport, previous, question, metric: key, terms: grounded };
+}
+export const concerns = {
+  energy: "low energy",
+  motivation: "low motivation",
+  rested: "a low score for feeling rested",
+  soreness: "high soreness",
+};
+export type Rated = {
+  id: string;
+  date: number;
+  start: number;
+  end: number;
+  activity: string;
+  scores: Scores;
+  rating: NonNullable<ReturnType<typeof savedRating>>;
+};
+type Memory = { date: number; rank: number; body: string };
+export type Year = { rated: Rated[]; memories: Memory[] };
+
+// Reuse the eligible calendar days already scanned by Daily, before its top-20 cut.
+export async function readYear(
+  reference: number,
+  summaries: WorkoutSummaries,
+  days: ReadonlySet<number>,
+  hint: Search,
+  signal: AbortSignal,
+  reads = { readMorning, readFeedback },
+): Promise<Year> {
+  const rated: Rated[] = [],
+    memories: Memory[] = [];
+  const first = shiftDay(reference, -historyDays);
+  const seen = new Set<string>();
+  const sessions: WorkoutSummaries = new Map();
+  for (const [date, group] of summaries) {
+    if (date < first || date >= reference) continue;
+    sessions.set(
+      date,
+      group.filter((w) => {
+        if (
+          seen.has(w.id) ||
+          !(
+            w.start >= date &&
+            w.start < shiftDay(date, 1) &&
+            w.start < w.end &&
+            w.end <= reference
+          )
+        )
+          return false;
+        seen.add(w.id);
+        return true;
+      }),
+    );
+  }
+  const dates = new Set([...days, ...sessions.keys()]);
+  const work: Promise<void>[] = [];
+  for (const date of dates) {
+    if (signal.aborted) break;
+    if (date < first || date >= reference) continue;
+    const previous = sessions
+      .get(shiftDay(date, -1))
+      ?.some((w) => hint.previous !== "none" && w.activity === hint.previous);
+    const workouts = sessions.get(date) ?? [];
+    const planned = workouts.filter(
+      (w) => hint.sport !== "none" && w.activity === hint.sport,
+    );
+    if (!days.has(date) && !(previous && planned.length)) continue;
+    work.push(
+      (async () => {
+        const entry = days.has(date)
+          ? await reads.readMorning(localDay(new Date(date)))
+          : null;
+        if (signal.aborted) return;
+        const morning = eligibleMorning(entry, date, reference - 1)
+          ? entry
+          : null;
+        const matches =
+          morning &&
+          hint.metric &&
+          inComparisonGroup(morning.scores, hint.metric);
+        const tokens = words(morning?.note ?? "");
+        const shared = sharedTopics(hint.terms, tokens);
+        const distinct = shared.filter(
+          (label) =>
+            (!planned.length || label !== hint.sport.toLowerCase()) &&
+            (!previous || label !== hint.previous.toLowerCase()) &&
+            (!matches || label !== hint.metric),
+        );
+        const rank =
+          Number(!!previous) +
+          Number(!!planned.length) +
+          Number(!!matches) +
+          distinct.length;
+        // A sport or a score alone cannot explain why this day matters.
+        if (rank >= 2) {
+          const facts: string[] = [];
+          if (previous)
+            facts.push(
+              "You logged " + hint.previous.toLowerCase() + " the day before.",
+            );
+          if (matches && hint.metric)
+            facts.push("Both mornings had " + concerns[hint.metric] + ".");
+          if (shared.length)
+            facts.push(
+              "Both morning notes mention " +
+                shared.slice(0, 2).join(" and ") +
+                ".",
+            );
+          if (planned.length)
+            facts.push("You logged " + hint.sport.toLowerCase() + " that day.");
+          memories.push({ date, rank, body: facts.join(" ") });
+        }
+        if (
+          !morning ||
+          !hint.metric ||
+          (hint.sport === "none" && hint.question === "experience")
+        )
+          return;
+        for (const w of hint.sport === "none" ? workouts : planned) {
+          if (signal.aborted) return;
+          if (
+            !sports.includes(w.activity) ||
+            !eligibleMorning(morning, date, w.start - 1)
+          )
+            continue;
+          const feedback = await reads.readFeedback(w.id);
+          const scores = completeExperience(
+            morning,
+            date,
+            w,
+            feedback,
+            reference - 1,
+          );
+          const rating = savedRating(feedback);
+          if (scores && rating) rated.push({ ...w, date, scores, rating });
+        }
+      })(),
+    );
+    if (work.length === 8) await Promise.all(work.splice(0));
+  }
+  await Promise.all(work);
+  return { rated, memories };
+}
+
+export function yearMemory(memories: Memory[], recent: readonly string[]) {
+  const used = new Set(
+    recent.flatMap((text) =>
+      reportSections(text).sections.map((s) => familiarDay(s.detail)),
+    ),
+  );
+  const best = [...memories].sort(
+    (a, b) =>
+      b.rank - a.rank ||
+      Number(used.has(a.date)) - Number(used.has(b.date)) ||
+      b.date - a.date,
+  )[0];
+  if (!best || used.has(best.date)) return;
+  return (
+    "Something familiar\n" +
+    memoryDate.format(best.date) +
+    " · One experience\n" +
+    best.body
+  );
+}

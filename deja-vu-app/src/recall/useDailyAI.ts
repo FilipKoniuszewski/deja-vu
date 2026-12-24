@@ -1,3 +1,4 @@
+import { localReport } from "./localReport";
 import {
   historyStore,
   trackCurrentReport,
@@ -9,7 +10,11 @@ import { AppState, Platform } from "react-native";
 import { uuid } from "expo-modules-core";
 import { fetch } from "expo/fetch";
 import { vault } from "../pairing/vault";
-import { reportsEnabled, memoryEnabled, privateAddress } from "../pairing/origin";
+import {
+  reportsEnabled,
+  memoryEnabled,
+  privateAddress,
+} from "../pairing/origin";
 import {
   accessBlocked,
   accessRevision,
@@ -127,6 +132,10 @@ export function useDailyAI(
           signal: controller.signal,
           build: (consent) =>
             dailySnapshot(snapshot, consent, controller.signal),
+          local: (raw, draft, note, signal) =>
+            localReport(snapshot, raw, draft, note, signal, async () =>
+              (await historyStore()).recent(snapshot.day.date),
+            ),
           recall:
             address && memoryEnabled
               ? (note, exchange, signal) =>

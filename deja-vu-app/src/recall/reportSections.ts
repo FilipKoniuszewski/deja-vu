@@ -21,7 +21,7 @@ function sentences(value: unknown, max: number): value is string[] {
   );
 }
 
-const memoryDate = new Intl.DateTimeFormat("en-GB", {
+export const memoryDate = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
   month: "short",

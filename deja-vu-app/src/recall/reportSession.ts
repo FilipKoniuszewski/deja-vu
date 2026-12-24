@@ -34,6 +34,12 @@ type Send = (
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 type Attempt = { day: string; id: string; done: boolean };
 type Run = {
+  local?: (
+    raw: unknown,
+    draft: { text: string; sources?: ReportSources },
+    note: string,
+    signal: AbortSignal,
+  ) => Promise<{ text: string; sources?: ReportSources }>;
   date: number;
   mode: Mode;
   signal: AbortSignal;
@@ -125,6 +131,7 @@ export function createReportSession(
     current,
     build,
     loading,
+    local,
     recall,
   }: Run): Promise<ReportView | undefined> {
     const day = localDay(new Date(date));
@@ -289,6 +296,7 @@ export function createReportSession(
         signal: controller.signal,
         headers: {
           "X-Report-Format": "focus-v2",
+          ...(local && consent.notes && note ? { "X-Local-Search": "1" } : {}),
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,
         },
@@ -318,16 +326,37 @@ export function createReportSession(
       if (response.status === 429) return await failure("limit");
       if (response.status !== 200) return await failure("rejected");
       const body = await response.json().catch(() => null);
-      const text = reportText(body, id, context, dates, date);
+      let text = reportText(body, id, context, dates, date);
       if (stale() || controller.signal.aborted) return;
       if (!text) return await failure("rejected");
-      const sources = reportSources(
+      let sources = reportSources(
         context,
         dates,
         date,
         text,
         data.followUpSources,
       );
+      if (local && consent.notes && note) {
+        clearTimeout(timer);
+        const child = new AbortController();
+        const abort = () => child.abort();
+        controller.signal.addEventListener("abort", abort);
+        try {
+          const result = await Promise.race([
+            local(body, { text, sources }, note, child.signal).catch(
+              () => undefined,
+            ),
+            new Promise<undefined>((resolve) => {
+              timer = setTimeout(() => resolve(undefined), 3000);
+            }),
+          ]);
+          if (stopped()) return;
+          if (result) ({ text, sources } = result);
+        } finally {
+          controller.signal.removeEventListener("abort", abort);
+          child.abort();
+        }
+      }
       const ready = {
         status: "ready" as const,
         text,

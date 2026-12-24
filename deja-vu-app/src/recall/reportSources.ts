@@ -5,6 +5,8 @@ import type { ReportContextV2 } from "./reportContextV2";
 
 const labels = {
   training: "Rated workouts",
+  focus: "Mornings with the selected score",
+  other: "Other rated mornings",
   hrv: "HRV",
   rested: "Feeling rested",
   soreness: "Soreness",
@@ -107,7 +109,8 @@ export function readSources(
           return;
         if (
           !Object.hasOwn(labels, metric) ||
-          (metric === "training") !== (section === "Training")
+          ["training", "focus", "other"].includes(metric) !==
+            (section === "Training")
         )
           return;
         if (!Array.isArray(days) || !days.length) return;

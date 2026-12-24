@@ -647,3 +647,34 @@ test("limited responses cannot contain historical claims, mixed formats or an em
   ])
     expect(render(patch)).toBeUndefined();
 });
+
+test("local search is opt-in, runs after validation and never expands the POST body", async () => {
+  const { run, vault, calls, config } = await setup();
+  let hits = 0;
+  const local = async (raw, draft) => {
+    hits++;
+    return { text: draft.text + " LOCAL_ONLY" };
+  };
+  await run({ mode: "manual", local });
+  expect(hits).toBe(0);
+  await saveConsent(address, vault, { reports: true, notes: true });
+  config.reply = () => answer("wrong-id");
+  await run({ mode: "manual", local });
+  expect(hits).toBe(0);
+  config.reply = answer;
+  const result = await run({ mode: "manual", local });
+  expect(hits).toBe(1);
+  expect(result.text).toContain("LOCAL_ONLY");
+  expect(calls.at(-1).init.headers["X-Local-Search"]).toBe("1");
+  expect(calls.at(-1).init.body).not.toContain("LOCAL_ONLY");
+  expect(
+    (
+      await run({
+        mode: "manual",
+        local: async () => {
+          throw Error();
+        },
+      })
+    ).text,
+  ).toBe(shown);
+});

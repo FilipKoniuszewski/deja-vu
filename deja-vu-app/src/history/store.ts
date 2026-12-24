@@ -1,3 +1,5 @@
+import { localDay } from "../checkin/morning";
+import { shiftDay } from "../health/dayNavigation";
 import { readSources, type ReportSources } from "../recall/reportSources";
 import { syncSchema } from "../sync/store";
 import type { ReportContextV2 } from "../recall/reportContextV2";
@@ -170,6 +172,14 @@ export async function openHistory(db: SQL) {
       const { sourceDays, ...report } = row;
       const sources = readSources(sourceDays, day);
       return { ...report, ...(sources && { sources }) };
+    },
+    async recent(reference: number) {
+      const rows = await db.getAllAsync<{ text: string }>(
+        "SELECT text FROM reports WHERE source='ai' AND day>=? AND day<? ORDER BY day DESC,savedAt DESC,rowid DESC",
+        localDay(new Date(shiftDay(reference, -5))),
+        localDay(new Date(reference)),
+      );
+      return rows.map((row) => row.text);
     },
     async list(useful = false, limit = 20): Promise<SavedReport[]> {
       const rows = await db.getAllAsync<
