@@ -44,12 +44,13 @@ export async function generate(
   token: string,
   signal: AbortSignal,
   allowLimited = false,
+  search = false,
 ) {
   if (!provider.key.trim()) return { error: "unavailable" } as const;
   const current = () => !signal.aborted && store.accepts(token);
   if (!current()) return { error: "access" } as const;
   if (!focusOptions(facts).length) return { error: "rejected" } as const;
-  const writer = writePrompt(facts, allowLimited);
+  const writer = writePrompt(facts, allowLimited, search);
   const hold = store.reserve(attempt, provider.limits, estimate(writer, model));
   if (typeof hold === "string") return { error: hold } as const;
   const deadline = AbortSignal.timeout(60000);
@@ -88,7 +89,7 @@ export async function generate(
     const first = await call(writer, model);
     const draft =
       first.text && current()
-        ? draftEvidence(first.text, facts, allowLimited)
+        ? draftEvidence(first.text, facts, allowLimited, search)
         : null;
     const items = draft?.items;
     const judge = draft ? verifyPrompt(draft.facts, draft.items) : null;
@@ -125,6 +126,7 @@ export async function generate(
       return reject(judge, "empty-section");
     return {
       limited: draft.limited,
+      search: draft.search,
       kept: selected.kept,
       source: draft.source,
       writer: { model, promptVersion: writer.promptVersion },

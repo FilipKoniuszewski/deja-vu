@@ -352,3 +352,40 @@ test("distinct rated dates cannot become a recent training window", () => {
       ),
     ).toBe(false);
 });
+
+test("search is negotiated, constrained to today's words and isolated from verification", () => {
+  const sample = new Map(e);
+  sample.set("currentNote", {
+    section: "context",
+    fact: "morning note",
+    note: "Fictional swim after kayaking.",
+  });
+  const search = {
+    sport: "Swimming",
+    previous: "none",
+    metric: "energy",
+    question: "experience",
+    terms: ["kayaking", "Injected", "KAYAKING"],
+  };
+  const body = {
+    context: ["You mentioned a swim."],
+    focus: "limited",
+    familiar: [],
+    observation: [],
+    search,
+  };
+  const parse = (s: unknown) =>
+    draftEvidence(JSON.stringify({ ...body, search: s }), sample, true, true);
+  expect(parse(search)?.search?.terms).toEqual(["kayaking"]);
+  expect(draftEvidence(JSON.stringify(body), sample, true)).toBeNull();
+  expect(parse({ ...search, sport: "custom" })).toBeNull();
+  expect(parse({ ...search, extra: 1 })).toBeNull();
+  expect(parse(undefined)).toBeNull();
+  expect(writePrompt(sample, true, true).format.schema).toMatchObject({
+    required: expect.arrayContaining(["search"]),
+  });
+  const result = parse(search)!;
+  expect(verifyPrompt(result.facts, result.items).input).not.toContain(
+    "Injected",
+  );
+});

@@ -1,3 +1,9 @@
+import {
+  groundedSearch,
+  localSearch,
+  searchInstructions,
+  searchSchema,
+} from "./localSearch";
 import { z } from "zod";
 import type { Prompt } from "../openai";
 import type { evidence } from "./writer";
@@ -68,18 +74,27 @@ export function focusOptions(facts: Facts) {
   return [...options];
 }
 
-export function writePrompt(facts: Facts, allowLimited = false): Prompt {
+export function writePrompt(
+  facts: Facts,
+  allowLimited = false,
+  search = false,
+): Prompt {
   const options = focusOptions(facts);
   if (allowLimited) options.push("limited");
   const choices = candidates(facts);
   return {
-    promptVersion: allowLimited ? "C-focus-3" : "C-focus-1",
+    promptVersion: search
+      ? "C-search-1"
+      : allowLimited
+        ? "C-focus-3"
+        : "C-focus-1",
     format: {
       type: "json_schema",
       name: "morning_report",
       strict: true,
       schema: object({
         context: { ...array, minItems: 1, maxItems: 1 },
+        ...(search && { search: searchSchema }),
         focus: { type: "string", enum: options },
         observation: array,
         ...(choices.length && {
@@ -90,6 +105,7 @@ export function writePrompt(facts: Facts, allowLimited = false): Prompt {
     },
     instructions: [
       "Write a brief English report to an endurance athlete in the second person. Each array item is one self-contained sentence. No headings or internal labels.",
+      ...(search ? [searchInstructions] : []),
       "Context: one sentence about this morning. Prefer the athlete's own experience and recent load. Do not speculate about why mornings matched.",
       "Choose one focus by relevance to today's note and check-in. Prefer a directly relevant experience over a generic statistic. Never rank by the largest change or proportion. Prefer next-morning experience over distant follow-ups when equally relevant.",
       ...(allowLimited
@@ -140,9 +156,13 @@ export function draftEvidence(
   text: string,
   facts: Facts,
   allowLimited = false,
+  search = false,
 ) {
   const choices = candidates(facts);
-  const draft = focusedDraft.safeParse(parse(text));
+  const schema = search
+    ? focusedDraft.extend({ search: localSearch })
+    : focusedDraft;
+  const draft = schema.safeParse(parse(text));
   if (!draft.success) return null;
   const {
     focus,
@@ -201,6 +221,13 @@ export function draftEvidence(
     items && {
       items,
       limited,
+      search:
+        "search" in draft.data
+          ? groundedSearch(
+              localSearch.parse(draft.data.search),
+              facts.get("currentNote")?.note,
+            )
+          : undefined,
       facts: selected,
       source: familiar.length ? source : undefined,
     }
