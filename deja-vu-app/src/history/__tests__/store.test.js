@@ -216,3 +216,23 @@ test("recent uses five prior calendar days without vote or same-day bias", async
     db.close();
   }
 });
+
+test("section decisions survive feedback with their version and contain no discarded text",async()=>{
+ const {auditReport,readAudit}=await import("../reportAudit");
+ const db=new Database(":memory:");
+ try{
+ const history=await openHistory(adapter(db));
+ const context=noteTrialContext("twoSessions",true);
+ context.coverage.ratedSessions=2;
+ const raw={trace:{training:"unavailable",recovery:"rejected",familiar:"omitted",note:"private"}};
+ const audit=auditReport(raw,context,"Today","Today\n\nSomething familiar\nDate\nOne day.");
+ expect(audit).toEqual({training:{reason:"insufficient"},recovery:{reason:"rejected"},familiar:{reason:"omitted",local:"added"}});
+ expect(readAudit('{"audit":{"training":{"reason":"private"}}}')).toBeUndefined();
+ await history.save({...report,audit},context);
+ await history.rate(report.id,"Dismiss");
+ expect((await history.list())[0].audit).toEqual(audit);
+ expect(db.query("SELECT sourceDays FROM reports").get().sourceDays).not.toContain("private");
+ await history.remove(report.id);
+ expect(await history.list()).toEqual([]);
+ }finally{db.close()}
+});

@@ -1,3 +1,4 @@
+import { auditReport } from "../history/reportAudit";
 import { reportSources, type ReportSources } from "./reportSources";
 import { reportText } from "./reportSections";
 import type { HistoryStore } from "../history/store";
@@ -39,7 +40,11 @@ type Run = {
     draft: { text: string; sources?: ReportSources },
     note: string,
     signal: AbortSignal,
-  ) => Promise<{ text: string; sources?: ReportSources }>;
+  ) => Promise<{
+    text: string;
+    sources?: ReportSources;
+    skipped?: ("training" | "familiar")[];
+  }>;
   date: number;
   mode: Mode;
   signal: AbortSignal;
@@ -337,6 +342,8 @@ export function createReportSession(
         text,
         data.followUpSources,
       );
+      const original = text;
+      let localStatus: Parameters<typeof auditReport>[4];
       if (local && consent.notes && note) {
         clearTimeout(timer);
         const child = new AbortController();
@@ -352,6 +359,7 @@ export function createReportSession(
             }),
           ]);
           if (stopped()) return;
+          localStatus = result ? { skipped: result.skipped } : { failed: true };
           if (result) ({ text, sources } = result);
         } finally {
           controller.signal.removeEventListener("abort", abort);
@@ -381,6 +389,7 @@ export function createReportSession(
               savedAt: Date.now(),
               model,
               promptVersion,
+              audit: auditReport(body, context, original, text, localStatus),
               ...(sources && { sources }),
               ...(check && { memory: check }),
             },

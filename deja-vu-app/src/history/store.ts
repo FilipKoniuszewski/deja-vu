@@ -1,3 +1,4 @@
+import { readAudit, type Audit } from "./reportAudit";
 import { localDay } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
 import { readSources, type ReportSources } from "../recall/reportSources";
@@ -15,6 +16,7 @@ export type Version = {
   promptVersion: string;
   sources?: ReportSources;
   memory?: MemoryCheck;
+  audit?: Audit;
 };
 export type SavedReport = Version & {
   source: "ai" | "local";
@@ -125,7 +127,10 @@ export async function openHistory(db: SQL) {
         r.model,
         r.promptVersion,
         evidence(c),
-        r.sources ? JSON.stringify(r.sources) : "",
+        // The optional decision index follows the same lifecycle as the date links.
+        r.sources || r.audit
+          ? JSON.stringify({ ...r.sources, audit: r.audit })
+          : "",
         r.memory ? JSON.stringify(r.memory) : "",
       );
       if (!result.changes) {
@@ -183,15 +188,23 @@ export async function openHistory(db: SQL) {
     },
     async list(useful = false, limit = 20): Promise<SavedReport[]> {
       const rows = await db.getAllAsync<
-        Omit<SavedReport, "memory"> & { memory: string | null }
+        Omit<SavedReport, "memory" | "audit"> & {
+          memory: string | null;
+          sourceDays: string | null;
+        }
       >(
-        "SELECT id,day,savedAt,text,model,promptVersion,source,vote,memory FROM reports WHERE (?=0 OR vote='Useful') ORDER BY day DESC,savedAt DESC,rowid DESC LIMIT ?",
+        "SELECT id,day,savedAt,text,model,promptVersion,source,vote,memory,sourceDays FROM reports WHERE (?=0 OR vote='Useful') ORDER BY day DESC,savedAt DESC,rowid DESC LIMIT ?",
         Number(useful),
         limit,
       );
-      return rows.map(({ memory, ...row }) => {
+      return rows.map(({ memory, sourceDays, ...row }) => {
         const check = readMemory(memory);
-        return check ? { ...row, memory: check } : row;
+        const audit = readAudit(sourceDays);
+        return {
+          ...row,
+          ...(check && { memory: check }),
+          ...(audit && { audit }),
+        };
       });
     },
     async choice(id: string) {

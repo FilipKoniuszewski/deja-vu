@@ -574,3 +574,27 @@ export function selectSentences(
         0,
   };
 }
+
+// Return bounded decisions only. No rejected prose or evidence identifiers leave the verifier.
+export function sectionDecisions(
+  facts: Facts,
+  items: Sentence[],
+  kept: NonNullable<ReturnType<typeof selectSentences>>["kept"],
+) {
+  function status(...sections: Section[]) {
+    const drafted = items.filter((i) => sections.includes(i.section)).length;
+    const shown = sections.reduce((n, k) => n + (kept[k]?.length ?? 0), 0);
+    if (shown) return shown === drafted ? "verified" : "partial";
+    if (drafted) return "rejected";
+    return [...facts.values()].some(
+      (f) => f.section !== "background" && sections.includes(f.section),
+    )
+      ? "omitted"
+      : "unavailable";
+  }
+  return {
+    training: status("training"),
+    recovery: status("recovery", "day3", "day7"),
+    familiar: status("familiar"),
+  };
+}

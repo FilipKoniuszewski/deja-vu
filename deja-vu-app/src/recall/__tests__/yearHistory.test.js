@@ -245,7 +245,10 @@ test("a limited top-20 result can use an older sequence without changing the con
   expect(report.text).toContain("Today.\n\nSomething familiar");
   expect(report.text).toContain("swimming the day before");
   expect(report.text).toContain("cycling that day");
-  expect(await build(raw, [report.text])).toBe(draft);
+  expect(await build(raw, [report.text])).toEqual({
+    ...draft,
+    skipped: ["familiar"],
+  });
   expect(await build({ limited: true })).toBe(draft);
 });
 

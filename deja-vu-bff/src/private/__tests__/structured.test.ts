@@ -8,6 +8,7 @@ import {
   decisions,
   numberSentences,
   selectSentences,
+  sectionDecisions,
   numericCheck,
 } from "../structured";
 import { metrics, requestReport } from "../../openai";
@@ -447,4 +448,24 @@ test("independent sections keep one verified fact per group and a separate memor
     "training",
     "familiar",
   ]);
+});
+
+test("decisions distinguish unselected facts, missing evidence and rejected claims", () => {
+  const kept = { context: ["Today"], training: [], recovery: [], familiar: [] };
+  const result = sectionDecisions(
+    e,
+    [{ id: "s2", section: "recovery", text: "never store this" }],
+    kept,
+  );
+  expect(result).toEqual({
+    training: "omitted",
+    recovery: "rejected",
+    familiar: "unavailable",
+  });
+  expect(
+    sectionDecisions(e, [{ id: "s2", section: "day3", text: "Later" }], {
+      ...kept,
+      day3: ["Later"],
+    }).recovery,
+  ).toBe("verified");
 });

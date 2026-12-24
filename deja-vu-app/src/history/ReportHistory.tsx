@@ -1,3 +1,4 @@
+import { auditLines } from "./reportAudit";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AccessibilityInfo,
@@ -358,6 +359,18 @@ export function HistoryView({
             </Pressable>
             {expanded && (
               <>
+                {r.audit && (
+                  <View style={{ gap: 6 }}>
+                    <Text accessibilityRole="header" style={s.subtitle}>
+                      Section decisions
+                    </Text>
+                    {auditLines(r.audit).map((line) => (
+                      <Text key={line} style={s.hint}>
+                        {line}
+                      </Text>
+                    ))}
+                  </View>
+                )}
                 {r.memory && <MemoryCheckView check={r.memory} />}
                 <VoteRow vote={r.vote} choose={(v) => choose(r.id, v)} />
                 <View style={s.row}>

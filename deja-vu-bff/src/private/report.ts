@@ -65,6 +65,7 @@ export async function report(
         similarMornings: context.similarMornings,
         writer: result.writer,
         ...result.kept,
+        ...(result.trace && {trace: result.trace}),
         ...(result.search && { search: result.search }),
         ...(result.limited && { limited: true }),
         // A single eligible day needs no model selection. Resolve its date only on the phone.

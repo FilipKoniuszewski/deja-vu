@@ -1,0 +1,113 @@
+import { reportSections } from "../recall/reportSections";
+import type { ReportContextV2 } from "../recall/reportContextV2";
+import {
+  minimumRatedSessions,
+  minimumRatedDays,
+} from "../recall/trainingSummary";
+
+const sections = {
+  training: "Training",
+  recovery: "Recovery",
+  familiar: "Something familiar",
+} as const;
+const reasons = {
+  verified: "Verified",
+  partial: "Some sentences failed verification",
+  rejected: "Failed verification",
+  omitted: "Available but not selected",
+  unavailable: "No eligible evidence",
+  insufficient: "Too few rated workouts",
+  group: "No qualifying intensity group",
+  incomplete: "Incomplete feedback",
+};
+type Reason = keyof typeof reasons;
+type Key = keyof typeof sections;
+type Decision = {
+  reason: Reason;
+  local?: "added" | "replaced" | "repeat" | "timeout";
+};
+export type Audit = Record<Key, Decision>;
+const keys = Object.keys(sections) as Key[];
+const localLabels = {
+  added: "Added on this iPhone",
+  replaced: "Replaced on this iPhone",
+  repeat: "Recent repeat skipped",
+  timeout: "Local search incomplete",
+};
+function object(raw: unknown): Record<string, unknown> {
+  return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+}
+function valid(key: unknown, labels: object): key is string {
+  return typeof key === "string" && Object.hasOwn(labels, key);
+}
+export function auditReport(
+  raw: unknown,
+  context: ReportContextV2,
+  original: string,
+  final: string,
+  local?: { skipped?: Key[]; failed?: boolean },
+) {
+  const trace = object(object(raw).trace);
+  const before = reportSections(original).sections,
+    after = reportSections(final).sections;
+  const audit = {} as Audit;
+  for (const key of keys) {
+    const reason = trace[key];
+    if (!valid(reason, reasons)) return;
+    const decision: Decision = { reason: reason as Reason };
+    if (key === "training" && reason === "unavailable") {
+      const { ratedSessions, incompleteFeedbackRead } = context.coverage;
+      if (incompleteFeedbackRead) decision.reason = "incomplete";
+      else if (ratedSessions != null)
+        decision.reason =
+          ratedSessions < minimumRatedSessions ? "insufficient" : "group";
+    }
+    const a = before.find((s) => s.title === sections[key]),
+      b = after.find((s) => s.title === sections[key]);
+    if (b && (!a || a.body !== b.body || a.detail !== b.detail))
+      decision.local = a ? "replaced" : "added";
+    else if (local?.skipped?.includes(key)) decision.local = "repeat";
+    else if (local?.failed && key !== "recovery") decision.local = "timeout";
+    audit[key] = decision;
+  }
+  return audit;
+}
+export function readAudit(raw: string | null): Audit | undefined {
+  if (!raw) return;
+  try {
+    const saved = object(JSON.parse(raw)).audit;
+    if (!saved) return;
+    const audit = {} as Audit;
+    for (const key of keys) {
+      const { reason, local } = object(object(saved)[key]);
+      if (
+        !valid(reason, reasons) ||
+        (local !== undefined && !valid(local, localLabels))
+      )
+        return;
+      audit[key] = {
+        reason: reason as Reason,
+        ...(local ? { local: local as Decision["local"] } : {}),
+      };
+    }
+    return audit;
+  } catch {
+    return;
+  }
+}
+export function auditLines(audit: Audit) {
+  return keys.map((k) => {
+    const { reason, local } = audit[k];
+    const minimum =
+      reason === "insufficient" || reason === "group"
+        ? " (minimum " +
+          minimumRatedSessions +
+          " ratings across " +
+          minimumRatedDays +
+          " days in one intensity group)"
+        : "";
+    return [sections[k], reasons[reason] + minimum, local && localLabels[local]]
+      .filter(Boolean)
+      .join(" · ");
+  });
+}

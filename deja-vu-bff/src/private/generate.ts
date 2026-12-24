@@ -18,6 +18,7 @@ import {
   writePrompt,
   decisions,
   selectSentences,
+  sectionDecisions,
 } from "./structured";
 import type { evidence } from "./writer";
 
@@ -128,6 +129,9 @@ export async function generate(
     if (draft.limited ? selected.kept.context.length !== 1 : !selected.usable)
       return reject(judge, "empty-section");
     return {
+      trace: independent
+        ? sectionDecisions(facts, items, selected.kept)
+        : undefined,
       limited: draft.limited,
       search: draft.search,
       kept: selected.kept,

@@ -13,7 +13,11 @@ import {
 } from "./yearHistory";
 import type { Snapshot } from "./dailySnapshot";
 
-type Draft = { text: string; sources?: ReportSources };
+type Draft = {
+  text: string;
+  sources?: ReportSources;
+  skipped?: ("training" | "familiar")[];
+};
 export function enrich(
   draft: Draft,
   limited: boolean,
@@ -42,7 +46,18 @@ export function enrich(
     (!memory || repeated) && !direct
       ? yearMemory(year.memories, recent)
       : undefined;
-  if (!useBaseline && !alternative) return draft;
+  const skipped: NonNullable<Draft["skipped"]> = [];
+  if (!training && baseline && !useBaseline && past.training(baseline.body))
+    skipped.push("training");
+  if (
+    !direct &&
+    !alternative &&
+    year.memories.length &&
+    (!memory || (repeated && useBaseline))
+  )
+    skipped.push("familiar");
+  if (!useBaseline && !alternative)
+    return skipped.length ? { ...draft, skipped } : draft;
   const parts = [context];
   if (useBaseline) parts.push("Training\n" + baseline.body);
   else if (training) parts.push("Training\n" + training.body);
@@ -52,6 +67,7 @@ export function enrich(
   else if (memory && !repeated)
     parts.push("Something familiar\n" + memory.detail + "\n" + memory.body);
   return {
+    ...(skipped.length ? { skipped } : {}),
     text: parts.join("\n\n"),
     sources: useBaseline
       ? { ...draft.sources, Training: baseline.sources }

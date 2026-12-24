@@ -376,6 +376,7 @@ subjectAltName=IP:127.0.0.1
           loading: () => {},
           local: async (body, draft) => {
             expect(body).toHaveProperty("search");
+            expect(body).toMatchObject({ trace: { training: "verified", recovery: "verified", familiar: "partial" } });
             return draft;
           },
           recall: async (note, exchange) => {
