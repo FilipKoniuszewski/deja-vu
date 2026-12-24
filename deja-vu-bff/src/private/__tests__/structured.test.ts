@@ -216,7 +216,7 @@ test("a sparse report can use one matched day without claiming a pattern", () =>
 test("the selected training question determines which counts can support the answer", () => {
   const prompt = writePrompt(e);
   expect(JSON.parse(prompt.input).satisfaction.fact).toBe(
-    "4 of 8 rated hard workouts across 7 days were satisfying",
+    "4 of 8 rated hard workouts across 7 distinct matched dates were satisfying",
   );
   expect(prompt.format.schema).toMatchObject({
     properties: {
@@ -337,4 +337,18 @@ test("only a capable phone can request an explicit abstention, with no history o
     );
   expect(withSource("m1")).toBeNull();
   expect(withSource("none")?.source).toBeUndefined();
+});
+
+test("distinct rated dates cannot become a recent training window", () => {
+  const valid =
+    "On 7 distinct matched dates, 5 of 8 rated hard workouts felt harder than expected.";
+  const training = (text: string) =>
+    numericCheck({ id: "s1", section: "training", text }, e);
+  expect(training(valid)).toBe(true);
+  for (const window of ["past 7 days", "last 7 days", "previous 7 days"])
+    expect(
+      training(
+        valid.replace("On 7 distinct matched dates", "Over the " + window),
+      ),
+    ).toBe(false);
 });

@@ -112,7 +112,7 @@ export function evidence(c: Context) {
       t.intensity.toLowerCase() +
       " workouts across " +
       t.ratedDays +
-      " days";
+      " distinct matched dates";
     const caveat = t.coverage.reasons.includes("estimated")
       ? " (intensity partly estimated)"
       : "";

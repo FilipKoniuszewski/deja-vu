@@ -564,7 +564,7 @@ test("limited reports require a verified context and client support", async () =
         expect(await response.json()).toEqual({
           id: f.id,
           similarMornings: 8,
-          writer: { model: "gpt-6.2-sol", promptVersion: "C-focus-2" },
+          writer: { model: "gpt-6.2-sol", promptVersion: "C-focus-3" },
           limited: true,
           context: prose.context,
           training: [],
