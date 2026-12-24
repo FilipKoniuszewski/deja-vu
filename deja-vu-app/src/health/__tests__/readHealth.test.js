@@ -455,12 +455,14 @@ test("initial morning ranking and collapsed summaries never read individual work
     {
       id: "summary",
       start: +ride.startDate,
+      end: +ride.endDate,
       activity: "Cycling",
       label: "Cycling · 60 min",
     },
     {
       id: "summary-run",
       start: +session("summary-run", 10, 37).startDate,
+      end: +session("summary-run", 10, 37).endDate,
       activity: "Running",
       label: "Running · 60 min",
     },

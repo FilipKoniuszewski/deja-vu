@@ -96,6 +96,7 @@ export function loadGroups() {
               id: "fictional-" + i,
               label: "Cycling",
               start: date,
+              end: date + 3600000,
               activity: "Cycling",
             },
           ],

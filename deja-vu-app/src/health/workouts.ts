@@ -164,7 +164,7 @@ async function uniqueWorkouts(start: number, now: Date) {
 
 export type WorkoutSummaries = Map<
   number,
-  { id: string; label: string; activity: string; start: number }[]
+  { id: string; label: string; activity: string; start: number; end: number }[]
 >;
 
 // Read only enough metadata for collapsed cards, without querying HR or power.
@@ -188,6 +188,7 @@ export async function workoutSummaries(
       group.push({
         id: w.uuid,
         start: +w.startDate,
+        end: +w.endDate,
         activity,
         label: activity + " · " + Math.round(w.duration.quantity / 60) + " min",
       });

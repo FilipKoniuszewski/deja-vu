@@ -1,4 +1,5 @@
 import { releaseLabel } from "./releaseLabel";
+import { ReportCoverage } from "./ReportCoverage";
 import { ReportHistory } from "../history/ReportHistory";
 import { useState } from "react";
 import {
@@ -19,7 +20,11 @@ import { DataSources, type SourceDay } from "./DataSources";
 
 type Props = { day?: SourceDay; address?: string };
 type Page =
-  "Data sources" | "Mac connection" | "Railway connection" | "Report history";
+  | "Data sources"
+  | "Mac connection"
+  | "Railway connection"
+  | "Report history"
+  | "Report coverage";
 const date = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",
@@ -85,7 +90,9 @@ export function Settings({
             },
           ]}
         >
-          {title === "Report history" ? (
+          {title === "Report coverage" ? (
+            <Text style={{ fontSize: 22, color: c.easier }}>≡</Text>
+          ) : title === "Report history" ? (
             <Text style={{ fontSize: 24, color: c.easier }}>↺</Text>
           ) : (
             <Image
@@ -153,6 +160,7 @@ export function Settings({
             <View style={s.group}>
               <Text style={s.caption}>DAILY</Text>
               {row("Report history", "Local and AI reports")}
+              {row("Report coverage", "Check-ins, ratings and comparisons")}
             </View>
             {address && (
               <View style={s.group}>
@@ -165,6 +173,8 @@ export function Settings({
             )}
             <Text style={s.release}>{releaseLabel}</Text>
           </>
+        ) : page === "Report coverage" ? (
+          <ReportCoverage />
         ) : page === "Report history" ? (
           <ReportHistory />
         ) : page === "Data sources" ? (
