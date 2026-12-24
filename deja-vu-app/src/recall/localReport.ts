@@ -1,3 +1,4 @@
+import { personalPattern, loadResponse, type Observation } from "./patterns";
 import { shiftDay } from "../health/dayNavigation";
 import { historyDays } from "./compare";
 import { personalBaseline } from "./personalBaseline";
@@ -24,7 +25,9 @@ export function enrich(
   recent: string[],
   hint: Search,
   year: Year,
-  baseline?: Awaited<ReturnType<typeof personalBaseline>>,
+  baseline?: Observation,
+  response?: Observation,
+  yesterday?: Parameters<typeof yearMemory>[3],
 ): Draft {
   const { context, sections } = reportSections(draft.text);
   if (!limited && sections.some((s) => s.title === "Looking back"))
@@ -42,9 +45,12 @@ export function enrich(
     (direct ||
       (!past.training(baseline.body) &&
         (!training || past.training(training.body))));
+  const recovery = sections.find((s) => s.title === "Recovery");
+  const useResponse =
+    response && !recovery && !past.recovery("3 days later · " + response.body);
   const alternative =
     (!memory || repeated) && !direct
-      ? yearMemory(year.memories, recent)
+      ? yearMemory(year.memories, recent, year.rated, yesterday)
       : undefined;
   const skipped: NonNullable<Draft["skipped"]> = [];
   if (!training && baseline && !useBaseline && past.training(baseline.body))
@@ -56,22 +62,27 @@ export function enrich(
     (!memory || (repeated && useBaseline))
   )
     skipped.push("familiar");
-  if (!useBaseline && !alternative)
+  if (!useBaseline && !alternative && !useResponse)
     return skipped.length ? { ...draft, skipped } : draft;
   const parts = [context];
   if (useBaseline) parts.push("Training\n" + baseline.body);
   else if (training) parts.push("Training\n" + training.body);
-  const recovery = sections.find((s) => s.title === "Recovery");
-  if (recovery) parts.push("Recovery\n" + recovery.body);
+  if (useResponse) parts.push("Recovery\n3 days later · " + response.body);
+  else if (recovery) parts.push("Recovery\n" + recovery.body);
   if (alternative) parts.push(alternative);
   else if (memory && !repeated)
     parts.push("Something familiar\n" + memory.detail + "\n" + memory.body);
   return {
     ...(skipped.length ? { skipped } : {}),
     text: parts.join("\n\n"),
-    sources: useBaseline
-      ? { ...draft.sources, Training: baseline.sources }
-      : draft.sources,
+    sources:
+      useBaseline || useResponse
+        ? {
+            ...draft.sources,
+            ...(useBaseline && { Training: baseline.sources }),
+            ...(useResponse && { Recovery: response.sources }),
+          }
+        : draft.sources,
   };
 }
 
@@ -82,6 +93,7 @@ export async function localReport(
   note: string,
   signal: AbortSignal,
   recent: () => Promise<string[]>,
+  previous?: () => Promise<Parameters<typeof yearMemory>[3]>,
 ) {
   const {
     day: { date },
@@ -94,9 +106,37 @@ export async function localReport(
     note,
     search.scoresToday,
   );
-  if (!hint || signal.aborted) return draft;
+  if (signal.aborted) return draft;
+  const asksLoad =
+    /\bhrv\b/i.test(note) &&
+    /obciąż|load/i.test(note) &&
+    /(?:^|\s)(?:3|three|trzech|trzy)\s+(?:dni|days)/i.test(note);
+  if (!hint && !asksLoad) return draft;
   const limited = "limited" in raw && raw.limited === true;
   const history = await recent().catch(() => []);
+  const response =
+    asksLoad ||
+    (hint?.question === "experience" &&
+      (hint.sport !== "none" || hint.previous !== "none"))
+      ? loadResponse(date, snapshot.week, search.history ?? [], search.loads)
+      : undefined;
+  if (asksLoad && response) {
+    const { context, sections } = reportSections(draft.text);
+    if (!limited && sections.some((s) => s.title === "Looking back"))
+      return draft;
+    const parts = [context];
+    const training = sections.find((s) => s.title === "Training");
+    if (training) parts.push("Training\n" + training.body);
+    parts.push("Recovery\n3 days later · " + response.body);
+    const memory = sections.find((s) => s.title === "Something familiar");
+    if (memory)
+      parts.push("Something familiar\n" + memory.detail + "\n" + memory.body);
+    return {
+      text: parts.join("\n\n"),
+      sources: { ...draft.sources, Recovery: response.sources },
+    };
+  }
+  if (!hint) return draft;
   const year = await readYear(
     date,
     summaries,
@@ -104,18 +144,30 @@ export async function localReport(
     hint,
     signal,
   );
-  const baseline = await personalBaseline(year.rated, hint, async (ids) => {
-    if (signal.aborted) return [];
-    const { readLoadRecords } = await import("../health/workouts");
-    return readLoadRecords(
-      shiftDay(date, -historyDays),
-      date,
-      signal,
-      undefined,
-      ids,
-    );
-  }).catch(() => undefined);
+  const yesterday = await previous?.().catch(() => undefined);
+  const baseline =
+    personalPattern(snapshot.day, search.history ?? [], year, hint) ??
+    (await personalBaseline(year.rated, hint, async (ids) => {
+      if (signal.aborted) return [];
+      const { readLoadRecords } = await import("../health/workouts");
+      return readLoadRecords(
+        shiftDay(date, -historyDays),
+        date,
+        signal,
+        undefined,
+        ids,
+      );
+    }).catch(() => undefined));
   return signal.aborted
     ? draft
-    : enrich(draft, limited, history, hint, year, baseline);
+    : enrich(
+        draft,
+        limited,
+        history,
+        hint,
+        year,
+        baseline,
+        response,
+        yesterday,
+      );
 }

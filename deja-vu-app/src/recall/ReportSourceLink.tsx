@@ -103,27 +103,34 @@ export function ReportSourceLink({
               {groups.map((group) => {
                 const rows = sourceRows(group.days, group.horizon);
                 const count = group.days.length;
+                const mornings = group.metric === "following";
                 return (
                   <View style={{ gap: 10 }} key={sourceLabel(group)}>
                     <Text accessibilityRole="header" style={s.heading}>
                       {sourceLabel(group)}
                     </Text>
                     <Text style={s.note}>
-                      {recovery
-                        ? count + (count === 1 ? " pair" : " pairs")
-                        : count +
-                          (count === 1 ? " workout" : " workouts") +
-                          " across " +
-                          rows.length +
-                          (rows.length === 1 ? " day" : " days")}
+                      {mornings
+                        ? rows.length + " mornings"
+                        : recovery
+                          ? count + (count === 1 ? " pair" : " pairs")
+                          : count +
+                            (count === 1 ? " workout" : " workouts") +
+                            " across " +
+                            rows.length +
+                            (rows.length === 1 ? " day" : " days")}
                     </Text>
                     {rows.map((r) => (
                       <View key={r.day} style={s.card}>
                         {link(
                           r.date,
-                          recovery
-                            ? "Matched morning"
-                            : r.count +
+                          mornings
+                            ? "Morning check-in"
+                            : recovery
+                              ? group.metric === "load"
+                                ? "Morning after the week"
+                                : "Matched morning"
+                              : r.count +
                                 (r.count === 1
                                   ? " rated workout"
                                   : " rated workouts"),

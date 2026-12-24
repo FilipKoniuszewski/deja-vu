@@ -76,6 +76,7 @@ export async function searchMornings(
   ]);
   if (signal.aborted) throw new Error("Search cancelled");
   const result = compareMornings(day, history, { rates, scores });
+  let loads: Awaited<ReturnType<typeof readLoadRecords>> | undefined;
   async function refine(signal: AbortSignal, includeTraining = true) {
     if (signal.aborted) return null;
     const useSleep = comparableSleepingHR(day) !== null;
@@ -97,6 +98,7 @@ export async function searchMornings(
         : undefined,
     ]);
     if (signal.aborted || (!records && !sleepingRates?.size)) return null;
+    loads = records;
     if (sleepingRates?.size && day.sleeping != null)
       sleepingRates.set(day.date, day.sleeping);
     return compareMornings(day, history, {
@@ -112,6 +114,9 @@ export async function searchMornings(
     refine,
     rates,
     priorMornings,
+    get loads() {
+      return loads;
+    },
     scoresToday: scores.get(day.date),
   };
 }

@@ -1,3 +1,4 @@
+import { loadResponse, personalPattern } from "../patterns";
 import { test, expect } from "bun:test";
 import { shiftDay } from "../../health/dayNavigation";
 import { localDay } from "../../checkin/morning";
@@ -285,4 +286,175 @@ test("a dated local memory can accompany both useful sections without losing the
   expect(result.text).toContain(draft.text + "\n\nSomething familiar");
   expect(result.sources).toEqual(draft.sources);
   expect(enrich(result, false, [], hint, year)).toBe(result);
+});
+
+const reading = (i, hrv) => ({ date: day(i), hrv, partial: false, count: 1 });
+test("patterns count mornings with notes separately from scores and require yesterday's sport", async () => {
+  const summaries = new Map([[day(1), [session(1, "Swimming")]]]);
+  const dates = [3, 6, 9, 12, 15, 45];
+  for (const i of dates)
+    summaries.set(day(i + 1), [session(i + 1, "Swimming")]);
+  const entries = new Map(
+    dates.map((i) => [
+      localDay(new Date(day(i))),
+      {
+        status: "saved",
+        scores,
+        note: i === 12 ? "" : i === 15 ? "legs" : "Barki",
+        recordedAt: iso(day(i) + 8 * hour),
+        updatedAt: iso(day(i) + 8 * hour),
+      },
+    ]),
+  );
+  const h = { ...hint, terms: ["barki"] };
+  const year = await readYear(
+    ref,
+    summaries,
+    new Set(dates.map(day)),
+    h,
+    signal,
+    { readMorning: async (key) => entries.get(key) },
+  );
+  const p = personalPattern(reading(0, 55), [], year, h);
+  expect(p.body).toContain("3 of 4 morning notes");
+  expect(p.sources[0].days.length).toBe(4);
+  expect(
+    personalPattern(
+      reading(0, 55),
+      [],
+      { ...year, previousConfirmed: false },
+      h,
+    ),
+  ).toBeUndefined();
+  expect(
+    readSources(
+      JSON.stringify({ Training: p.sources }),
+      localDay(new Date(ref)),
+    ).Training,
+  ).toEqual(p.sources);
+});
+test("contrast requires prior readings at each date, and counts days separately from sessions", () => {
+  const history = Array.from({ length: 60 }, (_, i) =>
+    reading(i + 1, [4, 8, 12].includes(i + 1) ? 65 : 50),
+  );
+  const year = {
+    rated: [4, 8, 12, 12].map((i) => ({
+      ...session(i),
+      scores,
+      rating: { satisfaction: "Satisfied" },
+    })),
+  };
+  const report = personalPattern(reading(0, 65), history, year, hint);
+  expect(report.body).toContain("3 earlier mornings");
+  expect(report.body).toContain("4 of 4");
+  expect(
+    personalPattern(reading(0, 65), history.slice(0, 24), year, hint),
+  ).toBeUndefined();
+  expect(personalPattern(reading(0, 50), history, year, hint)).toBeUndefined();
+});
+test("same-weekday loads use disjoint windows and exact day-three HRV pairs", () => {
+  const week = { points: 100, complete: true, estimated: false };
+  const records = [8, 15, 22, 29].map((i, n) => ({
+    ...session(i),
+    points: [90, 100, 110, 111][n],
+    estimated: false,
+  }));
+  const history = [7, 14, 21, 28].flatMap((i) => [
+    reading(i, 50),
+    reading(i - 3, i === 7 ? 48 : 53),
+  ]);
+  const result = loadResponse(ref, week, history, records);
+  expect(result.body).toContain("2 of 3 paired");
+  expect(
+    readSources(
+      JSON.stringify({ Recovery: result.sources }),
+      localDay(new Date(ref)),
+    ).Recovery,
+  ).toEqual(result.sources);
+  expect(loadResponse(ref, week, history.slice(1), records)).toBeUndefined();
+  expect(
+    loadResponse(ref, { ...week, estimated: true }, history, records),
+  ).toBeUndefined();
+  expect(loadResponse(ref, week, history, records.slice(1))).toBeUndefined();
+  const report = enrich(
+    { text: "Today\n\nNo comparison" },
+    true,
+    [],
+    hint,
+    { memories: [] },
+    undefined,
+    result,
+  );
+  expect(report.text).toContain("Recovery\n3 days later · ");
+  expect(report.sources.Recovery).toEqual(result.sources);
+});
+test("yesterday's report and workout notes only enrich an independently selected day", () => {
+  const memory = {
+    date: day(1),
+    rank: 2,
+    body: "Both notes mention motivation.",
+    shared: ["motivation"],
+  };
+  const w = {
+    ...session(1),
+    topics: ["legs"],
+    rating: { difficulty: "As expected", satisfaction: "Satisfied" },
+  };
+  const yesterday = {
+    date: day(1),
+    text: "You mentioned motivation.",
+    savedAt: w.start - 1,
+  };
+  const report = yearMemory([memory], [], [w], yesterday);
+  expect(report).toContain("post-workout note");
+  expect(report).toContain("after yesterday’s report");
+  expect(
+    yearMemory([memory], [], [w], { ...yesterday, savedAt: w.start }),
+  ).not.toContain("yesterday");
+  expect(yearMemory([memory], [], [w, w], yesterday)).not.toContain(
+    "Satisfied",
+  );
+  expect(
+    yearMemory([{ ...memory, date: day(5) }], ["Today\n\n" + report]),
+  ).toBeUndefined();
+});
+
+test("an explicit load question selects day three but a generic recovery question does not", async () => {
+  const snapshot = {
+    day: { date: ref },
+    week: { points: 100, complete: true, estimated: false },
+    entry: {
+      summaries: new Map(),
+      search: {
+        scoresToday: scores,
+        loads: [8, 15, 22].map((i) => ({
+          ...session(i),
+          points: 100,
+          estimated: false,
+        })),
+        history: [7, 14, 21].flatMap((i) => [
+          reading(i, 50),
+          reading(i - 3, 53),
+        ]),
+      },
+    },
+  };
+  const draft = {
+    text: "Today\n\nTraining\nRated rides.\n\nRecovery\nNext day.",
+  };
+  const get = (note) =>
+    localReport(
+      snapshot,
+      { search: { ...hint, question: "recovery" } },
+      draft,
+      note,
+      signal,
+      async () => [],
+    );
+  expect(await get("What about my HRV?")).toBe(draft);
+  const result = await get("HRV po 3 dniach po podobnym obciążeniu?");
+  expect(result.text).toContain(
+    "Training\nRated rides.\n\nRecovery\n3 days later",
+  );
+  expect(result.sources.Recovery[0].metric).toBe("load");
 });

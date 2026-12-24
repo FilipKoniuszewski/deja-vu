@@ -1,3 +1,5 @@
+import { shiftDay } from "../health/dayNavigation";
+import { localDay } from "../checkin/morning";
 import { localReport } from "./localReport";
 import {
   historyStore,
@@ -133,8 +135,22 @@ export function useDailyAI(
           build: (consent) =>
             dailySnapshot(snapshot, consent, controller.signal),
           local: (raw, draft, note, signal) =>
-            localReport(snapshot, raw, draft, note, signal, async () =>
-              (await historyStore()).recent(snapshot.day.date),
+            localReport(
+              snapshot,
+              raw,
+              draft,
+              note,
+              signal,
+              async () => (await historyStore()).recent(snapshot.day.date),
+              async () => {
+                const date = shiftDay(snapshot.day.date, -1);
+                const saved = await (
+                  await historyStore()
+                ).latest(localDay(new Date(date)));
+                return saved
+                  ? { date, text: saved.text, savedAt: saved.savedAt }
+                  : undefined;
+              },
             ),
           recall:
             address && memoryEnabled
