@@ -1,3 +1,4 @@
+import { reportTrends } from "./reportTrends";
 import { readAudit, type Audit } from "./reportAudit";
 import { localDay } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
@@ -185,6 +186,21 @@ export async function openHistory(db: SQL) {
         localDay(new Date(reference)),
       );
       return rows.map((row) => row.text);
+    },
+    async trends() {
+      const rows = await db.getAllAsync<{
+        id: string;
+        day: string;
+        text: string;
+        sourceDays: string | null;
+      }>(
+        `SELECT id,day,text,sourceDays FROM reports
+       WHERE rowid IN (
+        SELECT (SELECT rowid FROM reports WHERE source='ai' AND day=d.day ORDER BY savedAt DESC,rowid DESC LIMIT 1)
+        FROM (SELECT DISTINCT day FROM reports WHERE source='ai' ORDER BY day DESC LIMIT 19) d
+       ) ORDER BY day DESC`,
+      );
+      return reportTrends(rows);
     },
     async list(useful = false, limit = 20): Promise<SavedReport[]> {
       const rows = await db.getAllAsync<

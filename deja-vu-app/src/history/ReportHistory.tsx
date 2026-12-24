@@ -1,3 +1,4 @@
+import { trendText, type Trends } from "./reportTrends";
 import { auditLines } from "./reportAudit";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
@@ -240,6 +241,7 @@ export function DailyVote({ id }: { id: string }) {
 }
 
 type Props = {
+  trends?: Trends;
   reports: SavedReport[];
   useful: boolean;
   filter: (useful: boolean) => void;
@@ -303,6 +305,7 @@ function MemoryCheckView({ check }: { check: MemoryCheck }) {
 }
 
 export function HistoryView({
+  trends,
   reports,
   useful,
   filter,
@@ -371,6 +374,14 @@ export function HistoryView({
                     ))}
                   </View>
                 )}
+                {trends?.id === r.id && (
+                  <View style={{ gap: 6 }}>
+                    <Text accessibilityRole="header" style={s.subtitle}>
+                      Recent reports
+                    </Text>
+                    <Text style={s.hint}>{trendText(trends)}</Text>
+                  </View>
+                )}
                 {r.memory && <MemoryCheckView check={r.memory} />}
                 <VoteRow vote={r.vote} choose={(v) => choose(r.id, v)} />
                 <View style={s.row}>
@@ -398,15 +409,24 @@ export function ReportHistory() {
   const [limit, setLimit] = useState(20);
   const rev = useRevision();
   const [data, setData] = useState<SavedReport[]>();
+  const [trends, setTrends] = useState<Trends>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let current = true;
     setFailed(false);
     historyStore()
-      .then((db) => db.list(useful, limit + 1))
-      .then((rows) => {
-        if (current) setData(rows);
+      .then((db) =>
+        Promise.all([
+          db.list(useful, limit + 1),
+          useful ? undefined : db.trends().catch(() => undefined),
+        ]),
+      )
+      .then(([rows, summary]) => {
+        if (current) {
+          setData(rows);
+          setTrends(summary);
+        }
       })
       .catch(() => {
         if (current) setFailed(true);
@@ -449,6 +469,7 @@ export function ReportHistory() {
   return (
     <HistoryView
       reports={data.slice(0, limit)}
+      trends={trends}
       useful={useful}
       filter={(value) => {
         if (value !== useful) {

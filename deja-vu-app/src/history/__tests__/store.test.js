@@ -236,3 +236,24 @@ test("section decisions survive feedback with their version and contain no disca
  expect(await history.list()).toEqual([]);
  }finally{db.close()}
 });
+
+test("report trends count the latest AI version per day, ignore votes and recompute after deletion",async()=>{
+ const db=new Database(":memory:");
+ try{
+ const history=await openHistory(adapter(db));
+ const context=noteTrialContext("twoSessions",true);
+ const training="Today\n\nTraining\nRated rides.";
+ const audit={training:{reason:"verified"},recovery:{reason:"rejected"},familiar:{reason:"unavailable"}};
+ await history.save({...report,text:training},context);
+ await history.save({...report,id:"newer",text:"Today\n\nRecovery\nPaired readings.",savedAt:5},context);
+ expect(await history.trends()).toBeUndefined();
+ await history.save({...report,id:"next",day:"2026-03-22",text:training,audit},context);
+ await history.rate("one","Useful");
+ await history.saveLocal({id:"local",day:"2026-03-23",text:training,savedAt:10},5);
+ expect(await history.trends()).toEqual({id:"next",days:2,training:1,recovery:1,memories:0,repeats:0,checked:1,filtered:1});
+ await history.remove("newer");
+ expect((await history.trends()).repeats).toBe(1);
+ await history.clear();
+ expect(await history.trends()).toBeUndefined();
+ }finally{db.close()}
+});
