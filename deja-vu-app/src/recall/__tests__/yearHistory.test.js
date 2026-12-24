@@ -269,3 +269,17 @@ test("two weeks of reports rotate distinct facts rather than relabelling the sam
   }
   expect(yearMemory(memories.slice(0, 2), reports.slice(0, 1))).toBeUndefined();
 });
+
+test("a dated local memory can accompany both useful sections without losing their links", () => {
+  const draft = {
+    text: "Today\n\nTraining\nRated rides.\n\nRecovery\nPaired readings.",
+    sources: { Training: [{ metric: "training", days: ["2026-03-01"] }] },
+  };
+  const year = {
+    memories: [{ date: day(4), rank: 2, body: "Shared sequence." }],
+  };
+  const result = enrich(draft, false, [], hint, year);
+  expect(result.text).toContain(draft.text + "\n\nSomething familiar");
+  expect(result.sources).toEqual(draft.sources);
+  expect(enrich(result, false, [], hint, year)).toBe(result);
+});

@@ -665,6 +665,7 @@ test("local search is opt-in, runs after validation and never expands the POST b
   const result = await run({ mode: "manual", local });
   expect(hits).toBe(1);
   expect(result.text).toContain("LOCAL_ONLY");
+  expect(calls.at(-1).init.headers["X-Report-Sections"]).toBe("1");
   expect(calls.at(-1).init.headers["X-Local-Search"]).toBe("1");
   expect(calls.at(-1).init.body).not.toContain("LOCAL_ONLY");
   expect(

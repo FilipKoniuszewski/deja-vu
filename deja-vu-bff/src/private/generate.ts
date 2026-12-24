@@ -45,12 +45,13 @@ export async function generate(
   signal: AbortSignal,
   allowLimited = false,
   search = false,
+  independent = false,
 ) {
   if (!provider.key.trim()) return { error: "unavailable" } as const;
   const current = () => !signal.aborted && store.accepts(token);
   if (!current()) return { error: "access" } as const;
   if (!focusOptions(facts).length) return { error: "rejected" } as const;
-  const writer = writePrompt(facts, allowLimited, search);
+  const writer = writePrompt(facts, allowLimited, search, independent);
   const hold = store.reserve(attempt, provider.limits, estimate(writer, model));
   if (typeof hold === "string") return { error: hold } as const;
   const deadline = AbortSignal.timeout(60000);
@@ -89,10 +90,12 @@ export async function generate(
     const first = await call(writer, model);
     const draft =
       first.text && current()
-        ? draftEvidence(first.text, facts, allowLimited, search)
+        ? draftEvidence(first.text, facts, allowLimited, search, independent)
         : null;
     const items = draft?.items;
-    const judge = draft ? verifyPrompt(draft.facts, draft.items) : null;
+    const judge = draft
+      ? verifyPrompt(draft.facts, draft.items, independent)
+      : null;
     const blocked = store.settle(
       hold.hash,
       first.row,

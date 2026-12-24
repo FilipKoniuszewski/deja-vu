@@ -37,9 +37,9 @@ export function enrich(
     baseline &&
     (direct ||
       (!past.training(baseline.body) &&
-        (limited || (training && past.training(training.body)))));
+        (!training || past.training(training.body))));
   const alternative =
-    (limited || repeated) && !direct && !useBaseline
+    (!memory || repeated) && !direct
       ? yearMemory(year.memories, recent)
       : undefined;
   if (!useBaseline && !alternative) return draft;

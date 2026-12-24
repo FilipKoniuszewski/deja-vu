@@ -294,26 +294,23 @@ subjectAltName=IP:127.0.0.1
                     text: JSON.stringify(
                       calls === 1
                         ? {
-                            focus: "difficulty",
+                            search: { sport: "none", previous: "none", metric: "energy", question: "experience", terms: [] },
                             familiarSource: "memory",
                             familiar: [
                               "On one earlier morning you described difficulty getting started after work.",
-                            ],
-                            context: ["You logged 6 h 5 min of sleep."],
-                            observation: [
-                              "You found 5 of 8 rated hard workouts across 7 days harder than expected.",
                               "You rode 900 km.",
                             ],
+                            context: ["You logged 6 h 5 min of sleep."],
+                            training: [{ id: "difficulty", text: "You found 5 of 8 rated hard workouts across 7 days harder than expected." }],
+                            recovery: [{ id: "rise", text: "Your HRV rose on 3 of 6 paired mornings after single-workout days." }],
                           }
                         : {
                             sentences: {
                               s1: { verdict: "supported", reason: "none" },
                               s2: { verdict: "supported", reason: "none" },
+                              s3: { verdict: "supported", reason: "none" },
                               s4: { verdict: "supported", reason: "none" },
-                              s3: {
-                                verdict: "contradicted",
-                                reason: "incorrect_number",
-                              },
+                              s5: { verdict: "contradicted", reason: "incorrect_number" },
                             },
                           },
                     ),
@@ -377,6 +374,10 @@ subjectAltName=IP:127.0.0.1
           signal: new AbortController().signal,
           current: () => true,
           loading: () => {},
+          local: async (body, draft) => {
+            expect(body).toHaveProperty("search");
+            return draft;
+          },
           recall: async (note, exchange) => {
             const row = () => ({ id: crypto.randomUUID(), revision: 1 });
             const candidate = row();
@@ -456,7 +457,7 @@ subjectAltName=IP:127.0.0.1
       expect(first?.text).toContain(
         "Training\nYou found 5 of 8 rated hard workouts",
       );
-      expect(first?.text).not.toContain("Recovery");
+      expect(first?.text).toContain("Recovery\nYour HRV rose");
       expect(first?.text).toContain(
         "Something familiar\nSun, 30 Mar 2025 · One experience\nOn one earlier morning",
       );

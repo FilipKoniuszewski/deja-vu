@@ -389,3 +389,62 @@ test("search is negotiated, constrained to today's words and isolated from verif
     "Injected",
   );
 });
+
+test("independent sections keep one verified fact per group and a separate memory", () => {
+  const sample = new Map(e);
+  sample.set("local.m1", {
+    section: "familiar",
+    candidate: "m1",
+    fact: "You went swimming.",
+  });
+  const body = {
+    context: ["You reported low energy."],
+    training: [
+      {
+        id: "difficulty",
+        text: "You rated the workouts harder than expected.",
+      },
+    ],
+    recovery: [{ id: "rise", text: "Your HRV rose." }],
+    familiarSource: "m1",
+    familiar: ["You went swimming."],
+  };
+  const read = (patch = {}) =>
+    draftEvidence(
+      JSON.stringify({ ...body, ...patch }),
+      sample,
+      true,
+      false,
+      true,
+    );
+  const result = read()!;
+  expect(result?.items.map((i) => i.section)).toEqual([
+    "context",
+    "training",
+    "recovery",
+    "familiar",
+  ]);
+  expect(result.facts.has("fall")).toBe(false);
+  expect(result.facts.has("satisfaction")).toBe(false);
+  const kept = selectSentences(
+    result.items,
+    { s1: ok, s2: bad, s3: ok, s4: ok },
+    result.facts,
+  )!.kept;
+  expect(kept.training).toEqual([]);
+  expect(kept.recovery).toHaveLength(1);
+  expect(kept.familiar).toHaveLength(1);
+  expect(read({ training: body.recovery })).toBeNull();
+  expect(read({ training: [...body.training, ...body.training] })).toBeNull();
+  expect(read({ familiarSource: "none" })).toBeNull();
+  expect(
+    read({ training: [], recovery: [], familiar: [], familiarSource: "none" })
+      ?.limited,
+  ).toBe(true);
+  expect(read({ training: [], recovery: [] })?.limited).toBe(false);
+  expect(read({ recovery: [] })?.items.map((i) => i.section)).toEqual([
+    "context",
+    "training",
+    "familiar",
+  ]);
+});

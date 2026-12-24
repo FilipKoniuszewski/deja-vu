@@ -40,6 +40,7 @@ export async function report(
       request.headers.get("X-Report-Format") === "focus-v2",
       request.headers.get("X-Local-Search") === "1" &&
         context.reference.note !== undefined,
+      request.headers.get("X-Report-Sections") === "1",
     );
     if (result.error) {
       switch (result.error) {

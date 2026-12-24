@@ -296,6 +296,7 @@ export function createReportSession(
         signal: controller.signal,
         headers: {
           "X-Report-Format": "focus-v2",
+          ...(local && { "X-Report-Sections": "1" }),
           ...(local && consent.notes && note ? { "X-Local-Search": "1" } : {}),
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,

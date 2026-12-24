@@ -74,20 +74,40 @@ export function focusOptions(facts: Facts) {
   return [...options];
 }
 
+function slot(facts: Facts, training: boolean) {
+  const ids = focusOptions(facts).filter((id) => {
+    const section = facts.get(id)?.section;
+    return training
+      ? section === "training"
+      : section === "recovery" || section === "day3" || section === "day7";
+  });
+  return {
+    type: "array",
+    maxItems: ids.length ? 1 : 0,
+    items: object({
+      id: { type: "string", enum: ids.length ? ids : ["none"] },
+      text: { type: "string" },
+    }),
+  };
+}
+
 export function writePrompt(
   facts: Facts,
   allowLimited = false,
   search = false,
+  independent = false,
 ): Prompt {
   const options = focusOptions(facts);
   if (allowLimited) options.push("limited");
   const choices = candidates(facts);
   return {
-    promptVersion: search
-      ? "C-search-1"
-      : allowLimited
-        ? "C-focus-3"
-        : "C-focus-1",
+    promptVersion: independent
+      ? "C-sections-2"
+      : search
+        ? "C-search-1"
+        : allowLimited
+          ? "C-focus-3"
+          : "C-focus-1",
     format: {
       type: "json_schema",
       name: "morning_report",
@@ -95,8 +115,9 @@ export function writePrompt(
       schema: object({
         context: { ...array, minItems: 1, maxItems: 1 },
         ...(search && { search: searchSchema }),
-        focus: { type: "string", enum: options },
-        observation: array,
+        ...(independent
+          ? { training: slot(facts, true), recovery: slot(facts, false) }
+          : { focus: { type: "string", enum: options }, observation: array }),
         ...(choices.length && {
           familiarSource: { type: "string", enum: ["none", ...choices] },
         }),
@@ -107,18 +128,36 @@ export function writePrompt(
       "Write a brief English report to an endurance athlete in the second person. Each array item is one self-contained sentence. No headings or internal labels.",
       ...(search ? [searchInstructions] : []),
       "Context: one sentence about this morning. Prefer the athlete's own experience and recent load. Do not speculate about why mornings matched.",
-      "Choose one focus by relevance to today's note and check-in. Prefer a directly relevant experience over a generic statistic. Never rank by the largest change or proportion. Prefer next-morning experience over distant follow-ups when equally relevant.",
-      ...(allowLimited
+      ...(independent
         ? [
-            "Identify the specific concern in the check-in before choosing evidence. Distinguish what already happened, what the athlete plans to do and what they intend to skip. Give priority to a comparable situation with a recorded experience. A shared sport alone is insufficient. A plan is not a completed workout.",
-            "For an explicit question, first check for the requested measure and timing. A directly relevant subgroup is an answer if you name it. For example, a question about feeling more rested the next morning can use restedMore after single-workout days. Do not substitute HRV for a feeling.",
-            "Aim for under 20 words of context. Leave out sleep and load unless directly relevant. Do not repeat the same finding in a memory.",
-            "If nothing directly addresses that concern, choose limited and return empty observation and familiar arrays. Use none for familiarSource when present. Write only the context sentence. The phone explains the gap. Do not invent missing data or fill space with HRV, unrelated workout ratings or distant follow-ups. When there is no specific concern, choose a useful supported fact if available.",
+            "Evaluate Training, Recovery and Familiar independently. Include each useful, well-supported section even when another is stronger. A relevant memory never replaces useful aggregates. Return [] for any section without a useful fact. All three may be empty.",
+            "Training and Recovery each take at most one {id,text} from their own available evidence. Write one standalone sentence per section. Prefer a question the athlete asked, then a concern or plan, then a useful comparison for similar mornings. Keep populations explicit. Avoid filler, cherry-picking extreme proportions and repeating the same finding.",
+            "Training describes rated experiences. Recovery may describe a different aspect such as how rested the athlete felt. Prefer next morning to distant horizons unless the question specifies timing. Distinguish plans, skipped activities and completed sessions.",
+            "Keep context under 25 words and centre it on the note. For an explicit question match its exact measure and timing. Never pass a broad sample off as sport-specific. Report harder than expected as a subjective rating, preserving the intensity qualifier.",
+            "Familiar has a stricter test. Start with [] and none. Only add one earlier day if its evidence shares a specific concern, situation or question with today. The shared link must be clear in the text. Similar sleep, HRV, a score or a sport alone never qualifies. A workout the athlete skips today does not match simply because they did it before. Never substitute an unrelated example. Preserve the recorded experience without generalizing or implying membership of either sample.",
           ]
-        : []),
-      "Training dates count distinct matched mornings, never a consecutive or recent period. Never borrow the previous week from context. For an aggregate focus, write one observation sentence using only that fact. For difficulty you may add a second standalone sentence using overlap. Satisfaction covers all rated sessions in the group. Never assume a planned sport, symptom or concern applied to the matched group. Do not claim a difference from usual without a baseline.",
+        : [
+            "Choose one focus by relevance to today's note and check-in. Prefer a directly relevant experience over a generic statistic. Never rank by the largest change or proportion. Prefer next-morning experience over distant follow-ups when equally relevant.",
+            ...(allowLimited
+              ? [
+                  "Identify the specific concern in the check-in before choosing evidence. Distinguish what already happened, what the athlete plans to do and what they intend to skip. Give priority to a comparable situation with a recorded experience. A shared sport alone is insufficient. A plan is not a completed workout.",
+                  "For an explicit question, first check for the requested measure and timing. A directly relevant subgroup is an answer if you name it. For example, a question about feeling more rested the next morning can use restedMore after single-workout days. Do not substitute HRV for a feeling.",
+                  "Aim for under 20 words of context. Leave out sleep and load unless directly relevant. Do not repeat the same finding in a memory.",
+                  "If nothing directly addresses that concern, choose limited and return empty observation and familiar arrays. Use none for familiarSource when present. Write only the context sentence. The phone explains the gap. Do not invent missing data or fill space with HRV, unrelated workout ratings or distant follow-ups. When there is no specific concern, choose a useful supported fact if available.",
+                ]
+              : []),
+          ]),
+      "Training dates count distinct matched mornings, never a consecutive or recent period. Never borrow the previous week from context. For an aggregate focus, write one observation sentence using only that fact. " +
+        (independent
+          ? ""
+          : "For difficulty you may add a second standalone sentence using overlap. ") +
+        "Satisfaction covers all rated sessions in the group. Never assume a planned sport, symptom or concern applied to the matched group. Do not claim a difference from usual without a baseline.",
       "Recovery describes the next morning. For day3 or day7 compare only that exact day to the matched morning. The app supplies the time label. Omit timing and use <Metric> was <higher/lower/unchanged> on <count> of <total> <group>. Lower soreness means less soreness.",
-      "For familiar focus return observation [] and describe one earlier day in familiar. Otherwise include a familiar day only if it illustrates the same concern. Use only familiar evidence for it. Link the attributed feeling to its recorded workout or next morning if available. Never generalize from it or imply it belongs to an aggregate.",
+      ...(independent
+        ? []
+        : [
+            "For familiar focus return observation [] and describe one earlier day in familiar. Otherwise include a familiar day only if it illustrates the same concern. Use only familiar evidence for it. Link the attributed feeling to its recorded workout or next morning if available. Never generalize from it or imply it belongs to an aggregate.",
+          ]),
       ...(choices.length
         ? [
             "Choose one familiarSource for every familiar sentence. Prefer memory for a directly relevant note, otherwise choose a concrete local experience. Never mix candidates or include internal labels. Use none exactly when familiar is empty. A featured session need not be the only workout.",
@@ -150,6 +189,82 @@ const focusedDraft = z
   })
   .strict();
 
+const slotDraft = z
+  .array(
+    z
+      .object({ id: z.string(), text: z.string().trim().min(1).max(500) })
+      .strict(),
+  )
+  .max(1);
+const independentDraft = focusedDraft
+  .omit({ focus: true, observation: true })
+  .extend({ training: slotDraft, recovery: slotDraft });
+
+function independentEvidence(text: string, facts: Facts, search: boolean) {
+  const schema = search
+    ? independentDraft.extend({ search: localSearch })
+    : independentDraft;
+  const result = schema.safeParse(parse(text));
+  if (!result.success) return null;
+  const data = result.data;
+  const { context, familiar, familiarSource: source } = data;
+  const choices = candidates(facts);
+  if (
+    choices.length
+      ? !source ||
+        (familiar.length ? !choices.includes(source) : source !== "none")
+      : source !== undefined
+  )
+    return null;
+  if (familiar.length && !focusOptions(facts).includes("familiar")) return null;
+  const training = data.training[0],
+    recovery = data.recovery[0];
+  if (training && facts.get(training.id)?.section !== "training") return null;
+  if (training?.id === "overlap") return null;
+  const horizon = recovery && facts.get(recovery.id)?.section;
+  if (
+    recovery &&
+    horizon !== "recovery" &&
+    horizon !== "day3" &&
+    horizon !== "day7"
+  )
+    return null;
+  const limited = !training && !recovery && !familiar.length;
+  const items = parseSentences(
+    {
+      context,
+      training: training ? [training.text] : [],
+      recovery: [],
+      ...(horizon && recovery && { [horizon]: [recovery.text] }),
+      familiar,
+    },
+    limited,
+  );
+  if (!items) return null;
+  const selected = new Map(
+    [...facts].filter(
+      ([id, f]) =>
+        f.section === "context" ||
+        id === training?.id ||
+        id === recovery?.id ||
+        (familiar.length && f.section === "familiar" && f.candidate === source),
+    ),
+  );
+  return {
+    items,
+    limited,
+    facts: selected,
+    source: familiar.length ? source : undefined,
+    search:
+      "search" in data
+        ? groundedSearch(
+            localSearch.parse(data.search),
+            facts.get("currentNote")?.note,
+          )
+        : undefined,
+  };
+}
+
 // Route the chosen fact to the existing phone section. Neither the verifier
 // nor the numeric guard can borrow evidence from a different observation.
 export function draftEvidence(
@@ -157,7 +272,9 @@ export function draftEvidence(
   facts: Facts,
   allowLimited = false,
   search = false,
+  independent = false,
 ) {
+  if (independent) return independentEvidence(text, facts, search);
   const choices = candidates(facts);
   const schema = search
     ? focusedDraft.extend({ search: localSearch })
@@ -275,13 +392,17 @@ const decision = z
   .refine((v) => (v.verdict === "supported") === (v.reason === "none"));
 export type Decision = z.infer<typeof decision>;
 
-export function verifyPrompt(facts: Facts, items: Sentence[]): Prompt {
+export function verifyPrompt(
+  facts: Facts,
+  items: Sentence[],
+  independent = false,
+): Prompt {
   const fields = object({
     verdict: { type: "string", enum: verdicts },
     reason: { type: "string", enum: reasons },
   });
   return {
-    promptVersion: "verify-sections-3",
+    promptVersion: independent ? "verify-sections-4" : "verify-sections-3",
     format: {
       type: "json_schema",
       name: "sentence_verification",
@@ -297,6 +418,11 @@ export function verifyPrompt(facts: Facts, items: Sentence[]): Prompt {
       "Return supported with reason none only when every claim is grounded and stands alone. Accept paraphrases and equivalent units. Notes may express subjective feelings, including recovery, with attribution. A claim that HRV proves recovery is unsupported.",
       "Training counts cover distinct historical dates. Reject claims about the last week or any recent time window. A workout feeling harder than expected does not establish its intensity.",
       "Familiar must describe one earlier day. Use only its familiar facts and keep separate sessions distinct. It cannot change any group count.",
+      ...(independent
+        ? [
+            "Additionally check the relevance of the familiar day against the current note. Mark all familiar sentences insufficient_evidence with reason unsupported_claim if the day has no specific connection to the stated concern or question beyond a shared measurement, generic sport or skipped activity. Do not use current context as proof of past events.",
+          ]
+        : []),
       "Recovery means the next morning. For day3 or day7 check only that exact horizon relative to its own matched mornings. The app adds the time label. Reject claims of continuous change or overlapping populations without evidence.",
       "Check numbers, qualifiers, direction, time, group, denominator, workout attribution and overlap. Later edits cannot establish missing morning entries. A withheld comparison cannot establish absent readings. Missing workouts cannot prove rest.",
       "Use contradicted for conflicts. Use insufficient_evidence for unsupported claims, advice, diagnoses, predictions, causation or dependence on a different sentence. Give a specific non-none reason for either.",
