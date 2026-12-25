@@ -523,3 +523,42 @@ test("an unrelated day cannot leave an orphan workout behind", () => {
   expect(result.kept.familiar).toEqual([]);
   expect(result.usable).toBe(false);
 });
+
+test("the verifier sees only the chosen day across local and recalled candidates", () => {
+  const sample = new Map([...e].filter(([, f]) => f.section !== "familiar"));
+  const ids = ["m1", "m2", "memory"];
+  for (const candidate of ids) {
+    sample.set(candidate, {
+      section: "familiar",
+      candidate,
+      fact: "Earlier morning",
+      note: "note-" + candidate,
+    });
+    sample.set(candidate + ".workout", {
+      section: "familiar",
+      candidate,
+      fact: "session-" + candidate,
+    });
+  }
+  for (const source of ids) {
+    const draft = draftEvidence(
+      JSON.stringify({
+        context: ["Today."],
+        training: [],
+        recovery: [],
+        familiarSource: source,
+        familiar: ["A previous ride."],
+      }),
+      sample,
+      true,
+      false,
+      true,
+    );
+    expect(draft).not.toBeNull();
+    const input = verifyPrompt(draft!.facts, draft!.items, true).input;
+    for (const id of ids) {
+      expect(input.includes("note-" + id)).toBe(id === source);
+      expect(input.includes("session-" + id)).toBe(id === source);
+    }
+  }
+});

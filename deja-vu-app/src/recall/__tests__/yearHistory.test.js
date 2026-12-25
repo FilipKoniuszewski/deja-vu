@@ -544,3 +544,37 @@ test("rating availability never selects an earlier day or turns one rating into 
     "Satisfied",
   );
 });
+
+test("local memory matrix covers bilingual topics, negation, missing ratings and weak overlaps", async () => {
+  const cases = [
+    ["Stres przed startem", "Race stress", "stress"],
+    ["Tired legs today", "Ciężkie nogi", "legs"],
+    ["Bez bólu kolana", "Knees feel sore", "knees"],
+    ["Boli mnie bark", "Stiff shoulders", "shoulders"],
+    ["A ride after work", "Easy ride", null],
+    ["Dziś rower", "Dziś rower", null],
+    ["Legs feel heavy", "My shoulders feel fine", null],
+    ["Knees", "", null],
+  ];
+  for (const [current, earlier, topic] of cases) {
+    const h = searchHints(
+      { ...hint, terms: [], sport: "none", previous: "none" },
+      current,
+      scores,
+    );
+    const morning = await reads(8).readMorning();
+    const year = await readYear(ref, new Map(), new Set([day(8)]), h, signal, {
+      readMorning: async () => ({ ...morning, note: earlier }),
+      readFeedback: async () => {
+        throw Error("No workout to rate");
+      },
+    });
+    const text = yearMemory(year.memories, [], year.rated);
+    if (!topic) expect(text).toBeUndefined();
+    else {
+      expect(text).toContain("Both morning notes mention " + topic + ".");
+      expect(text).not.toMatch(/you rated|pain|sore knees|session/i);
+      expect(text).toContain("Both mornings had low energy.");
+    }
+  }
+});
