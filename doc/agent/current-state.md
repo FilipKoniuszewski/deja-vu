@@ -23,6 +23,13 @@
 | **v7.4** | Optional 3- and 7-day comparisons with separate pair counts. | Implemented · compact layout checked in Storybook |
 | **v7.5** | Automatic refinement before report generation. | Implemented · measure on iPhone |
 
+## December 25 · Training topics and HRV questions
+
+- Railway and Stable OTA were released from `defabab` (update `01a2af5f`, group `5ada2ad9`). The phone displayed `01a2af5` after relaunch. Multiple releases share this prefix.
+- The previous five days of saved comparison codes guide paired HR alternatives. XCUITest confirmed the new coverage path. Replay excludes notes and AI, so it cannot validate language interpretation.
+- For an explicit HRV question about similar load the writer can send `loadHrv3` or `loadHrv7` through the existing search field. Local records determine eligibility and values. Both runs of 12 fictional Polish and English prompts selected the expected horizon or abstained. A live note through the complete pipeline on iPhone remains unverified.
+- 461 app tests, 103 backend tests and both typechecks passed.
+
 ## December 25 · Deja Vu and local comparisons
 
 - Stable native runtime `047cd22` preserves the bundle identifier and changes the display name to Deja Vu. OTA `60c7bec` (update `01a2af4`, group `04906943`) adds local workout profiles, paired effort ratings and consecutive-day comparisons. No new HealthKit authorization or external data fields.

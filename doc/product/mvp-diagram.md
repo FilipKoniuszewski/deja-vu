@@ -627,6 +627,9 @@ flowchart TD
     Verify -->|Accepted response| Guard["Check request, dates, consent and freshness"]
     Guard --> Split["Restore local dates and expand zero harder counts from ratings"]
     Split --> Choice["Compare local evidence against the draft and recent observations"]
+    History["Saved sport and selected comparison from the previous five local days"] --> Choice
+    Choice -->|Explicit load and HRV question| Response["Use the requested day 3 or 7 and check paired readings locally"]
+    Response --> Enrich
     Sessions["Workout summaries, paired outputs and eligible feedback"] --> Choice
     Choice --> Joint["Compare HR and ratings on the same eligible workout pairs"]
     Choice --> Sequence["Compare changes in energy across disjoint sequences"]
@@ -688,7 +691,7 @@ flowchart TD
   Day --> Earlier[Match on earlier sleep and HRV only]
   Earlier --> Pool[Keep only workouts completed before that date]
   Pool --> Compare[Compare earlier sessions and check the preceding five days]
-  Compare --> Totals[Show aggregate coverage, repeated topics and skipped duplicates]
+  Compare --> Totals[Show aggregate coverage, paired HR alternatives, repeated topics and skipped duplicates]
 ```
 
 [Replay](../../deja-vu-app/src/settings/replay.ts) keeps counters in memory. It does not create reports or upload the history. [Fictional tests](../../deja-vu-app/src/settings/__tests__/replay.test.js) cover missing days, local dates across daylight saving, late sessions, cancellation and topic repetition.
