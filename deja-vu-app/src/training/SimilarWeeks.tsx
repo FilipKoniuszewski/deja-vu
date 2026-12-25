@@ -15,7 +15,12 @@ import { loadBefore, type DailyLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
 import { workoutDuration } from "../health/formatWorkout";
 import { similarWeeks, type Weeks, type Week } from "./match";
-import { weekContext, type Index } from "./readTraining";
+import {
+  longestRun,
+  weekProfile,
+  weekContext,
+  type Index,
+} from "./readTraining";
 import { Sheet, date, s, useRead } from "./shared";
 
 const dayLetter = new Intl.DateTimeFormat("en-GB", { weekday: "narrow" });
@@ -185,6 +190,7 @@ function Recovery({ week }: { week: Week }) {
   const changes = (
     [
       ["HRV", values.hrv, " ms"],
+      ["Resting HR", values.resting, " bpm"],
       ["Energy", values.energy, " pts"],
     ] as const
   ).flatMap(([label, { pairs, delta }, unit]) => {
@@ -218,18 +224,23 @@ function HistoricalLoad({ week }: { week: Week }) {
         if (records.length !== ids.size || signal.aborted) return null;
         const { week: total } = loadBefore(end, records);
         if (!total.complete || total.points === null) return null;
+        const profile = weekProfile(records);
         return (
           Math.round(total.points) +
           " pts" +
-          (total.estimated ? " (estimated)" : "")
+          (total.estimated ? " (estimated)" : "") +
+          (profile ? "\n" + profile : "")
         );
       },
       [week],
     ),
   );
+  const run = longestRun(week);
   return (
     <Text style={s.note}>
-      {week.count} workouts · {week.active} days{load ? " · " + load : ""}
+      {week.count} workouts · {week.active} days
+      {run > 1 ? " · " + run + " consecutive" : ""}
+      {load ? " · " + load : ""}
     </Text>
   );
 }

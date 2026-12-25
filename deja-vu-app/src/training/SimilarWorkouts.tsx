@@ -229,7 +229,9 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
   const energy = context?.before?.energy;
   const nextEnergy = context?.after?.energy;
   const change = hrv && nextHrv ? sign(nextHrv - hrv) + "\u00a0ms" : null;
-  const after = !!(nextHrv || nextEnergy);
+  const resting = context?.before?.resting,
+    nextResting = context?.after?.resting;
+  const after = !!(nextHrv || nextEnergy || (resting && nextResting));
   const felt = context?.feedback && rating(context.feedback);
   const details = measures(item);
   return (
@@ -281,7 +283,7 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
         </StoryStep>
         {after && (
           <StoryStep
-            label="Next morning"
+            label={resting && nextResting ? "Following day" : "Next morning"}
             color={c.fitness}
             detail={displayDate(shiftDay(item.start, 1))}
             last
@@ -289,6 +291,11 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
             {!!nextHrv && (
               <Text style={styles.body}>
                 {hrv ? "HRV " + hrv + " → " + nextHrv : "HRV " + nextHrv} ms
+              </Text>
+            )}
+            {!!resting && !!nextResting && (
+              <Text style={styles.body}>
+                Daily resting HR {resting} → {nextResting} bpm
               </Text>
             )}
             {!!nextEnergy && (

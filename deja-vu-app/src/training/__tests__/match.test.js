@@ -1,7 +1,12 @@
 import { test, expect, mock } from "bun:test";
 import { shiftDay } from "../../health/dayNavigation";
 import { basis, pace, similarWeeks } from "../match";
-import { matchingWorkouts, weekChange } from "../readTraining";
+import {
+  longestRun,
+  weekProfile,
+  matchingWorkouts,
+  weekChange,
+} from "../readTraining";
 
 const date = +new Date(2026, 2, 30);
 function run(offset, changes = {}) {
@@ -204,3 +209,35 @@ for (const [activity, key, a, b] of [
     },
   );
 }
+
+test("weekly zone shares weight observed time and keep sport totals separate", () => {
+  const ride = { activity: "Cycling", points: 50, zones: [0, 0, 60000, 0, 0] };
+  const swim = {
+    activity: "Swimming",
+    points: 20,
+    zones: [0, 0, 0, 20000, 0],
+    estimated: true,
+  };
+  expect(weekProfile([ride, ride, swim])).toBe(
+    "Cycling 100 pts · Swimming 20 pts · Z4–5 · 14% of recorded HR time (estimated)",
+  );
+  expect(weekProfile([ride])).toBe("Z4–5 · 0% of recorded HR time");
+  for (const zones of [null, [0, 0, 0, 0, 0], [1, 2], [-1, 0, 0, 0, 3]])
+    expect(weekProfile([ride, { ...swim, zones }])).toBe("");
+});
+test("multiple workouts on a day do not extend a sequence across a gap", () => {
+  const { current } = similarWeeks(
+    date,
+    [-7, -6, -6, -4, -3, -2].map((n) => run(n)),
+  );
+  expect(longestRun(current)).toBe(3);
+});
+test("daily resting HR coverage is independent from overnight HRV", () => {
+  const days = Array.from({ length: 14 }, (_, i) => ({
+    resting: i < 7 ? 55 : i < 10 ? 51 : null,
+    hrv: null,
+  }));
+  expect(weekChange(days, "resting")).toEqual({ pairs: 3, delta: -4 });
+  days[7].resting = null;
+  expect(weekChange(days, "resting")).toEqual({ pairs: 2, delta: null });
+});

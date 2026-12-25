@@ -58,6 +58,7 @@ async function mornings(start: number, count: number, signal: AbortSignal) {
       );
       return {
         hrv: night && !night.partial && positive(night.hrv) ? night.hrv : null,
+        resting: night && positive(night.resting) ? night.resting : null,
         energy: eligibleMorning(entry, date, end) ? entry.scores.energy : null,
       };
     }),
@@ -103,6 +104,56 @@ export async function weekContext(week: Week, signal: AbortSignal) {
   const values = await mornings(week.start, 14, signal);
   return {
     hrv: weekChange(values, "hrv"),
+    resting: weekChange(values, "resting"),
     energy: weekChange(values, "energy"),
   };
+}
+
+// Summarize the observed time only. Never extrapolate missing HR samples.
+export function weekProfile(
+  records: {
+    activity: string;
+    points: number | null;
+    zones?: number[];
+    estimated?: boolean;
+  }[],
+) {
+  const sports = new Map<string, number>();
+  let total = 0,
+    high = 0;
+  for (const w of records) {
+    if (
+      !positive(w.points) ||
+      w.zones?.length !== 5 ||
+      w.zones.some((v) => !Number.isFinite(v) || v < 0)
+    )
+      return "";
+    const time = w.zones.reduce((sum, v) => sum + v, 0);
+    if (!time) return "";
+    total += time;
+    high += w.zones[3] + w.zones[4];
+    sports.set(w.activity, (sports.get(w.activity) ?? 0) + w.points);
+  }
+  if (!total) return "";
+  const split =
+    sports.size > 1
+      ? [...sports]
+          .sort((a, b) => b[1] - a[1])
+          .map(([sport, n]) => sport + " " + Math.round(n) + " pts")
+      : [];
+  return (
+    [
+      ...split,
+      "Z4–5 · " + Math.round((high / total) * 100) + "% of recorded HR time",
+    ].join(" · ") + (records.some((w) => w.estimated) ? " (estimated)" : "")
+  );
+}
+export function longestRun(week: Week) {
+  let current = 0,
+    best = 0;
+  for (const d of week.days) {
+    current = d.sessions.length ? current + 1 : 0;
+    best = Math.max(best, current);
+  }
+  return best;
 }

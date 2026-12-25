@@ -146,7 +146,7 @@ export async function measuredTraining(
       second = median(heart.map((r) => r.b));
     if (Math.abs(first - second) >= 3) {
       const count = heart.length === n ? "all " + n : heart.length + " of " + n;
-      hr = ` In ${count} pairs at similar ${metric}, median heart rate across workout averages was ${first} vs ${second} bpm.`;
+      hr = ` In ${count} pairs at similar average ${metric}, median heart rate across workout averages was ${first} vs ${second} bpm.`;
     }
   }
   if (!hr && heart.length >= 3) explain?.("smallHeart");
