@@ -234,7 +234,7 @@ function measured(activity = "Cycling") {
       controller.signal,
       explain,
     );
-  return { get, records, calls, index, controller, draft, summaries };
+  return { get, records, calls, index, controller, draft, summaries, snapshot };
 }
 
 test("pair once per date before reading power and compare HR only at similar output", async () => {
@@ -344,4 +344,94 @@ test("selection explains lost pairs without changing the report or disclosing va
     ["direct", undefined],
     ["sparse", undefined],
   ]);
+});
+
+function ratedRides() {
+  const data = measured();
+  const sessions = data.records.slice(0, 3).map((w, i) => ({
+    ...w,
+    date: day(i + 1),
+    rating: { difficulty: "As expected", satisfaction: "Satisfied" },
+  }));
+  data.snapshot.entry.training = { observation: { name: "Easy", sessions } };
+  const line =
+    "You rated all 3 easy workouts across 3 distinct matched mornings as satisfying.";
+  data.draft.text =
+    "Today\n\nTraining\n" + line + "\n\nRecovery\nPaired readings.";
+  data.draft.sources = {
+    Training: [
+      {
+        metric: "training",
+        days: sessions.map((w) => localDay(new Date(w.date))).sort(),
+      },
+    ],
+  };
+  return { ...data, line, sessions };
+}
+
+test("fresh satisfaction no longer blocks comparisons and both samples keep their own sources", async () => {
+  const { get, line, draft } = ratedRides();
+  const checks = [];
+  const report = await get("experience", [], (code) => checks.push(code));
+  expect(report.text).toContain("200 W vs 195 W");
+  expect(report.text).toContain(line);
+  expect(report.text).toContain("Recovery\nPaired readings.");
+  expect(checks).toContain("combined");
+  expect(report.sources.Training.map((g) => g.days.length)).toEqual([4, 4, 3]);
+  expect(
+    readSources(JSON.stringify(report.sources), localDay(new Date(ref))),
+  ).toEqual(report.sources);
+  const next = await get("experience", [report.text]);
+  expect(next.text).not.toContain("200 W");
+  expect((await get("experience", [draft.text])).text).not.toContain(line);
+});
+
+test("missing power keeps useful ratings and an explicit rating question still takes precedence", async () => {
+  const { get, calls, records, draft } = ratedRides();
+  expect((await get("satisfaction")).text).toContain("3 easy rides");
+  expect(calls).toHaveLength(0);
+  records.forEach((w) => (w.watts = null));
+  expect(await get()).toEqual(draft);
+  expect(calls.length).toBeGreaterThan(0);
+});
+
+test("measurements never inherit ratings for a different sport", async () => {
+  const { get, line, sessions } = ratedRides();
+  sessions[1].activity = "Swimming";
+  const result = await get();
+  expect(result.text).toContain("200 W");
+  expect(result.text).not.toContain(line);
+  expect(result.sources.Training).toHaveLength(2);
+});
+
+test("repeat checks recognize both parts independently, and an unavailable index preserves ratings", async () => {
+  const { draft, get, line, snapshot } = ratedRides();
+  const report = await get();
+  expect(report.text).toContain("\nRatings · " + line);
+  const { recentObservations } = await import("../yearHistory");
+  const history = recentObservations([report.text]);
+  expect(history.training(line)).toBe(true);
+  expect(
+    history.training(
+      report.text.split("Training\n")[1].split("\nRatings · ")[0],
+    ),
+  ).toBe(true);
+  expect(await withRecordedTraining(snapshot, draft, false, [], hint)).toEqual(
+    draft,
+  );
+});
+
+test("a larger rated sample survives if the combined text would be too long", async () => {
+  const { draft, get, sessions } = ratedRides();
+  sessions.push(...[4, 5].map((i) => ({ ...sessions[0], date: day(i) })));
+  draft.sources.Training[0].days = sessions
+    .map((w) => localDay(new Date(w.date)))
+    .sort();
+  draft.text =
+    "Today\n\nTraining\nYou rated five rides. " + "Extra detail. ".repeat(12);
+  const checks = [];
+  expect(await get("experience", [], (code) => checks.push(code))).toBe(draft);
+  expect(checks).toContain("power");
+  expect(checks).toContain("larger");
+  expect(checks).not.toContain("measured");
 });

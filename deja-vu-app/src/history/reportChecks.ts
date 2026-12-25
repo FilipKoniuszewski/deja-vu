@@ -13,6 +13,8 @@ const labels = {
   hint: "No usable search hint for the note",
   legacy: "Kept the combined history section",
   baseline: "Kept a specific historical comparison",
+  combined: "Included ratings for the same sport with separate source dates",
+  larger: "Kept the larger rating sample to keep Training short",
   priority: "Kept the existing ratings instead of comparing measurements",
   direct: "Prioritized the question about ratings",
   sparse: "Too few ratings for this sport or no rated section",
@@ -32,7 +34,8 @@ const labels = {
   repeat: "Skipped a recently shown duration or sequence",
   index: "Workout measurements unavailable",
   unsupported: "No power or pace comparison for this sport",
-  pairs: "Pairs by sport, available setting and duration within 10% (minimum 3)",
+  pairs:
+    "Pairs by sport, available setting and duration within 10% (minimum 3)",
   power: "Pairs with power on both rides (minimum 3)",
   pace: "Pairs with pace on both workouts (minimum 3)",
   effort: "Pairs within 5% of each other in power or pace",

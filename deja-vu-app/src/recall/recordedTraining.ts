@@ -1,3 +1,4 @@
+import type { Observation } from "./patterns";
 import type { Explain } from "../history/reportChecks";
 import { measuredTraining } from "./measuredTraining";
 import type { Index } from "../training/readTraining";
@@ -318,8 +319,9 @@ export async function withRecordedTraining(
     return keep("legacy");
   const training = sections.find((s) => s.title === "Training");
   const past = recentObservations(recent);
-  if (training && draft.sources?.Training?.some((s) => s.metric !== "training"))
-    return keep("baseline");
+  const specific =
+    training && draft.sources?.Training?.some((s) => s.metric !== "training");
+  const repeated = !!training && past.training(training.body);
   const observation = snapshot.entry.training?.observation;
   const ratings = observation?.sessions;
   const mixed =
@@ -331,7 +333,7 @@ export async function withRecordedTraining(
     (hint.question === "difficulty" || hint.question === "satisfaction");
   function fallback() {
     explain?.(training ? "kept" : "empty");
-    if (!training || !mixed || !observation) return draft;
+    if (!training || specific || !mixed || !observation) return draft;
     const scope =
       new Set(observation.sessions.map((s) => s.activity)).size > 1
         ? "These ratings cover multiple sports."
@@ -344,22 +346,15 @@ export async function withRecordedTraining(
       ),
     };
   }
-  let choice;
-  let measuredChosen = false;
+  let choice: Observation | undefined;
   if (direct) {
+    if (specific) return keep("baseline");
     explain?.("direct");
     if (!observation || !training) return keep("sparse");
     if (hint.sport === "none") return keep("sport");
     choice = sportRatings(observation, hint);
     explain?.(choice ? "ratings" : "sparse");
   } else {
-    const zeroDifficulty =
-      training &&
-      ratings?.length &&
-      ratings.every((w) => w.rating.difficulty !== "Harder than expected") &&
-      /felt (as|easier than) expected/.test(training.body);
-    if (training && !mixed && !past.training(training.body) && !zeroDifficulty)
-      return keep("priority");
     const pool = trainingPool(
       day.date,
       result.matches,
@@ -377,46 +372,74 @@ export async function withRecordedTraining(
             ? "swimming"
             : "strength",
     );
-    choice = durationComparison(pool, explain);
-    if (index && signal && choice?.sources[0].metric !== "sequence") {
-      const measured = await measuredTraining(
-        pool,
-        index,
-        signal,
-        explain,
-      ).catch(() => {
-        explain?.("index");
-        return undefined;
-      });
-      if (signal.aborted) return draft;
-      if (measured && !past.training(measured.body)) {
-        choice = measured;
-        measuredChosen = true;
-      } else if (measured) explain?.("recent");
-    } else if (choice?.sources[0].metric !== "sequence") explain?.("index");
+    const duration = durationComparison(pool, explain);
+    const sequence = duration?.sources[0].metric === "sequence";
+    const measured =
+      index && signal
+        ? await measuredTraining(pool, index, signal, explain).catch(() => {
+            explain?.("index");
+            return undefined;
+          })
+        : undefined;
+    if (!index || !signal) explain?.("index");
+    if (signal?.aborted) return draft;
+
+    // Evaluate both before choosing. A specific question or sequence is
+    // stronger context than a generic match. Keep ratings as a fallback.
+    const freshDuration = duration && !past.training(duration.body);
+    const freshMeasurement = measured && !past.training(measured.body);
+    if (duration && !freshDuration) explain?.("repeat");
+    if (measured && !freshMeasurement) explain?.("recent");
+    if (specific && !repeated) return keep("baseline");
+    if (sequence && freshDuration) {
+      choice = duration;
+    } else if (freshMeasurement) {
+      choice = measured;
+    } else if (freshDuration && duration) {
+      const summary = duration.sources.length === 1;
+      if (summary && training && !mixed && !repeated) return fallback();
+      choice = duration;
+    } else if (!training && (duration || measured)) {
+      return {
+        ...draft,
+        skipped: [...new Set([...(draft.skipped ?? []), "training" as const])],
+      };
+    }
+
+    if (!choice) return fallback();
+    const selected =
+      choice === measured
+        ? "measured"
+        : sequence
+          ? "sequence"
+          : choice.sources.length === 1
+            ? "summary"
+            : "duration";
+    // Ratings may describe a different intensity group or fewer sessions.
+    // Keep their original denominator, wording and separate source dates.
+    if (
+      training &&
+      !specific &&
+      !repeated &&
+      !mixed &&
+      selected !== "sequence" &&
+      ratings?.length &&
+      ratings.every((r) => r.activity === pool.activity)
+    ) {
+      const rated = draft.sources?.Training?.find(
+        (g) => g.metric === "training",
+      );
+      const body = choice.body + "\nRatings · " + training.body;
+      if (rated && rated.days.length === ratings.length && body.length <= 320) {
+        choice = { body, sources: [...choice.sources, rated] };
+        explain?.("combined");
+      } else if (ratings.length > choice.sources[0].days.length) {
+        return keep("larger");
+      }
+    }
+    explain?.(selected);
   }
   if (!choice) return fallback();
-  if (!direct && past.training(choice.body)) {
-    explain?.("repeat");
-    return training
-      ? fallback()
-      : {
-          ...draft,
-          skipped: [
-            ...new Set([...(draft.skipped ?? []), "training" as const]),
-          ],
-        };
-  }
-  if (!direct)
-    explain?.(
-      measuredChosen
-        ? "measured"
-        : choice.sources[0].metric === "sequence"
-          ? "sequence"
-          : choice.sources.length === 2
-            ? "duration"
-            : "summary",
-    );
   const rest = limited
     ? []
     : draft.text

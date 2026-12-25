@@ -280,7 +280,11 @@ export function recentObservations(recent: readonly string[]) {
     for (const section of reportSections(text).sections) {
       const key = normalizedObservation(section.body);
       if (section.title === "Recovery") recovery.add(key);
-      if (section.title === "Training") training.add(key);
+      if (section.title === "Training") {
+        training.add(key);
+        for (const line of section.body.split("\n"))
+          training.add(normalizedObservation(line.replace(/^Ratings · /, "")));
+      }
       if (section.title !== "Something familiar") continue;
       const date = familiarDay(section.detail);
       if (date !== undefined) dates.add(date);
