@@ -57,7 +57,13 @@ function subscribeForeground(callback: () => void) {
 export function useDailyAI(
   snapshot: Snapshot | null,
   date: number | null,
+  index?: import("../training/readTraining").Index | null,
 ): DailyReport | undefined {
+  // The local index can finish during generation. Never restart a network request for it.
+  const training = useRef(index);
+  useEffect(() => {
+    training.current = index;
+  }, [index]);
   const permission = useSyncExternalStore(subscribeAccess, accessRevision);
   const deletion = useSyncExternalStore(subscribeDeletion, deletionRevision);
   const access = permission + ":" + deletion;
@@ -135,11 +141,19 @@ export function useDailyAI(
           signal: controller.signal,
           build: (consent) =>
             dailySnapshot(snapshot, consent, controller.signal),
-          recorded: async (draft, limited) => {
+          recorded: async (draft, limited, signal) => {
             const recent = await historyStore()
               .then((db) => db.recent(snapshot.day.date))
               .catch(() => []);
-            return withRecordedTraining(snapshot, draft, limited, recent);
+            return withRecordedTraining(
+              snapshot,
+              draft,
+              limited,
+              recent,
+              undefined,
+              training.current,
+              signal,
+            );
           },
           local: (raw, draft, note, signal) =>
             localReport(
@@ -158,6 +172,7 @@ export function useDailyAI(
                   ? { date, text: saved.text, savedAt: saved.savedAt }
                   : undefined;
               },
+              training.current,
             ),
           recall:
             address && memoryEnabled

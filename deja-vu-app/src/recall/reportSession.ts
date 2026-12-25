@@ -38,6 +38,7 @@ type Run = {
   recorded?: (
     draft: { text: string; sources?: ReportSources },
     limited: boolean,
+    signal: AbortSignal,
   ) => Promise<{
     text: string;
     sources?: ReportSources;
@@ -369,7 +370,7 @@ export function createReportSession(
           const task =
             useNotes && local
               ? local(body, { text, sources }, useNotes, child.signal)
-              : recorded?.({ text, sources }, limited);
+              : recorded?.({ text, sources }, limited, child.signal);
           const result = await Promise.race([
             task?.catch(() => undefined),
             new Promise<undefined>((resolve) => {

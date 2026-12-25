@@ -1,3 +1,5 @@
+import { measuredTraining } from "./measuredTraining";
+import type { Index } from "../training/readTraining";
 import {
   minimumRatedDays,
   minimumRatedSessions,
@@ -18,7 +20,7 @@ const sports = new Map([
   ["Swimming", "swims"],
   ["Traditional strength training", "strength sessions"],
 ]);
-type Session = { date: number; seconds: number; activity: string };
+type Session = { id: string; date: number; seconds: number; activity: string };
 type Draft = {
   text: string;
   sources?: ReportSources;
@@ -38,7 +40,7 @@ function group(metric: SourceGroup["metric"], rows: Session[]): SourceGroup {
 
 // Separate the selected sport from all other activities. Never use session
 // duration, feedback or later outcomes to choose the sport or the group.
-export function recordedTraining(
+function trainingPool(
   reference: number,
   matched: readonly { date: number }[],
   summaries: WorkoutSummaries,
@@ -79,7 +81,12 @@ export function recordedTraining(
         incomplete.add(w.activity);
         continue;
       }
-      sessions.push({ date, seconds: w.seconds, activity: w.activity });
+      sessions.push({
+        id: w.id,
+        date,
+        seconds: w.seconds,
+        activity: w.activity,
+      });
     }
   }
   const planned = hint?.sport && hint.sport !== "none" ? hint.sport : undefined;
@@ -99,6 +106,42 @@ export function recordedTraining(
     ? " Only workouts with recorded duration of at least one minute are included."
     : "";
   const same = sessions.filter((w) => w.activity === activity);
+  return {
+    reference,
+    matches,
+    activity,
+    name,
+    same,
+    coverage,
+    activities,
+    planned,
+    hint,
+  };
+}
+
+export function recordedTraining(
+  reference: number,
+  matched: readonly { date: number }[],
+  summaries: WorkoutSummaries,
+  hint?: Search,
+) {
+  const pool = trainingPool(reference, matched, summaries, hint);
+  return pool && durationComparison(pool);
+}
+
+function durationComparison(
+  pool: NonNullable<ReturnType<typeof trainingPool>>,
+) {
+  const {
+    reference,
+    matches,
+    name,
+    same,
+    coverage,
+    activities,
+    planned,
+    hint,
+  } = pool;
   const previous = hint?.previous;
   if (
     previous &&
@@ -232,13 +275,15 @@ function sportRatings(
   };
 }
 
-export function withRecordedTraining(
+export async function withRecordedTraining(
   snapshot: Snapshot,
   draft: Draft,
   limited: boolean,
   recent: string[],
   hint?: Search,
-): Draft {
+  index?: Index | null,
+  signal?: AbortSignal,
+): Promise<Draft> {
   const {
     entry: { summaries },
     result,
@@ -287,7 +332,16 @@ export function withRecordedTraining(
       /felt (as|easier than) expected/.test(training.body);
     if (training && !mixed && !past.training(training.body) && !zeroDifficulty)
       return draft;
-    choice = recordedTraining(day.date, result.matches, summaries, hint);
+    const pool = trainingPool(day.date, result.matches, summaries, hint);
+    if (!pool) return fallback();
+    choice = durationComparison(pool);
+    if (index && signal && choice?.sources[0].metric !== "sequence") {
+      const measured = await measuredTraining(pool, index, signal).catch(
+        () => undefined,
+      );
+      if (signal.aborted) return draft;
+      if (measured && !past.training(measured.body)) choice = measured;
+    }
   }
   if (!choice) return fallback();
   if (!direct && past.training(choice.body))

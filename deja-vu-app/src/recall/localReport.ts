@@ -95,6 +95,7 @@ export async function localReport(
   signal: AbortSignal,
   recent: () => Promise<string[]>,
   previous?: () => Promise<Parameters<typeof yearMemory>[3]>,
+  index?: import("../training/readTraining").Index | null,
 ) {
   const {
     day: { date },
@@ -176,5 +177,7 @@ export async function localReport(
     limited && enriched.text === draft.text,
     history,
     hint,
+    index,
+    signal,
   );
 }

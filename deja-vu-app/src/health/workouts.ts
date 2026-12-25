@@ -326,6 +326,8 @@ export async function trainingIndex(
   const records = Array.from(samples.values(), (w) => ({
     id: w.uuid,
     sport: w.workoutActivityType,
+    indoor: w.metadata?.HKIndoorWorkout,
+    swimLocation: w.metadata?.HKSwimmingLocationType,
     activity: activityName(w.workoutActivityType),
     cycling: w.workoutActivityType === WorkoutActivityType.cycling,
     start: +w.startDate,

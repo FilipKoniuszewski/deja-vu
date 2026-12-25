@@ -151,11 +151,13 @@ export function MatchedWorkoutList({
 }
 
 export function SimilarMornings({
+  trainingIndex,
   active,
   day,
   load,
   checkIn,
 }: {
+  trainingIndex?: import("../training/readTraining").Index | null;
   active: boolean;
   day: Morning & { refreshedAt: Date };
   load: RecentLoad | null | undefined;
@@ -388,7 +390,11 @@ export function SimilarMornings({
   const usable = !day.partial && !!day.hrv && !!day.minutes;
   const localSaveFailed = useLocalHistory(usable ? snapshot : null, checkIn);
   const ai = announced(
-    useDailyAI(snapshot, active && today && usable ? day.date : null),
+    useDailyAI(
+      snapshot,
+      active && today && usable ? day.date : null,
+      trainingIndex,
+    ),
     preview,
   );
 

@@ -69,7 +69,7 @@ test("a previous sport is confirmed, missing predecessors stay unknown, two spor
   rows.delete(day(1));
   expect(get()).toBeUndefined();
 });
-test("keep specific answers, recovery and memory links, exclude repeats and replace only a generic sample", () => {
+test("keep specific answers, recovery and memory links, exclude repeats and replace only a generic sample", async () => {
   const snapshot = {
     day: { date: ref },
     entry: {
@@ -93,28 +93,30 @@ test("keep specific answers, recovery and memory links, exclude repeats and repl
       Recovery: [{ metric: "hrv" }],
     },
   };
-  const answer = withRecordedTraining(snapshot, draft, false, [], hint);
+  const answer = await withRecordedTraining(snapshot, draft, false, [], hint);
   expect(answer.text.endsWith(rest)).toBe(true);
   expect(answer.text).toContain("3 rides");
   expect(answer.sources.Recovery).toEqual(draft.sources.Recovery);
   expect(
-    withRecordedTraining(snapshot, draft, false, [], {
+    await withRecordedTraining(snapshot, draft, false, [], {
       ...hint,
       question: "difficulty",
     }),
   ).toMatchObject({ text: expect.stringContaining("different sport") });
   expect(
-    withRecordedTraining(
-      snapshot,
-      { text: "Today\n\nNo comparison" },
-      true,
-      [answer.text],
-      hint,
+    (
+      await withRecordedTraining(
+        snapshot,
+        { text: "Today\n\nNo comparison" },
+        true,
+        [answer.text],
+        hint,
+      )
     ).skipped,
   ).toEqual(["training"]);
 });
 
-test("a direct ride question counts rides alone and keeps mixed evidence labelled when too sparse", () => {
+test("a direct ride question counts rides alone and keeps mixed evidence labelled when too sparse", async () => {
   const rows = fixtures();
   const sessions = [1, 2, 3, 4].map((i) => ({
     ...session(i, 40, i === 4 ? "Swimming" : "Cycling"),
@@ -140,11 +142,11 @@ test("a direct ride question counts rides alone and keeps mixed evidence labelle
       ...hint,
       question: "difficulty",
     });
-  expect(get().text).toContain("3 easy rides");
-  expect(get().text).toContain("“As expected”");
-  expect(get().sources.Training[0].days.length).toBe(3);
+  expect((await get()).text).toContain("3 easy rides");
+  expect((await get()).text).toContain("“As expected”");
+  expect((await get()).sources.Training[0].days.length).toBe(3);
   sessions[2].activity = "Swimming";
-  expect(get().text).toContain("multiple sports");
+  expect((await get()).text).toContain("multiple sports");
 });
 
 test("one missing duration does not invalidate a season or change the most frequent sport", () => {
@@ -162,7 +164,7 @@ test("one missing duration does not invalidate a season or change the most frequ
   expect(recordedTraining(ref, matches, rows)).toBeUndefined();
 });
 
-test("a general ride question labels ratings across sports without a usable comparison", () => {
+test("a general ride question labels ratings across sports without a usable comparison", async () => {
   const snapshot = {
     day: { date: ref },
     entry: {
@@ -179,7 +181,131 @@ test("a general ride question labels ratings across sports without a usable comp
     result: { matches },
   };
   const draft = { text: "Today\n\nTraining\nYou rated four workouts." };
-  expect(withRecordedTraining(snapshot, draft, false, [], hint).text).toContain(
-    "multiple sports",
+  expect(
+    (await withRecordedTraining(snapshot, draft, false, [], hint)).text,
+  ).toContain("multiple sports");
+});
+
+function measured(activity = "Cycling") {
+  const bike = activity === "Cycling";
+  const records = Array.from({ length: 8 }, (_, j) => {
+    const i = j < 4 ? j + 1 : j + 2;
+    return {
+      ...session(i, 40, activity),
+      sport: 1,
+      indoor: true,
+      meters: bike
+        ? null
+        : activity === "Swimming"
+          ? i < 5
+            ? 2000
+            : 1920
+          : i < 5
+            ? 8000
+            : 7680,
+      watts: i < 5 ? 200 : 195,
+      hr: i < 5 ? 144 : 138,
+    };
+  });
+  const summaries = new Map(
+    records.map((w) => [new Date(w.start).setHours(0, 0, 0, 0), [w]]),
   );
+  const snapshot = {
+    entry: { summaries },
+    day: { date: ref },
+    result: { matches },
+  };
+  const calls = [];
+  const lookup = (key) => async (id) => {
+    calls.push([key, id]);
+    return records.find((w) => w.id === id)[key];
+  };
+  const index = { records, power: lookup("watts"), averageHR: lookup("hr") };
+  const draft = { text: "Today\n\nRecovery\nPaired readings." };
+  const controller = new AbortController();
+  const get = (question = hint.question, recent = []) =>
+    withRecordedTraining(
+      snapshot,
+      draft,
+      false,
+      recent,
+      { ...hint, sport: activity, question },
+      index,
+      controller.signal,
+    );
+  return { get, records, calls, index, controller, draft, summaries };
+}
+
+test("pair once per date before reading power and compare HR only at similar output", async () => {
+  const { get, records, calls, summaries } = measured();
+  records[0].watts = 300;
+  const duplicate = {
+    ...records[0],
+    id: "second",
+    start: records[0].start - 10000,
+  };
+  records.push(duplicate);
+  summaries.get(day(1)).push(duplicate);
+  const result = await get();
+  expect(result.text).toContain("200 W vs 195 W");
+  expect(result.text).toContain("3 of 4 pairs");
+  expect(result.text).toContain("144 vs 138 bpm");
+  expect(result.text).toContain("Recovery\nPaired readings.");
+  expect(calls.filter(([key]) => key === "hr")).toHaveLength(6);
+  expect(calls.flat()).not.toContain("second");
+  expect(result.sources.Training.map((g) => new Set(g.days).size)).toEqual([
+    4, 4,
+  ]);
+  expect((await get("experience", [result.text])).text).not.toContain("200 W");
+});
+
+test("pace units differ for runs and swims and missing HR never becomes zero", async () => {
+  for (const [activity, pace] of [
+    ["Running", "5:00/km vs 5:13/km"],
+    ["Swimming", "2:00/100 m vs 2:05/100 m"],
+  ]) {
+    const { get, records, calls } = measured(activity);
+    records[0].hr = null;
+    records[1].hr = null;
+    const result = await get();
+    expect(result.text).toContain(pace);
+    expect(result.text).not.toContain("bpm");
+    expect(calls.flat()).not.toContain("watts");
+  }
+});
+
+test("separate settings and durations, skip missing power and retain the original sources on cancellation", async () => {
+  for (const patch of [{ indoor: false }, { seconds: 1800 }, { watts: null }]) {
+    const { get, records } = measured();
+    for (const i of [0, 1]) Object.assign(records[i], patch);
+    expect((await get()).text).not.toContain(" W");
+  }
+  const { get, index, controller, calls, draft } = measured();
+  expect(await get("difficulty")).toBe(draft);
+  expect(calls).toHaveLength(0);
+  index.power = async () => {
+    controller.abort();
+    return 200;
+  };
+  expect((await get()).text).not.toContain(" W");
+  expect(calls).toHaveLength(0);
+  const swim = measured("Swimming");
+  swim.records[0].swimLocation = 1;
+  swim.records[1].swimLocation = 1;
+  expect((await swim.get()).text).not.toContain("/100 m");
+});
+
+test("tiny differences do not displace duration, while a clear difference in power stands alone", async () => {
+  const { get, records, calls } = measured();
+  for (const r of records) {
+    r.hr = 140;
+    r.watts = r.watts === 200 ? 201 : 200;
+  }
+  expect((await get()).text).not.toContain(" W");
+  calls.length = 0;
+  for (const r of records) if (r.watts === 201) r.watts = 225;
+  const report = await get();
+  expect(report.text).toContain("225 W vs 200 W");
+  expect(report.text).not.toContain("bpm");
+  expect(calls.flat()).not.toContain("hr");
 });

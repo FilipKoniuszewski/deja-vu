@@ -795,6 +795,7 @@ const DayRow = memo(function DayRow({
       {today ? (
         <>
           <SimilarMornings
+            trainingIndex={index}
             day={day}
             load={load}
             active={active}

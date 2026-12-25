@@ -35,6 +35,10 @@ export function workoutDistance(meters: number) {
     : (meters / 1000).toFixed(2) + " km";
 }
 
+export function paceLabel(seconds: number) {
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
 const paced = ["Running", "Swimming", "Walking"];
 /** Time per km, or per 100 m for swims. `null` for other sports or without distance. */
 export function workoutPace(w: {
@@ -47,8 +51,7 @@ export function workoutPace(w: {
   const seconds = Math.round((w.seconds * (swim ? 100 : 1000)) / w.meters);
   if (!Number.isFinite(seconds) || seconds <= 0) return null;
   return {
-    value:
-      Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"),
+    value: paceLabel(seconds),
     per: swim ? "/100 m" : "/km",
   };
 }
