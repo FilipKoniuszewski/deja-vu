@@ -1,0 +1,79 @@
+// Keep the local audit vocabulary closed. No notes, dates or measurements.
+const labels = {
+  cycling: "Comparing rides",
+  running: "Comparing runs",
+  swimming: "Comparing swims",
+  strength: "Comparing strength sessions",
+  kept: "Kept the original rating sample",
+  empty: "No local training observation selected",
+  split: "Expanded the zero count into ratings before selection",
+  load: "Prioritized the question about recovery after training load",
+  matches: "No similar mornings for training comparisons",
+  input: "Missing workout history or morning context",
+  hint: "No usable search hint for the note",
+  legacy: "Kept the combined history section",
+  baseline: "Kept a specific historical comparison",
+  priority: "Kept the existing ratings instead of comparing measurements",
+  direct: "Prioritized the question about ratings",
+  sparse: "Too few ratings for this sport or no rated section",
+  ratings: "Selected ratings for the requested sport",
+  sport: "No supported sport identified in the note",
+  tie: "No single most frequent sport on matched days",
+  sequenceMissing: "Previous sport unconfirmed for yesterday",
+  sequenceSparse: "Sequence needs 3 days and 5 comparison days",
+  sequenceSmall: "Sequence duration difference below 5 min or 10%",
+  sequence: "Selected the previous-day sport comparison",
+  days: "Matched days with usable durations",
+  other: "Other days with usable durations",
+  short: "Duration comparison needs 3 matched and 5 other days",
+  close: "Duration difference below 5 min or 10%",
+  duration: "Selected the duration comparison",
+  summary: "Selected the duration summary for the requested sport",
+  repeat: "Skipped a recently shown duration or sequence",
+  index: "Workout measurements unavailable",
+  unsupported: "No power or pace comparison for this sport",
+  pairs: "Pairs by sport, available setting and duration within 10% (minimum 3)",
+  power: "Pairs with power on both rides (minimum 3)",
+  pace: "Pairs with pace on both workouts (minimum 3)",
+  effort: "Pairs within 5% of each other in power or pace",
+  heart: "Of those, pairs with both heart rates (minimum 3)",
+  smallHeart: "Heart rate difference below 3 bpm",
+  small: "Power or pace difference below 3% without a qualifying HR difference",
+  measured: "Selected the paired workout comparison",
+  recent: "Skipped a recently shown measurement comparison",
+  interrupted: "Local comparison did not finish",
+  baselineRepeat: "Skipped a recently shown personal comparison",
+  baselineKept:
+    "Existing training section took priority over the personal comparison",
+} as const;
+
+export type Check = { code: keyof typeof labels; count?: number };
+export type Explain = (code: Check["code"], count?: number) => void;
+
+export function readChecks(value: unknown): Check[] | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > 24) return;
+  const checks: Check[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") return;
+    const { code, count } = item;
+    if (typeof code !== "string" || !Object.hasOwn(labels, code)) return;
+    if (
+      count !== undefined &&
+      (!Number.isInteger(count) || count < 0 || count > 365)
+    )
+      return;
+    checks.push({
+      code: code as Check["code"],
+      ...(count !== undefined && { count }),
+    });
+  }
+  return checks;
+}
+
+export function checkLine({ code, count }: Check) {
+  return (
+    "Training check · " +
+    labels[code] +
+    (count === undefined ? "" : " · " + count)
+  );
+}

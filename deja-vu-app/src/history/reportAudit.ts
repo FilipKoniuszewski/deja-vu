@@ -1,3 +1,4 @@
+import { readChecks, checkLine, type Check } from "./reportChecks";
 import { reportSections } from "../recall/reportSections";
 import type { ReportContextV2 } from "../recall/reportContextV2";
 import {
@@ -25,6 +26,7 @@ type Reason = keyof typeof reasons;
 type Key = keyof typeof sections;
 type Decision = {
   reason: Reason;
+  checks?: Check[];
   local?: "added" | "replaced" | "repeat" | "timeout";
 };
 export type Audit = Record<Key, Decision>;
@@ -46,7 +48,7 @@ export function auditReport(
   context: ReportContextV2,
   original: string,
   final: string,
-  local?: { skipped?: Key[]; failed?: boolean },
+  local?: { skipped?: Key[]; failed?: boolean; checks?: Check[] },
 ) {
   const trace = object(object(raw).trace);
   const before = reportSections(original).sections,
@@ -70,6 +72,8 @@ export function auditReport(
       decision.local = a ? "replaced" : "added";
     else if (local?.skipped?.includes(key)) decision.local = "repeat";
     else if (local?.failed && key !== "recovery") decision.local = "timeout";
+    const checks = key === "training" && readChecks(local?.checks);
+    if (checks) decision.checks = checks;
     audit[key] = decision;
   }
   return audit;
@@ -87,7 +91,10 @@ export function readAudit(raw: string | null): Audit | undefined {
         (local !== undefined && !valid(local, localLabels))
       )
         return;
+      const checks =
+        key === "training" && readChecks(object(object(saved)[key]).checks);
       audit[key] = {
+        ...(checks && { checks }),
         reason: reason as Reason,
         ...(local ? { local: local as Decision["local"] } : {}),
       };
@@ -98,7 +105,7 @@ export function readAudit(raw: string | null): Audit | undefined {
   }
 }
 export function auditLines(audit: Audit) {
-  return keys.map((k) => {
+  const lines = keys.map((k) => {
     const { reason, local } = audit[k];
     const minimum =
       reason === "insufficient" || reason === "group" || reason === "sample"
@@ -112,4 +119,5 @@ export function auditLines(audit: Audit) {
       .filter(Boolean)
       .join(" · ");
   });
+  return lines.concat((audit.training.checks ?? []).map(checkLine));
 }

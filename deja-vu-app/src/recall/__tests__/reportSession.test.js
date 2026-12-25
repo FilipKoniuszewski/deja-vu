@@ -754,3 +754,50 @@ test("the no-note path only enriches verified reports, with no history in the ne
     ).text,
   ).toBe(shown);
 });
+
+test("local comparison diagnostics stay with the saved version and discard unfinished selections", async () => {
+  const saved = [];
+  const { run, config, calls } = await setup(async () => ({
+    save: async (r) => saved.push(r),
+  }));
+  const trace = {
+    training: "verified",
+    recovery: "unavailable",
+    familiar: "omitted",
+  };
+  config.reply = (id) => ({
+    ...answer(id),
+    trace,
+    writer: { model: "fictional", promptVersion: "V2" },
+  });
+  await run({
+    mode: "manual",
+    recorded: async (draft, limited, signal, explain) => {
+      explain("pairs", 0);
+      return draft;
+    },
+  });
+  expect(saved[0].audit.training.checks).toEqual([{ code: "pairs", count: 0 }]);
+  await run({
+    mode: "manual",
+    recorded: async (draft, limited, signal, explain) => {
+      explain("duration");
+      throw Error("private");
+    },
+  });
+  expect(saved[1].audit.training.checks).toEqual([{ code: "interrupted" }]);
+  expect(calls.every((c) => !c.init.body.includes('"checks"'))).toBe(true);
+  const { auditLines, readAudit } = await import("../../history/reportAudit");
+  const audit = readAudit(JSON.stringify(saved[0]));
+  expect(auditLines(audit).at(-1)).toContain("minimum 3) · 0");
+  for (const bad of [
+    { code: "private" },
+    { code: "pairs", count: -1 },
+    { code: "__proto__" },
+    { code: "heart", count: 999 },
+  ]) {
+    audit.training.checks = [bad];
+    const restored = readAudit(JSON.stringify({ audit }));
+    expect(restored.training).toEqual({ reason: "verified" });
+  }
+});

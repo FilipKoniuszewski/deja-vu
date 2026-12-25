@@ -223,7 +223,7 @@ function measured(activity = "Cycling") {
   const index = { records, power: lookup("watts"), averageHR: lookup("hr") };
   const draft = { text: "Today\n\nRecovery\nPaired readings." };
   const controller = new AbortController();
-  const get = (question = hint.question, recent = []) =>
+  const get = (question = hint.question, recent = [], explain) =>
     withRecordedTraining(
       snapshot,
       draft,
@@ -232,6 +232,7 @@ function measured(activity = "Cycling") {
       { ...hint, sport: activity, question },
       index,
       controller.signal,
+      explain,
     );
   return { get, records, calls, index, controller, draft, summaries };
 }
@@ -308,4 +309,39 @@ test("tiny differences do not displace duration, while a clear difference in pow
   expect(report.text).toContain("225 W vs 200 W");
   expect(report.text).not.toContain("bpm");
   expect(calls.flat()).not.toContain("hr");
+});
+
+test("selection explains lost pairs without changing the report or disclosing values", async () => {
+  const { get, records } = measured();
+  const checks = [];
+  const explain = (code, count) => checks.push([code, count]);
+  records[0].watts = null;
+  records[1].hr = null;
+  const actual = await get("experience", [], explain);
+  expect(actual).toEqual(await get());
+  expect(checks).toEqual([
+    ["cycling", undefined],
+    ["days", 4],
+    ["other", 4],
+    ["short", undefined],
+    ["pairs", 4],
+    ["power", 3],
+    ["effort", 3],
+    ["heart", 2],
+    ["small", undefined],
+    ["summary", undefined],
+  ]);
+  checks.length = 0;
+  records[1].watts = null;
+  await get("experience", [], explain);
+  expect(checks.slice(-2)).toEqual([
+    ["power", 2],
+    ["summary", undefined],
+  ]);
+  checks.length = 0;
+  await get("difficulty", [], explain);
+  expect(checks).toEqual([
+    ["direct", undefined],
+    ["sparse", undefined],
+  ]);
 });

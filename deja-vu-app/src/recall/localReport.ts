@@ -1,3 +1,4 @@
+import type { Explain } from "../history/reportChecks";
 import { withRecordedTraining } from "./recordedTraining";
 import { personalPattern, loadResponse, type Observation } from "./patterns";
 import { shiftDay } from "../health/dayNavigation";
@@ -96,13 +97,16 @@ export async function localReport(
   recent: () => Promise<string[]>,
   previous?: () => Promise<Parameters<typeof yearMemory>[3]>,
   index?: import("../training/readTraining").Index | null,
+  explain?: Explain,
 ) {
   const {
     day: { date },
     entry: { summaries, search },
   } = snapshot;
-  if (!summaries || !search.scoresToday || !raw || typeof raw !== "object")
+  if (!summaries || !search.scoresToday || !raw || typeof raw !== "object") {
+    explain?.("input");
     return draft;
+  }
   const hint = searchHints(
     "search" in raw ? raw.search : null,
     note,
@@ -113,7 +117,10 @@ export async function localReport(
     /\bhrv\b/i.test(note) &&
     /obciąż|load/i.test(note) &&
     /(?:^|\s)(?:3|three|trzech|trzy)\s+(?:dni|days)/i.test(note);
-  if (!hint && !asksLoad) return draft;
+  if (!hint && !asksLoad) {
+    explain?.("hint");
+    return draft;
+  }
   const limited = "limited" in raw && raw.limited === true;
   const history = await recent().catch(() => []);
   const response =
@@ -123,6 +130,7 @@ export async function localReport(
       ? loadResponse(date, snapshot.week, search.history ?? [], search.loads)
       : undefined;
   if (asksLoad && response) {
+    explain?.("load");
     const { context, sections } = reportSections(draft.text);
     if (!limited && sections.some((s) => s.title === "Looking back"))
       return draft;
@@ -138,7 +146,10 @@ export async function localReport(
       sources: { ...draft.sources, Recovery: response.sources },
     };
   }
-  if (!hint) return draft;
+  if (!hint) {
+    explain?.("hint");
+    return draft;
+  }
   const year = await readYear(
     date,
     summaries,
@@ -171,6 +182,12 @@ export async function localReport(
     response,
     yesterday,
   );
+  if (baseline && enriched.sources?.Training !== baseline.sources)
+    explain?.(
+      recentObservations(history).training(baseline.body)
+        ? "baselineRepeat"
+        : "baselineKept",
+    );
   return withRecordedTraining(
     snapshot,
     enriched,
@@ -179,5 +196,6 @@ export async function localReport(
     hint,
     index,
     signal,
+    explain,
   );
 }

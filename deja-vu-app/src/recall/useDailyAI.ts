@@ -141,7 +141,7 @@ export function useDailyAI(
           signal: controller.signal,
           build: (consent) =>
             dailySnapshot(snapshot, consent, controller.signal),
-          recorded: async (draft, limited, signal) => {
+          recorded: async (draft, limited, signal, explain) => {
             const recent = await historyStore()
               .then((db) => db.recent(snapshot.day.date))
               .catch(() => []);
@@ -153,9 +153,10 @@ export function useDailyAI(
               undefined,
               training.current,
               signal,
+              explain,
             );
           },
-          local: (raw, draft, note, signal) =>
+          local: (raw, draft, note, signal, explain) =>
             localReport(
               snapshot,
               raw,
@@ -173,6 +174,7 @@ export function useDailyAI(
                   : undefined;
               },
               training.current,
+              explain,
             ),
           recall:
             address && memoryEnabled

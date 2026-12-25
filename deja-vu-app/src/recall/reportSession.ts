@@ -1,3 +1,4 @@
+import type { Check, Explain } from "../history/reportChecks";
 import { auditReport } from "../history/reportAudit";
 import { reportSources, type ReportSources } from "./reportSources";
 import { describeRatings, reportText } from "./reportSections";
@@ -39,6 +40,7 @@ type Run = {
     draft: { text: string; sources?: ReportSources },
     limited: boolean,
     signal: AbortSignal,
+    explain: Explain,
   ) => Promise<{
     text: string;
     sources?: ReportSources;
@@ -49,6 +51,7 @@ type Run = {
     draft: { text: string; sources?: ReportSources },
     note: string,
     signal: AbortSignal,
+    explain: Explain,
   ) => Promise<{
     text: string;
     sources?: ReportSources;
@@ -355,6 +358,11 @@ export function createReportSession(
       const original = text;
       text = describeRatings(text, context.training);
       let localStatus: Parameters<typeof auditReport>[4];
+      const checks: Check[] = [];
+      const explain: Explain = (code, count) => {
+        checks.push({ code, count });
+      };
+      if (text !== original) explain("split");
       const useNotes = consent.notes && note;
       if (useNotes ? local : recorded) {
         clearTimeout(timer);
@@ -369,8 +377,8 @@ export function createReportSession(
             body.limited === true;
           const task =
             useNotes && local
-              ? local(body, { text, sources }, useNotes, child.signal)
-              : recorded?.({ text, sources }, limited, child.signal);
+              ? local(body, { text, sources }, useNotes, child.signal, explain)
+              : recorded?.({ text, sources }, limited, child.signal, explain);
           const result = await Promise.race([
             task?.catch(() => undefined),
             new Promise<undefined>((resolve) => {
@@ -378,7 +386,15 @@ export function createReportSession(
             }),
           ]);
           if (stopped()) return;
-          localStatus = result ? { skipped: result.skipped } : { failed: true };
+          localStatus = result
+            ? { skipped: result.skipped, checks }
+            : {
+                failed: true,
+                checks: [
+                  ...checks.filter((c) => c.code === "split"),
+                  { code: "interrupted" },
+                ],
+              };
           if (result) ({ text, sources } = result);
         } finally {
           controller.signal.removeEventListener("abort", abort);

@@ -1,3 +1,4 @@
+import type { Explain } from "../history/reportChecks";
 import { localDay } from "../checkin/morning";
 import { paceLabel } from "../health/formatWorkout";
 import { pace, positive } from "../training/match";
@@ -26,14 +27,15 @@ export async function measuredTraining(
   pool: Pool,
   index: Index,
   signal: AbortSignal,
+  explain?: Explain,
 ): Promise<Observation | undefined> {
   const { activity, name, same, matches } = pool;
   const bike = activity === "Cycling";
-  if (
-    signal.aborted ||
-    (!bike && activity !== "Running" && activity !== "Swimming")
-  )
+  if (signal.aborted) return;
+  if (!bike && activity !== "Running" && activity !== "Swimming") {
+    explain?.("unsupported");
     return;
+  }
   const byId = new Map(index.records.map((w) => [w.id, w]));
   const rows = same.flatMap(({ id, date, seconds }) => {
     const w = byId.get(id);
@@ -73,6 +75,7 @@ export async function measuredTraining(
     used.add(b.date);
     return true;
   });
+  explain?.("pairs", pairs.length);
   if (pairs.length < 3) return;
   type Row = (typeof rows)[number];
   const output = async (w: Row) => (bike ? index.power(w.id) : pace(w));
@@ -83,6 +86,7 @@ export async function measuredTraining(
     if (!positive(x) || !positive(y)) continue;
     readings.push({ a, b, x, y });
   }
+  explain?.(bike ? "power" : "pace", readings.length);
   if (readings.length < 3 || signal.aborted) return;
   const value = (n: number) =>
     bike
@@ -91,9 +95,10 @@ export async function measuredTraining(
   const x = median(readings.map((r) => r.x)),
     y = median(readings.map((r) => r.y));
   const heart = [];
-  for (const r of readings) {
+  const comparable = readings.filter((r) => Math.abs(r.x - r.y) <= 0.05 * r.x);
+  explain?.("effort", comparable.length);
+  for (const r of comparable) {
     if (signal.aborted) return;
-    if (Math.abs(r.x - r.y) > 0.05 * r.x) continue;
     const [a, b] = await Promise.all([
       index.averageHR(r.a.id),
       index.averageHR(r.b.id),
@@ -101,6 +106,7 @@ export async function measuredTraining(
     if (positive(a) && positive(b)) heart.push({ a, b });
   }
   if (signal.aborted) return;
+  explain?.("heart", heart.length);
   const n = readings.length;
   const metric = bike ? "power" : "pace";
   // Editorial cutoffs for the short report, not physiological thresholds.
@@ -113,7 +119,11 @@ export async function measuredTraining(
       hr = ` In ${count} pairs at similar ${metric}, median heart rate across workout averages was ${first} vs ${second} bpm.`;
     }
   }
-  if (!hr && Math.abs(x - y) < 0.03 * y) return;
+  if (!hr && heart.length >= 3) explain?.("smallHeart");
+  if (!hr && Math.abs(x - y) < 0.03 * y) {
+    explain?.("small");
+    return;
+  }
   return {
     body:
       `After similar mornings, your ${n} ${name} had a median ${metric} of ${value(x)} vs ${value(y)} for ${n} ${name} of similar duration on other days.` +
