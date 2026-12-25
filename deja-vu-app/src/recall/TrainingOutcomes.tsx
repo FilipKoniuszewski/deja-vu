@@ -18,6 +18,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c, loadColors } from "../colors";
 import { subscribeZones, zoneRevision } from "../health/zoneStore";
 import {
+  averageZoneLabel,
   trainingHrvComparison,
   workoutCountSummary,
   trainingSummary,
@@ -423,7 +424,7 @@ export function TrainingOutcomesView({
                           ? "No workout recorded"
                           : g.name === "Mixed"
                             ? "Mixed intensity"
-                            : g.name;
+                            : averageZoneLabel(g.name);
                     const delta =
                       g.mean === null ? null : Number(g.mean.toFixed(1));
                     const unknown = g.name === "Unclassified";
@@ -431,7 +432,9 @@ export function TrainingOutcomesView({
                     return (
                       <View key={g.name} style={s.group}>
                         <View style={s.line}>
-                          <Text style={[s.title, { color }]}>{label}</Text>
+                          <Text style={[s.title, { color, flexShrink: 1 }]}>
+                            {label}
+                          </Text>
                           <Text style={s.note}>
                             {g.sessions && !unknown
                               ? count(g.sessions, "workout")

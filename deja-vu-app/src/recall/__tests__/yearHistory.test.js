@@ -457,6 +457,19 @@ test("an explicit load question selects day three but a generic recovery questio
     "Training\nRated rides.\n\nRecovery\n3 days later",
   );
   expect(result.sources.Recovery[0].metric).toBe("load");
+  snapshot.entry.search.loads.push({
+    ...session(29),
+    points: 100,
+    estimated: false,
+  });
+  snapshot.entry.search.history.push(reading(28, 60));
+  for (const note of [
+    "HRV po 7 dniach po podobnym obciążeniu?",
+    "HRV seven days after a similar load?",
+  ]) {
+    expect((await get(note)).sources.Recovery[0].horizon).toBe(7);
+  }
+  expect(await get("HRV and training load over the last 7 days?")).toBe(draft);
 });
 
 test("repeat diagnostics cover suppressed recovery and displaced familiar sections", () => {

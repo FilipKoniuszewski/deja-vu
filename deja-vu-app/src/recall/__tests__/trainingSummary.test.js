@@ -409,3 +409,11 @@ test("Daily and details agree on both dimensions when only details classify unra
   expect(daily.classifiedSessions).toBeNull();
   expect(daily.withoutRating).toBeNull();
 });
+
+test("the headline distinguishes estimated zones from a workout rating", () => {
+  const sample = [0, 1, 2].map((d) => ({
+    ...easy(String(d), d),
+    estimated: d === 1,
+  }));
+  expect(observe(sample).text).toContain("Some HR zones were estimated.");
+});

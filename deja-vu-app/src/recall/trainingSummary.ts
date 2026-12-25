@@ -215,9 +215,16 @@ export function workoutObservation(
     harderAndSatisfied: best.harderAndSatisfied,
     sessions: evidence,
     text:
-      metric === "harder"
+      (metric === "harder"
         ? harder + " of the " + workouts + " felt harder than expected."
-        : "You felt satisfied after " + satisfied + " of the " + workouts + ".",
+        : "You felt satisfied after " +
+          satisfied +
+          " of the " +
+          workouts +
+          ".") +
+      (evidence.some((s) => s.estimated)
+        ? " Some HR zones were estimated."
+        : ""),
   } as const;
 }
 

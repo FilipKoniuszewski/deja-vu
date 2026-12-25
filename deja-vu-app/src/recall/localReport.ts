@@ -113,11 +113,18 @@ export async function localReport(
     search.scoresToday,
   );
   if (signal.aborted) return draft;
-  const three = /(?:^|\s)(?:3|three|trzech|trzy)\s+(?:dni|days)/i.test(note);
-  const seven = /(?:^|\s)(?:7|seven|siedem|siedmiu)\s+(?:dni|days)/i.test(note);
-  const horizon = seven && !three ? 7 : 3;
+  // A duration such as "load over the last seven days" is not a follow-up.
+  const followUp =
+    /(?:\b(?:po|za|after|in)\s+(3|7|three|seven|trzech|trzy|siedem|siedmiu)\s+(?:dniach|dni|days)\b|\b(3|7|three|seven|trzy|siedem)\s+(?:dni|days)\s+(?:po|później|after|later)\b)/i.exec(
+      note,
+    );
+  const horizon = /^(7|seven|siedem|siedmiu)$/i.test(
+    followUp?.[1] ?? followUp?.[2] ?? "",
+  )
+    ? 7
+    : 3;
   const asksLoad =
-    /\bhrv\b/i.test(note) && /obciąż|load/i.test(note) && (three || seven);
+    /\bhrv\b/i.test(note) && /obciąż|\bload\b/i.test(note) && !!followUp;
   if (!hint && !asksLoad) {
     explain?.("hint");
     return draft;
