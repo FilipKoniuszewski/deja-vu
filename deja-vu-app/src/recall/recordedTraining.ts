@@ -395,7 +395,10 @@ export async function withRecordedTraining(
     if (duration && !freshDuration) explain?.("repeat");
     if (measured && !freshMeasurement) explain?.("recent");
     if (specific && !repeated) return keep("baseline");
-    if (sequence && freshDuration) {
+    if (
+      freshDuration &&
+      (sequence || (measured?.distribution && duration.sources.length === 2))
+    ) {
       choice = duration;
     } else if (freshMeasurement) {
       choice = measured;

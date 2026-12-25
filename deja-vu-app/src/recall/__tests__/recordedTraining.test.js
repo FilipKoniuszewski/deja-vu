@@ -475,3 +475,53 @@ test("an exact duration match cannot strand a day whose only partner is already 
   records.reverse();
   expect(await get()).toEqual(result);
 });
+
+test("a larger sample reports the paired distribution even when the medians nearly agree", async () => {
+  const { records, index, snapshot, summaries, controller, draft } =
+    measured("Swimming");
+  const get = async () => {
+    const checks = [];
+    const report = await withRecordedTraining(
+      snapshot,
+      draft,
+      false,
+      [],
+      { ...hint, sport: "Swimming" },
+      index,
+      controller.signal,
+      (code) => checks.push(code),
+    );
+    return { report, checks };
+  };
+  records.forEach((w) => {
+    w.hr = 130;
+    w.meters = 2000;
+  });
+  for (const offset of [11, 12, 13, 14]) {
+    const w = { ...records[0], ...session(offset, 40, "Swimming") };
+    records.push(w);
+    summaries.set(day(offset), [w]);
+    if (offset % 2 === 1)
+      snapshot.result = {
+        matches: [...snapshot.result.matches, { date: day(offset) }],
+      };
+  }
+  records[0].meters = 2400;
+  records[1].meters = 240000 / 140;
+  const { report, checks } = await get();
+  expect(report.text).toContain("4 of 6");
+  expect(report.text).toContain("2:00/100 m");
+  expect(report.text).not.toContain("bpm");
+  expect(checks).toContain("spread");
+  expect(report.sources.Training.map((g) => g.days.length)).toEqual([6, 6]);
+  for (const w of records) w.meters = 2000;
+  expect((await get()).report.text).toContain("all 6");
+  for (const w of records.slice(0, 4))
+    w.meters =
+      w.id.startsWith("1") || w.id.startsWith("2") ? 2400 : 240000 / 140;
+  records[8].meters = 2400;
+  records[10].meters = 240000 / 140;
+  const wide = (await get()).report.text;
+  expect(wide).toContain("more than 5%");
+  expect(wide).not.toContain("0 of");
+});

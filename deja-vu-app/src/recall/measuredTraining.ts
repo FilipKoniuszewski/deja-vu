@@ -28,7 +28,7 @@ export async function measuredTraining(
   index: Index,
   signal: AbortSignal,
   explain?: Explain,
-): Promise<Observation | undefined> {
+): Promise<(Observation & { distribution: boolean }) | undefined> {
   const { activity, name, same, matches } = pool;
   const bike = activity === "Cycling";
   if (signal.aborted) return;
@@ -150,14 +150,39 @@ export async function measuredTraining(
     }
   }
   if (!hr && heart.length >= 3) explain?.("smallHeart");
-  if (!hr && Math.abs(x - y) < 0.03 * y) {
-    explain?.("small");
-    return;
+  const distribution = !hr && Math.abs(x - y) < 0.03 * y;
+  let body: string;
+  if (distribution) {
+    // A close median alone hides variation. With twice the minimum sample,
+    // report the actual pair counts, even when individual results vary.
+    if (n < 6) {
+      explain?.("small");
+      return;
+    }
+    explain?.("spread");
+    const count = comparable.length;
+    const metricName = bike
+      ? "power"
+      : activity === "Swimming"
+        ? "swim pace"
+        : "running pace";
+    const typical =
+      x === y
+        ? `Median ${metricName} was ${value(x)} both after similar mornings and on other days.`
+        : `Median ${metricName} was ${value(x)} after similar mornings vs ${value(y)} on other days.`;
+    const pairs = count === 0 || count === n ? `all ${n}` : `${count} of ${n}`;
+    const difference = count === 0 ? "more than 5%" : "at most 5%";
+    body =
+      typical +
+      ` In ${pairs} pairs of ${name} matched by duration, ${metric} differed by ${difference}.`;
+  } else {
+    body =
+      `After similar mornings, your ${n} ${name} had a median ${metric} of ${value(x)} vs ${value(y)} for ${n} ${name} of similar duration on other days.` +
+      hr;
   }
   return {
-    body:
-      `After similar mornings, your ${n} ${name} had a median ${metric} of ${value(x)} vs ${value(y)} for ${n} ${name} of similar duration on other days.` +
-      hr,
+    body,
+    distribution,
     sources: [
       {
         metric: "recorded",
