@@ -462,3 +462,16 @@ test("general notes without a sport can use a clear historical leader without in
   expect(checks).toContain("tie");
   expect(calls).toHaveLength(0);
 });
+
+test("an exact duration match cannot strand a day whose only partner is already taken", async () => {
+  const { records, get, calls } = measured();
+  // 40 can use either 40 or 37. The 44-minute ride can only use 40.
+  const minutes = [40, 44, 60, 75, 40, 37, 60, 100];
+  records.forEach((w, i) => (w.seconds = minutes[i] * 60));
+  const result = await get();
+  expect(result.text).toContain("200 W vs 195 W");
+  expect(result.sources.Training[0].days).toHaveLength(3);
+  expect(calls.filter(([kind]) => kind === "watts")).toHaveLength(6);
+  records.reverse();
+  expect(await get()).toEqual(result);
+});

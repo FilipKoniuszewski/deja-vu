@@ -68,13 +68,43 @@ export async function measuredTraining(
         y.a.start - x.a.start ||
         y.b.start - x.b.start,
     );
-  const used = new Set<number>();
-  const pairs = candidates.filter(({ a, b }) => {
-    if (used.has(a.date) || used.has(b.date)) return false;
-    used.add(a.date);
-    used.add(b.date);
-    return true;
-  });
+  // Keep the closest pairs unless moving a partner admits another day.
+  // Search only by date and duration before looking at any measurements.
+  type Pair = (typeof candidates)[number];
+  const options = new Map<number, Pair[]>();
+  const paired = new Map<number, Pair>();
+  const taken = new Set<number>();
+  for (const pair of candidates) {
+    const { a, b } = pair;
+    const list = options.get(a.date) ?? [];
+    list.push(pair);
+    options.set(a.date, list);
+    if (!taken.has(a.date) && !paired.has(b.date)) {
+      paired.set(b.date, pair);
+      taken.add(a.date);
+    }
+  }
+  function place(date: number, visited: Set<number>): boolean {
+    const list = options.get(date)!;
+    const free = list.find((pair) => !paired.has(pair.b.date));
+    if (free) {
+      paired.set(free.b.date, free);
+      return true;
+    }
+    for (const pair of list) {
+      const other = pair.b.date;
+      if (visited.has(other)) continue;
+      visited.add(other);
+      if (place(paired.get(other)!.a.date, visited)) {
+        paired.set(other, pair);
+        return true;
+      }
+    }
+    return false;
+  }
+  for (const date of options.keys())
+    if (!taken.has(date)) place(date, new Set());
+  const pairs = [...paired.values()];
   explain?.("pairs", pairs.length);
   if (pairs.length < 3) return;
   type Row = (typeof rows)[number];
