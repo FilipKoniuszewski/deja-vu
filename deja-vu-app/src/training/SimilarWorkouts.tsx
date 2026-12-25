@@ -217,6 +217,29 @@ function HeartHistory({
   );
 }
 
+function Profile({
+  item,
+  current = false,
+}: {
+  item: Measured;
+  current?: boolean;
+}) {
+  const value = useRead(
+    useCallback(
+      async (signal: AbortSignal) => {
+        const { workoutProfile } = await import("../health/workouts");
+        return workoutProfile(item.id, item.start, signal);
+      },
+      [item.id, item.start],
+    ),
+  );
+  return value ? (
+    <Text style={s.note}>
+      {current ? "This workout\n" : ""}
+      {value}
+    </Text>
+  ) : null;
+}
 function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
   const context = useRead(
     useCallback(
@@ -272,6 +295,7 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
           last={!after}
         >
           {!!details && <Text style={styles.body}>{details}</Text>}
+          <Profile item={item} />
           {context !== undefined && (
             <Text style={felt ? styles.body : s.note}>
               {felt || "Not rated"}
@@ -382,6 +406,7 @@ export function SimilarSection({
           </Pressable>
           {all && (
             <View>
+              <Profile item={item} current />
               <Text style={[s.caption, styles.intro]}>
                 {(matches.length > 1 ? "Newest first · " : "") +
                   "HRV change by the next morning"}

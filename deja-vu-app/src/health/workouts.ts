@@ -10,6 +10,7 @@ import {
 
 import { readZones, zoneRevision } from "./zoneStore";
 import {
+  coverageIssue,
   estimateIntensity,
   intensityIssue,
   standard,
@@ -369,4 +370,63 @@ export async function trainingIndex(
       return heart.get(id)!;
     },
   };
+}
+
+// Expanded comparisons only. Return derived summaries without retaining raw samples.
+export async function workoutProfile(
+  id: string,
+  start: number,
+  signal: AbortSignal,
+) {
+  const { heartThirds, powerSpread } = await import("../training/profile");
+  const w = (await uniqueWorkouts(start, new Date(start + 1000))).find(
+    (x) => x.uuid === id,
+  );
+  if (!w || signal.aborted) return;
+  const end = +w.endDate;
+  const result: string[] = [];
+  const series = await readSeries(w).catch(() => null);
+  if (series && !signal.aborted) {
+    const limits = await readZones(w.workoutActivityType).catch(
+      () => undefined,
+    );
+    const seconds = Math.round(w.duration.quantity);
+    const intervals = series.intervals;
+    const observed = intervals.reduce((sum, x) => sum + x.milliseconds, 0);
+    if (!coverageIssue(observed, seconds, series.policy)) {
+      const thirds = heartThirds(intervals);
+      if (thirds)
+        result.push(
+          "HR by third of recorded time · " +
+            thirds.join(" → ") +
+            " bpm" +
+            (series.policy.confidence === "Estimated" ? " (estimated)" : ""),
+        );
+      if (limits) {
+        const zones = timeInZones(intervals, limits);
+        result.push(
+          "Z4–5 · " +
+            Math.round((100 * (zones[3] + zones[4])) / observed) +
+            "% of recorded HR time" +
+            (series.policy.confidence === "Estimated" ? " (estimated)" : ""),
+        );
+      }
+    }
+  }
+  if (
+    !signal.aborted &&
+    w.workoutActivityType === WorkoutActivityType.cycling &&
+    isObjectTypeAvailable(cyclingPower)
+  ) {
+    const samples = await queryQuantitySamples(cyclingPower, {
+      unit: "W",
+      limit: -1,
+      ascending: true,
+      filter: { workout: w },
+    }).catch(() => []);
+    const spread = powerSpread(samples, start, end);
+    if (spread)
+      result.push("Middle 50% of power samples · " + spread.join("–") + " W");
+  }
+  return result.join("\n");
 }

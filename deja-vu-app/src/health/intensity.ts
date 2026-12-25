@@ -16,15 +16,31 @@ export function intensityIssue(
   seconds: number,
   policy: Policy = standard,
 ) {
-  const duration = seconds * 1000;
   if (
     totals.length !== 5 ||
-    totals.some((ms) => !Number.isFinite(ms) || ms < 0) ||
-    !Number.isFinite(duration) ||
-    duration <= 0
+    totals.some((ms) => !Number.isFinite(ms) || ms < 0)
   )
     return "duration" as const;
-  const covered = totals.reduce((sum, ms) => sum + ms, 0);
+  return coverageIssue(
+    totals.reduce((sum, ms) => sum + ms, 0),
+    seconds,
+    policy,
+  );
+}
+
+export function coverageIssue(
+  covered: number,
+  seconds: number,
+  policy: Policy,
+) {
+  const duration = seconds * 1000;
+  if (
+    !Number.isFinite(duration) ||
+    duration <= 0 ||
+    !Number.isFinite(covered) ||
+    covered < 0
+  )
+    return "duration" as const;
   // Session duration is rounded to the nearest second.
   if (covered > duration + 500) return "duration" as const;
   if (!covered) return "intervals" as const;
