@@ -2,7 +2,7 @@
 
 **Product vision** · The athlete can find a familiar situation, inspect why it matches and see what happened 1, 3 and 7 days later. The [implemented data flow](mvp-diagram.md) shows what the iPhone app and BFF do today.
 
-The [v6 milestone](../plan/roadmap.md#v6-milestone-review) supports one verified memory in the narrative. Separate sections with links to their sources remain a [v7 proposal](../plan/master-plan.md#versions).
+Daily supports independent report sections, source dates and a dated example. See the [current report flow](mvp-diagram.md#current-daily-reports) for the boundary between verified text and local comparisons.
 
 ## Everyday use
 
@@ -42,17 +42,19 @@ flowchart TD
     History[("iPhone SQLite · report versions, feedback and sync state")]
   end
 
-  subgraph Mac["Bun BFF · Mac first, cloud later"]
+  subgraph Mac["Bun BFF · Railway for Stable, Mac for Dev"]
     Gate -->|Yes · HTTPS with device token| Writer["Check evidence, reserve budget and call Sol"]
-    Writer -->|Usage without content| Usage[("Mac SQLite · pairing and usage")]
-    Writer --> Verify["Check access and budget, then verify sentences with GPT-5.4 mini"]
+    Writer -->|Usage without content| Usage[("Backend SQLite · pairing and usage")]
+    Writer --> Render["Validate selected facts and render Training in code"]
+    Render --> Verify["Check access and budget, then verify sentences with GPT-5.4 mini"]
     Verify -->|Usage without content| Usage
-    Verify --> Supported{"Supported sentences left in both sections?"}
+    Verify --> Supported{"Valid verified report?"}
   end
   Gate -->|No| Local
   Supported -->|No| Local
   Supported -->|Yes| Narrative["AI narrative with View local summary"]
-  Narrative -.-> History
+  Narrative --> Enrich["iPhone · Local comparisons and dated evidence"]
+  Enrich --> History
 
   subgraph Optional["Semantic recall · Covered by AI sharing"]
     Notes -.->|Eligible morning text only| Embed["BFF · OpenAI text-embedding-3-large"]
@@ -67,7 +69,7 @@ flowchart TD
 
   subgraph UI["React Native · Explore the evidence"]
     Local --> Report["You've been here before"]
-    Narrative --> Report
+    Enrich --> Report
     Report --> Why["Why these matches?"]
     Report --> Next["What happened next?"]
     Why --> Detail["Inspect original dates, measurements and notes"]
@@ -110,12 +112,13 @@ Follow the [release plan](../plan/roadmap.md#release-plan) and [storage decision
 
 ```mermaid
 flowchart LR
-  Phone[iPhone] -->|Approved inputs over HTTPS| BFF[Mac BFF]
-  BFF -->|Pairing and technical usage only| ServerDB[(Mac SQLite)]
+  Phone[iPhone] -->|Approved inputs over HTTPS| BFF[Bun BFF on Railway or Dev Mac]
+  BFF -->|Pairing and technical usage only| ServerDB[(Backend SQLite)]
   BFF --> Writer[OpenAI · Sol then GPT-5.4 mini]
   Writer --> BFF
   BFF -->|Note text for embeddings| Embed[OpenAI · text-embedding-3-large]
-  Embed -->|Vectors with opaque IDs and revisions| Index[(Qdrant Cloud)]
+  Embed -->|Vectors| BFF
+  BFF -->|Vectors with opaque IDs and revisions| Index[(Qdrant Cloud)]
   Index -->|Candidate IDs| BFF
   Phone --> Local[Show local summary after check-in or skip]
   BFF --> Validate{Valid, current and permitted?}

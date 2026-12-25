@@ -39,10 +39,12 @@ In the example above, you slept **6 h 51 min** and your HRV was **15% above your
 <p align="center"><em>Something familiar · Similar weeks · Runs like this</em></p>
 
 - **Something familiar** brings one earlier experience into the optional AI morning report. In this example, a tempo run felt harder than expected, yet you felt more rested the next morning.
-- **Similar weeks** opens when you tap the bars beside **Load · 7 days** in Daily. Compare the last complete calendar week with up to five earlier weeks by training time, sport and day.
+- **Similar weeks** opens when you tap the bars beside **Load · 7 days** in Daily. Compare the last complete calendar week with up to five earlier weeks. See training time, consecutive training days and, where available, load by sport and the share of recorded HR time in zones 4–5.
 - **Runs like this** opens from the [workout card below the report](doc/images/workout-card.png). Tap **6 runs like this** to compare average heart rate, then **See all 6 runs** to inspect individual sessions.
 
 [Workout and week matching](doc/guide.md#training-comparisons) uses only information available at the time. Later outcomes never influence which matches appear.
+
+The [morning report](doc/product/morning-report.md#current-evidence-rules) separates your ratings from measurements. A high average HR zone describes the recording. Only you can say whether the session felt harder than expected. See the [data flow](doc/product/mvp-diagram.md#current-daily-reports).
 
 ## How it works
 

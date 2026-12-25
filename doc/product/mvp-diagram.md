@@ -1,5 +1,7 @@
 # Data flow
 
+Start with [current Daily reports](#current-daily-reports) and [training comparisons](#v8--training-comparisons). Earlier phases below document the implementation history, including retired Mac production paths.
+
 ## Phase 1 · Demo
 
 ```mermaid
@@ -599,6 +601,44 @@ flowchart TD
   Report -->|Failed update with saved version| Display
 ```
 
+## Current Daily reports
+
+Stable uses [Railway](../adr/0022-railway-production-backend.md). Dev uses the Mac. The two environments have separate credentials and history.
+
+```mermaid
+flowchart TD
+  subgraph Device["iPhone · before generation"]
+    Inputs["HealthKit and eligible check-ins"] --> Rank["Rank earlier mornings using information available then"]
+    Rank --> Freeze["Freeze matches before looking up outcomes"]
+    Freeze --> Stats["Count rated sessions, distinct days and exact follow-up pairs"]
+    Stats --> Local["Offline summary and Explore"]
+    Stats --> Share{"Current AI consent and access?"}
+    Share -->|No| Local
+    Share -->|Yes| Recall["Optional verified note recall"]
+  end
+  subgraph Service["Bun BFF and OpenAI"]
+    Recall -->|Approved report fields over HTTPS| Gate["Validate input, pairing and budget"]
+    Gate --> Facts["Build allowed facts and identifiers"]
+    Facts --> Writer["Writer selects a Training ID and drafts other sections"]
+    Writer --> Check["Check schema and IDs, render Training in code and validate numbers"]
+    Check --> Verify["Recheck access and budget. Verify supported sentences"]
+  end
+  subgraph After["iPhone · after response"]
+    Verify -->|Accepted response| Guard["Check request, dates, consent and freshness"]
+    Guard --> Split["Restore local dates and expand zero harder counts from ratings"]
+    Split --> Choice["Compare local evidence against the draft and recent observations"]
+    Sessions["Workout summaries, paired outputs and eligible feedback"] --> Choice
+    Choice --> Enrich["Append eligible outcomes only after selecting the memory"]
+    Enrich --> Display["Daily and encrypted local report history"]
+    Split -->|Local enrichment times out| Display
+  end
+  Verify -->|Rejected update| Fallback["Keep available saved report or local summary"]
+```
+
+The [writer](../../deja-vu-bff/src/private/structured.ts) can omit sections independently. In the current section format Training accepts at most one allowed fact ID. Free text in that slot fails validation. Recovery and the dated memory still need semantic verification. A planned session describes intent only. The optional [note retrieval path](#v63--note-retrieval) has its own eligibility checks.
+
+The [local pass](../../deja-vu-app/src/recall/reportSession.ts) has three seconds. Without a permitted note it can compare recorded workouts. With a note it can also use relevant local topics, previous sports, personal baselines and dated memories. The new date mappings, paired workout measurements, follow-up check-ins and weekly profiles stay on the phone. Approved aggregate follow-ups still use the existing report contract. See [selection and limits](morning-report.md#current-evidence-rules).
+
 ## v8 · Training comparisons
 
 ```mermaid
@@ -607,20 +647,27 @@ flowchart TD
   Index --> Week[Last complete Monday–Sunday week]
   Week --> WeekGate{Every workout finished inside, two or more training days?}
   WeekGate -->|No| LoadRow[Load row with the 4-week average]
-  WeekGate -->|Yes| Earlier[Compare with 51 earlier weeks]
+  WeekGate -->|Yes| Earlier[Compare with 50 earlier weeks]
   Earlier --> WeekRank[Time within 25%, days within two, sport mix overlap 70% or more. Rank by time, mix and daily pattern]
-  WeekRank --> Weeks[Up to five weeks with the following week and paired HRV and energy]
+  WeekRank --> Weeks[Count all qualifying weeks and show up to five]
+  Weeks --> Streak[Longest run of consecutive training days]
+  Weeks --> Scored{Every session scored?}
+  Scored -->|Yes| Load[Total load and points by sport for mixed weeks]
+  Scored -->|No| Coverage[Count scored sessions and omit totals]
+  Load --> Profile[Share of observed HR time in Z4–5 for scored sessions]
+  Coverage -->|At least one score| Profile
+  Weeks --> Follow[Following week duration and paired HRV, resting HR and energy]
   Index --> Card[Workout card]
-  Card --> Candidates[Same sport on earlier days, duration within 20%]
+  Card --> Candidates[Same sport, duration within 20%, no known setting conflict]
   Candidates --> Basis{Comparison basis}
   Basis -->|Ride with power| Power[Average watts within 12%]
-  Basis -->|Run, walk or swim| Pace[Pace within 10%]
+  Basis -->|Run, walk or swim| Pace[Average pace within 10%]
   Basis -->|Other| Distance[Distance within 20%, or duration only]
   Power --> Rank[Add a small penalty for a different earlier session that day. Keep six]
   Pace --> Rank
   Distance --> Rank
   Rank --> Sheet[Workout sheet: HR trail among the shown matches]
-  Sheet --> Context[After opening, read feedback, HRV and energy recorded before the selected day]
+  Sheet --> Context[After opening, read feedback, HRV, daily resting HR and energy recorded before the selected day]
 ```
 
 Ranking uses only the workouts themselves. Average HR, check-ins and later mornings appear after selection and never change the order. An empty following week is unknown, not rest. [Matching](../../deja-vu-app/src/training/match.ts) and [context](../../deja-vu-app/src/training/readTraining.ts) are covered by [tests](../../deja-vu-app/src/training/__tests__/match.test.js) with fictional workouts.

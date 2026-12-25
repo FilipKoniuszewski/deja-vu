@@ -17,13 +17,16 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 > You’ve had similar mornings after short sleep and two consecutive training days.
 >
 > **Training**
-> You rated 5 of 7 hard sessions as harder than expected.
+>
+> Across 6 similar mornings, 5 of 7 rated workouts with a high average HR zone felt harder than expected.
 >
 > **Recovery**
+>
 > After high-load days, you felt less rested the next morning in 4 of 6 comparisons. Across 5 paired readings, your HRV was 14 ms lower on average.
 >
 > **Something familiar**
-> On Tuesday, March 17, you reported similar fatigue before cycling intervals. You finished the session and described it as unusually demanding.
+>
+> On Tuesday, March 17, you mentioned fatigue and planned cycling intervals. You logged a ride and rated it “Harder than expected”. The next morning you rated energy 3/5.
 >
 > Explore similar mornings →
 
@@ -43,9 +46,9 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 │                                         │
 │ ─────────────────────────────────────── │
 │  TRAINING                            ›  │
-│  You rated 5 of 7 hard sessions as      │
-│  harder than expected. 4 of them still  │
-│  left you satisfied.                    │
+│  Across 6 similar mornings, 5 of 7      │
+│  rated workouts with a high average     │
+│  HR zone felt harder than expected.     │
 │                                         │
 │ ─────────────────────────────────────── │
 │  RECOVERY                            ›  │
@@ -57,10 +60,10 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 │ ─────────────────────────────────────── │
 │  SOMETHING FAMILIAR                  ›  │
 │  ┃ Tue, 17 March · one experience       │
-│  ┃ You noted similar fatigue before     │
-│  ┃ cycling intervals. You finished the  │
-│  ┃ session and called it unusually      │
-│  ┃ demanding. Next morning energy 2→3.  │
+│  ┃ You mentioned fatigue and planned    │
+│  ┃ cycling intervals. You logged a ride │
+│  ┃ and rated it “Harder than expected”. │
+│  ┃ Next morning energy was 3/5.         │
 │                                         │
 │ ─────────────────────────────────────── │
 │  View local summary                  ⌄  │
@@ -104,7 +107,7 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 | **v5** | Morning report on Daily | ✅ |
 | **v6** | Private AI reports and semantic memory | ✅ Scope closed · device follow-up |
 | **v7** | The complete target report | ✅ Scope closed · device follow-up |
-| **v8** | Beyond the morning | 💡 Proposal |
+| **v8** | Beyond the morning | Training comparisons in progress |
 | **v9** | Learning from feedback | 💡 Proposal |
 | **v10** | Reports anywhere | 💡 Proposal |
 
@@ -148,17 +151,17 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 
 Scope closed through v7.5 on 19 December 2026. See the [review and device checks](roadmap.md#v7-milestone-review).
 
-- **Report structure:** the AI writes the target sections (context, **Training**, **Recovery**, **Something familiar**) instead of two generic paragraphs. Leave out any section without evidence.
+- **Report structure:** the writer drafts context, **Recovery** and **Something familiar**. The backend renders **Training** from a selected fact. The phone can add local comparisons. Leave out any section without evidence.
 - **Something familiar on Daily:** the AI receives the same locally chosen familiar mornings shown in Explore, including workouts without notes, alongside the Qdrant recall. Daily shows one dated experience, clearly marked as a single memory.
 - **Proof on tap:** Training and Recovery open the supporting dates grouped by section. Something familiar opens the chosen morning.
 - **Longer follow-ups:** 3- and 7-day outcomes in the report when coverage allows.
 - **Calm UI:** key numbers lead and technical detail lives in Explore. Match refinement becomes automatic.
 
-### v8 · Beyond the morning 💡
+### v8 · Beyond the morning
 
-The same question, asked at other scales:
+The [workout and week comparisons](../product/mvp-diagram.md#v8--training-comparisons) run locally. Race preparation and comeback scenarios remain proposals.
 
-- **Workout:** similar sessions by sport, duration, intensity and order, such as a run after cycling.
+- **Workout:** similar sessions by sport, setting, duration, available watts, pace or distance and order, such as a run after cycling.
 - **Training block:** weekly volume and intensity, then the following week.
 - **Race preparation:** time to race and taper, then the recorded result.
 - **Comeback:** length of the break and the first week back.

@@ -14,7 +14,7 @@ Lead with a useful contrast from the athlete’s history. Mention today’s meas
 >
 > **Training**
 >
-> You rated 5 of 7 hard sessions as harder than expected.
+> Across 6 similar mornings, 5 of 7 rated workouts with a high average HR zone felt harder than expected.
 >
 > **Recovery**
 >
@@ -22,11 +22,19 @@ Lead with a useful contrast from the athlete’s history. Mention today’s meas
 >
 > **Something familiar**
 >
-> On Tuesday, March 17, you reported similar fatigue before cycling intervals. You finished the session and described it as unusually demanding.
+> On Tuesday, March 17, you mentioned fatigue and planned cycling intervals. You logged a ride and rated it “Harder than expected”. The next morning you rated energy 3/5.
 >
 > Explore similar mornings →
 
 This illustrates the tone and hierarchy. The date, numbers and narrative are invented. Omit unsupported sections. Each observation needs its own denominator and supporting dates. A single dated example may help when there is too little evidence for a pattern. Identify it as one experience. Avoid repetitive filler and cherry-picking the largest change.
+
+## Current evidence rules
+
+- **Training** answers explicit questions about difficulty or satisfaction first. A specific personal comparison or sequence can take priority over a generic summary. Prefer fresh observations. Combine compatible measurements and ratings only if their separate samples and dates fit. If space runs out, compare distinct days against the smaller comparison group. Several ratings on one day still describe one day.
+- **Workout comparisons** pair one session per date on each side before reading results. Match sport, recorded setting and duration within 10%. Require at least three measured pairs. Compare median workout HR only for at least three pairs within 5% on average watts or pace and a difference of at least 3 bpm. These editorial cutoffs differ from [browsing similar workouts](../guide.md#training-comparisons).
+- **Intensity** describes a time-weighted average HR zone. Two rides averaging 200 W could have very different structures. Attribute intent to the athlete's own note. Never infer intervals, base training or completion of a plan from averages.
+- **Recovery** keeps independent counts for each metric and horizon. For a specific HRV question after similar load, use disjoint seven-day windows within 10% of the current measured load and the exact third or seventh local day. Require three pairs covering at least half the eligible windows. Count recorded workouts during those follow-up windows separately. Avoid causal claims.
+- **Something familiar** can use one relevant date. A local memory with one eligible rated session may include energy and feeling rested from the next eligible calendar morning strictly before the report date. Missing days stay missing. Feedback and subsequent ratings cannot break a tie between candidate memories.
 
 ## What to check in a draft
 
@@ -35,4 +43,4 @@ This illustrates the tone and hierarchy. The date, numbers and narrative are inv
 - Can the athlete tell a single memory from a pattern? A recalled session needs its original record. A previous report cannot establish what happened.
 - Does the report leave the training decision to the athlete?
 
-The headings illustrate a reading order. [Current reports](../adr/0020-structured-report-verification.md) use two paragraphs. A dated memory requires a verified local date lookup. Keep dates and workout identifiers on the phone. Follow the [release plan](../plan/roadmap.md#release-plan) for semantic recall.
+The [current report](../adr/0020-structured-report-verification.md) starts with context and can include each supported section independently. A dated memory requires a verified local date lookup. Keep dates and workout identifiers on the phone. Follow the [release plan](../plan/roadmap.md#release-plan) for semantic recall.

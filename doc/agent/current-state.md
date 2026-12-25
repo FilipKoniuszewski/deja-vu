@@ -1,12 +1,12 @@
-# Déjà Vu handoff · 23 December 2026
+# Déjà Vu handoff · 25 December 2026
 
 ## Start here
 
 - Follow the **local** [AGENTS.md](../../AGENTS.md). Discuss the project in Polish. Keep code, copy and docs in English.
 - Scope is closed through v7.5. Read the [v7 review](../plan/roadmap.md#v7-milestone-review) for coverage and device gaps.
 - **v8 in progress** · [Training comparisons](../../deja-vu-app/src/training) are local. Daily → **Load · 7 days** opens Similar weeks. Tapping a [workout card](../../deja-vu-app/src/health/WorkoutCard.tsx) opens one sheet with the figures, check-in, similar workouts and heart rate zones. Filip chose this card from Storybook variants on 20 December. For earlier dates open Workout details first. No AI payload or HealthKit permission changes. Distance comes only from the workout total, so rides without it show no distance.
-- Workout matching uses the previous 365 days, sport, duration, available power, pace or distance and same-day order. Show up to six. Weekly matching compares the previous seven complete calendar days with 51 disjoint weeks by duration, sport mix and daily pattern. Show up to five. Later HRV, energy and feedback never rank matches. Weekly deltas require three or more paired weekdays per metric. The heart rate sentence describes only the shown matches.
-- Verified with fictional data in Storybook, including the workout sheet, expanding earlier workouts and weeks. Next check real HealthKit coverage, thresholds and latency on iPhone, and the check-in opened from inside the workout sheet. Keep releases manual. Released to stable through OTA on 21 December from `6f1615c` (update group `5c99ae08`). Confirm it in Settings on the iPhone.
+- Workout matching uses the previous 365 days, sport, duration, available power, pace or distance and same-day order. Show up to six. Weekly matching compares the last complete Monday–Sunday week with 50 disjoint earlier weeks by duration, sport mix and daily pattern. Show up to five. Later HRV, daily resting HR, energy and feedback never rank matches. Weekly deltas require three or more paired weekdays per metric. The heart rate sentence describes only the shown matches.
+- Earlier build verified with fictional data in Storybook, including the workout sheet, expanding earlier workouts and weeks. Next check real HealthKit coverage, thresholds and latency on iPhone, and the check-in opened from inside the workout sheet. Keep releases manual. Released to stable through OTA on 21 December from `6f1615c` (update group `5c99ae08`). See the latest release below.
 - **Open review items** (21 December) · Workouts are de-duplicated by UUID only, so one session saved by two apps counts twice in weeks and can match twice. A workout that crosses midnight into Monday makes its week incomplete. Feedback edited after the selected day is hidden from earlier workouts, because the cutoff uses `updatedAt`. Daily shows rolling seven-day load beside a link to the last calendar week. Matching reads power statistics for every duration candidate. Decide before changing any of these.
 - **Sentence verification** · [Local verifier trials closed](../experiments/ai/sentence-verifiers.md) on 23 December. Keep GPT-5.4 mini for report sentences. TypeScript computes the underlying statistics. We dropped the experimental rules for parsing prose. Personal training data needs separate consent.
 - **Dev on iPhone** · Rebuilt and installed with Expo Updates. Dev skips the native update lookup at startup (`f63b30c`). Dev and stable have separate check-ins, pairing, consent and saved reports. Dev uses the Mac backend on port 3444 (`local.dejavu.memory.dev`, keys in the ignored `deja-vu-bff/.env`). Dev paired with it on 22 December. Its memory is on with an empty queue, so the Dev collection fills from the next note saved before noon. Moving an index from the old Mac listener now uploads every note again (`24f28e7`). Verify repeated manual report generation in Dev.
@@ -16,12 +16,18 @@
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| **v7.0** | Sol writes context, Training, Recovery and Something familiar. Each sentence is verified within its own section. | Done · reports generated on iPhone |
+| **v7.0** | Sol drafts context, Recovery and Something familiar and selects a Training fact. Each sentence is verified within its own section. | Done · reports generated on iPhone |
 | **v7.1** | Up to five mornings chosen by Explore join the Qdrant recall as candidates. | Done |
 | **v7.2** | The phone adds the local date to the chosen morning. | Done · Filip confirmed an update after the service restart |
 | **v7.3** | Training and Recovery open grouped dates. Something familiar opens the selected day. | Implemented |
 | **v7.4** | Optional 3- and 7-day comparisons with separate pair counts. | Implemented · compact layout checked in Storybook |
 | **v7.5** | Automatic refinement before report generation. | Implemented · measure on iPhone |
+
+## December 25 report changes
+
+- Stable backend `d538fd3`, iOS OTA `3d11e1b` (update `01a2ae2`, group `071c5326`, unchanged runtime). See [current data flow](../product/mvp-diagram.md#current-daily-reports) and [evidence rules](../product/morning-report.md#current-evidence-rules).
+- Keep measured averages separate from intent. The current Training schema permits an ID only. Subsequent comparisons, paired source dates, weekly profiles and additional check-ins stay local. The three-second enrichment deadline can leave the verified draft unchanged.
+- Regression checks covered 444 app tests and 103 backend tests, including 36 combinations of HR group, estimation, metric and response count. [Eight fictional model trials](../experiments/ai/training-grounding.md) passed after clarifying how to handle numbers from notes. XCUITest confirmed the initial OTA `01a2ae1`, a regenerated report with all three optional sections, a paired Training comparison, weekly streaks and paired resting HR. Sparse weeks exposed an all-or-nothing display gate. XCUITest confirmed the fix on OTA `01a2ae2` with the full match count, capped list, scored coverage, observed Z4–5 share and no incomplete weekly totals. Check large text and latency before closing v8.
 
 ## Interface
 
@@ -49,7 +55,7 @@ The product question is “Have I felt like this before? What did I do, and how 
 - **v6.0–6.1** · GPT-6.2 Sol writes the report. GPT-5.4 mini checks sentences against the same evidence. The app keeps a local summary available. [SQLCipher history](../../deja-vu-app/src/history/store.ts) stores versions and per-version votes. Useful retains a limited snapshot. Not useful and Dismiss discard it. Deleting reports leaves original check-ins, workout feedback, HealthKit and vectors intact. Original notes stay in SecureStore.
 - **v6.2** · The owner-requested one-time import completed with six distinct normalized 3072-dimensional vectors and revision-only payloads. Do not repeat the import. Entries saved or edited after local noon remain ineligible for morning matching. [Sync](../../deja-vu-app/src/sync/device.ts) runs on foreground, consent changes and check-in changes.
 - **v6.3–6.5** · [Semantic retrieval](../../deja-vu-app/src/sync/recall.ts) reuses the current indexed OpenAI text-embedding-3-large vector. Qdrant searches up to 700 eligible earlier revisions. Mini verifies up to five original notes. [Day context](../../deja-vu-app/src/recall/recallDay.ts) adds readings, workouts, feedback and eligible next-morning ratings only after selection. One verified experience can enrich Daily. Missing data, abstention or a 10-second recall timeout leave the base report path available. Personal end-to-end recall remains unconfirmed.
-- **AI context today** · The writer receives this morning’s evidence, one training group, next-morning HRV and ratings, optional aggregate changes at 3 and 7 days, the previous seven days of load, up to five mornings from Explore and at most one Qdrant memory. Other notes from matched days reach the Mac as background and are not forwarded to the models. See the [approved scope](../adr/0019-private-ai-reports.md#consent-and-scope).
+- **AI context today** · The writer receives this morning’s evidence, one training group, next-morning HRV and ratings, optional aggregate changes at 3 and 7 days, the previous seven days of load, up to five mornings from Explore and at most one Qdrant memory. Other notes from matched days reach the BFF as background and are not forwarded to the models. See the [approved scope](../adr/0019-private-ai-reports.md#consent-and-scope).
 - **Similar mornings** uses physiological matching and optional ratings. Semantic recall is separate and never changes group counts. Keep later outcomes out of ranking. Hybrid ranking and embedding the entire day were not approved.
 
 ## Runtime and authorization

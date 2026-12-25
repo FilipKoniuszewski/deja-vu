@@ -28,6 +28,13 @@ Use an [iPhone development build](../guide.md#read-apple-health-data-on-an-iphon
 - Select a previous day, open the top-right gear and confirm **Data sources** shows that date. Check larger text, back navigation, Done and swipe dismissal. Confirm Daily keeps the selected day. On a paired phone, check **Settings → Mac connection → AI privacy** without pairing again.
 - Compare overnight readings, sleep cutoffs and local dates against **Settings → Data sources** using the [recovery audit](../research/recovery-audit.md#remaining-checks).
 
+## Training comparisons
+
+- Open a workout and inspect earlier sessions. Verify average pace or watts, unknown settings and conflicting settings. Confirm daily resting HR is separate from overnight HRV. A missing pair must leave no invented zero.
+- Open Load · 7 days. Compare the previous Monday–Sunday with the dates shown. Check the full count versus the five displayed results. Verify consecutive days, load by sport and Z4–5 as a share of recorded time. For a partial week verify the scored count, no weekly points total and a zone share based only on measured time in scored sessions. Look for clipping with large text.
+- Check each following-week change against its own weekday pairs. Try sparse readings, a blank following week and a week spanning a daylight saving transition.
+- Compare a report generated with a plan against the logged activity and the actual rating. Verify source dates, recovery horizon and next-day check-in. Inspect the local diagnostics for repeats, incomplete measurements and timeouts.
+
 ## Report history
 
 Use a development build with SQLCipher. Test deletion on disposable fictional records. Personal generation requires explicit approval.

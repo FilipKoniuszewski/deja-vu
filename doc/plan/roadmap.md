@@ -8,6 +8,12 @@ Make the most useful historical observation easy to read on Daily. Keep workout 
 
 Use the [fictional target report](../product/morning-report.md) to review what each section adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
 
+## v8 progress · 25 December 2026
+
+The [current report flow](../product/mvp-diagram.md#current-daily-reports) separates selected statistics from generated prose. The phone compares recorded sessions, preserves the distinct days behind each sample, and can link a rated memory to a following check-in. Similar weeks add measured zone coverage, sport totals, consecutive training days and separately paired resting HR. See [evidence rules](../product/morning-report.md#current-evidence-rules).
+
+Keep v8 open for [device checks](../product/iphone-checks.md#training-comparisons), especially sparse data, latency and large text. The next evaluation should measure how often a useful comparison survives the local time limit and whether a second section adds independent information.
+
 ## v7 milestone review
 
 Scope closed through v7.5 on 19 December 2026. [Daily](../../deja-vu-app/src/recall/SimilarMornings.tsx) prepares a local ranking before requesting a new report. The initial result survives a failed or slow extra pass. A saved report keeps its original dates. Semantic recall can select a different experience from the closest physiological match.
