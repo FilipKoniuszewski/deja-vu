@@ -2,7 +2,7 @@
   "expo": {
     "name": "Déjà Vu",
     "slug": "deja-vu",
-    "icon": "./assets/brand/pulse-loop-icon.png",
+    "icon": "./assets/brand/reflection-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "ios": {
