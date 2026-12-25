@@ -130,7 +130,7 @@ export async function generate(
       return reject(judge, "empty-section");
     return {
       trace: independent
-        ? sectionDecisions(facts, items, selected.kept)
+        ? sectionDecisions(facts, items, selected.kept, selected.removed)
         : undefined,
       limited: draft.limited,
       search: draft.search,

@@ -469,3 +469,57 @@ test("decisions distinguish unselected facts, missing evidence and rejected clai
     }).recovery,
   ).toBe("verified");
 });
+
+test("familiar rejections distinguish relevance from unsupported facts without returning the rejected sentence", () => {
+  const items = [
+    { id: "s1", section: "context" as const, text: "Today." },
+    { id: "s2", section: "training" as const, text: "Training." },
+    {
+      id: "s3",
+      section: "familiar" as const,
+      text: "Private discarded sentence.",
+    },
+  ];
+  for (const [reason, issue] of [
+    ["unrelated_memory", "connection"],
+    ["unsupported_claim", "evidence"],
+    ["incorrect_time", "timing"],
+  ]) {
+    const verdicts = decisions(
+      JSON.stringify({
+        sentences: {
+          s1: ok,
+          s2: ok,
+          s3: { verdict: "insufficient_evidence", reason },
+        },
+      }),
+      items,
+    );
+    expect(verdicts).not.toBeNull();
+    const result = selectSentences(items, verdicts!, e)!;
+    expect(result.kept.familiar).toEqual([]);
+    const trace = sectionDecisions(e, items, result.kept, result.removed);
+    expect(trace).toMatchObject({ familiar: "rejected", familiarIssue: issue });
+    expect(JSON.stringify(trace)).not.toContain("Private");
+  }
+});
+
+test("an unrelated day cannot leave an orphan workout behind", () => {
+  const sample = new Map(e);
+  sample.set("memory", { section: "familiar", fact: "A ride." });
+  const result = selectSentences(
+    [
+      { id: "s1", section: "context", text: "Today." },
+      { id: "s2", section: "familiar", text: "An unrelated earlier morning." },
+      { id: "s3", section: "familiar", text: "You logged a ride." },
+    ],
+    {
+      s1: ok,
+      s2: { verdict: "insufficient_evidence", reason: "unrelated_memory" },
+      s3: ok,
+    },
+    sample,
+  )!;
+  expect(result.kept.familiar).toEqual([]);
+  expect(result.usable).toBe(false);
+});

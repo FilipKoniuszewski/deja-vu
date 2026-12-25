@@ -102,7 +102,7 @@ export function writePrompt(
   const choices = candidates(facts);
   return {
     promptVersion: independent
-      ? "C-sections-2"
+      ? "C-sections-3"
       : search
         ? "C-search-1"
         : allowLimited
@@ -134,6 +134,7 @@ export function writePrompt(
             "Training and Recovery each take at most one {id,text} from their own available evidence. Write one standalone sentence per section. Prefer a question the athlete asked, then a concern or plan, then a useful comparison for similar mornings. Keep populations explicit. Avoid filler, cherry-picking extreme proportions and repeating the same finding.",
             "Training describes rated experiences. Recovery may describe a different aspect such as how rested the athlete felt. Prefer next morning to distant horizons unless the question specifies timing. Distinguish plans, skipped activities and completed sessions.",
             "Keep context under 25 words and centre it on the note. For an explicit question match its exact measure and timing. Never pass a broad sample off as sport-specific. Report harder than expected as a subjective rating, preserving the intensity qualifier.",
+            "For Familiar, paraphrase the earlier day, with clear attribution. Make the connection evident through the specific concern in that earlier note. Do not restate today’s plan as a historical event, merge two notes or infer that the athlete felt the same. Include a recorded session or rating from that same day if relevant. Keep each sentence independently grounded.",
             "Familiar has a stricter test. Start with [] and none. Only add one earlier day if its evidence shares a specific concern, situation or question with today. The shared link must be clear in the text. Similar sleep, HRV, a score or a sport alone never qualifies. A workout the athlete skips today does not match simply because they did it before. Never substitute an unrelated example. Preserve the recorded experience without generalizing or implying membership of either sample.",
           ]
         : [
@@ -380,6 +381,7 @@ const reasons = [
   "incorrect_population",
   "incorrect_time",
   "unsupported_claim",
+  "unrelated_memory",
   "incorrect_interpretation",
   "advice",
   "prediction",
@@ -399,10 +401,15 @@ export function verifyPrompt(
 ): Prompt {
   const fields = object({
     verdict: { type: "string", enum: verdicts },
-    reason: { type: "string", enum: reasons },
+    reason: {
+      type: "string",
+      enum: independent
+        ? reasons
+        : reasons.filter((r) => r !== "unrelated_memory"),
+    },
   });
   return {
-    promptVersion: independent ? "verify-sections-4" : "verify-sections-3",
+    promptVersion: independent ? "verify-sections-5" : "verify-sections-3",
     format: {
       type: "json_schema",
       name: "sentence_verification",
@@ -420,7 +427,7 @@ export function verifyPrompt(
       "Familiar must describe one earlier day. Use only its familiar facts and keep separate sessions distinct. It cannot change any group count.",
       ...(independent
         ? [
-            "Additionally check the relevance of the familiar day against the current note. Mark all familiar sentences insufficient_evidence with reason unsupported_claim if the day has no specific connection to the stated concern or question beyond a shared measurement, generic sport or skipped activity. Do not use current context as proof of past events.",
+            "For Familiar, check factual support and relevance separately. Check each past claim against the selected earlier day only. Use unsupported_claim for an ungrounded fact. For relevance only, compare that day with currentNote and today’s check-in. The earlier note can show a specific shared situation without repeating today’s words. If the connection is absent or only a shared measurement, generic sport or skipped activity, reject all otherwise supported familiar sentences as insufficient_evidence with reason unrelated_memory. Never use today as proof of past events or assume that shared words imply the same symptoms or intent.",
           ]
         : []),
       "Recovery means the next morning. For day3 or day7 check only that exact horizon relative to its own matched mornings. The app adds the time label. Reject claims of continuous change or overlapping populations without evidence.",
@@ -525,6 +532,13 @@ export function selectSentences(
     familiar: [],
   };
   const removed: { section: Section; sentence: number; reason: string }[] = [];
+  // Relevance belongs to the whole selected day, even if a separate
+  // sentence about its workout is factually correct.
+  const unrelated = items.some(
+    (item) =>
+      item.section === "familiar" &&
+      results[item.id]?.reason === "unrelated_memory",
+  );
   for (const section of sections) {
     let gap = false;
     for (const [sentence, item] of items
@@ -532,6 +546,10 @@ export function selectSentences(
       .entries()) {
       const d = results[item.id];
       if (!d) return null;
+      if (section === "familiar" && unrelated) {
+        removed.push({ section, sentence, reason: "unrelated-memory" });
+        continue;
+      }
       const dependent =
         gap &&
         /^(?:this|that|these|those|it|they|also|however|instead|yet|but|and|so|the following|the next)\b/i.test(
@@ -580,6 +598,7 @@ export function sectionDecisions(
   facts: Facts,
   items: Sentence[],
   kept: NonNullable<ReturnType<typeof selectSentences>>["kept"],
+  removed: NonNullable<ReturnType<typeof selectSentences>>["removed"] = [],
 ) {
   function status(...sections: Section[]) {
     const drafted = items.filter((i) => sections.includes(i.section)).length;
@@ -592,7 +611,19 @@ export function sectionDecisions(
       ? "omitted"
       : "unavailable";
   }
+  const reason = removed.find((item) => item.section === "familiar")?.reason;
+  const familiarIssue =
+    reason === "unrelated-memory"
+      ? "connection"
+      : reason === "incorrect-time"
+        ? "timing"
+        : reason === "dependent-sentence" || reason === "sentence-boundary"
+          ? "sentence"
+          : reason
+            ? "evidence"
+            : undefined;
   return {
+    ...(familiarIssue && { familiarIssue }),
     training: status("training"),
     recovery: status("recovery", "day3", "day7"),
     familiar: status("familiar"),
