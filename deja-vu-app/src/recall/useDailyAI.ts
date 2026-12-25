@@ -35,7 +35,11 @@ import {
   type Held,
 } from "./heldReport";
 import { createReportSession, type ReportView } from "./reportSession";
-import { morningRevision, subscribeMorning } from "../checkin/store";
+import {
+  readFeedback,
+  morningRevision,
+  subscribeMorning,
+} from "../checkin/store";
 
 const address = privateAddress;
 const session =
@@ -154,6 +158,7 @@ export function useDailyAI(
               training.current,
               signal,
               explain,
+              readFeedback,
             );
           },
           local: (raw, draft, note, signal, explain) =>

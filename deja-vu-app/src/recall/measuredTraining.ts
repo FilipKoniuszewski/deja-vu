@@ -5,7 +5,10 @@ import { pace, positive } from "../training/match";
 import type { Index } from "../training/readTraining";
 import type { Observation } from "./patterns";
 
+import type { Feedback } from "../checkin/workout";
+export type RatingRead = (id: string) => Promise<Feedback | null>;
 type Pool = {
+  reference: number;
   activity: string;
   name: string;
   matches: Set<number>;
@@ -28,7 +31,10 @@ export async function measuredTraining(
   index: Index,
   signal: AbortSignal,
   explain?: Explain,
-): Promise<(Observation & { distribution: boolean }) | undefined> {
+  ratings?: RatingRead,
+): Promise<
+  (Observation & { distribution: boolean; pairedRatings?: boolean }) | undefined
+> {
   const { activity, name, same, matches } = pool;
   const bike = activity === "Cycling";
   if (signal.aborted) return;
@@ -46,6 +52,25 @@ export async function measuredTraining(
       ? [{ ...w, date, seconds }]
       : [];
   });
+  // Session order breaks duration ties without reading outcomes or excluding
+  // a day just because a prior sport is missing.
+  const prior = new Map<number, Index["records"]>();
+  for (const w of index.records) {
+    const date = new Date(w.start).setHours(0, 0, 0, 0);
+    if (w.end <= w.start || w.end > pool.reference) continue;
+    const day = prior.get(date) ?? [];
+    day.push(w);
+    prior.set(date, day);
+  }
+  const previous = new Map(
+    rows.map((w) => [
+      w.id,
+      prior
+        .get(w.date)
+        ?.filter((x) => x.end <= w.start)
+        .sort((a, b) => b.end - a.end)[0]?.sport,
+    ]),
+  );
   const others = rows.filter((w) => !matches.has(w.date));
   const candidates = rows
     .filter((w) => matches.has(w.date))
@@ -59,12 +84,20 @@ export async function measuredTraining(
           (activity === "Swimming" && a.swimLocation !== b.swimLocation)
         )
           return [];
-        return [{ a, b, distance }];
+        return [
+          {
+            a,
+            b,
+            distance,
+            differentOrder: Number(previous.get(a.id) !== previous.get(b.id)),
+          },
+        ];
       }),
     )
     .sort(
       (x, y) =>
         x.distance - y.distance ||
+        x.differentOrder - y.differentOrder ||
         y.a.start - x.a.start ||
         y.b.start - x.b.start,
     );
@@ -133,7 +166,7 @@ export async function measuredTraining(
       index.averageHR(r.a.id),
       index.averageHR(r.b.id),
     ]);
-    if (positive(a) && positive(b)) heart.push({ a, b });
+    if (positive(a) && positive(b)) heart.push({ a, b, pair: r });
   }
   if (signal.aborted) return;
   explain?.("heart", heart.length);
@@ -147,6 +180,63 @@ export async function measuredTraining(
     if (Math.abs(first - second) >= 3) {
       const count = heart.length === n ? "all " + n : heart.length + " of " + n;
       hr = ` In ${count} pairs at similar average ${metric}, median heart rate across workout averages was ${first} vs ${second} bpm.`;
+    }
+  }
+  // Freeze the pairs before reading feedback. Both members need a rating
+  // recorded after their session and last edited before this morning.
+  if (ratings && hr && heart.length >= 3) {
+    const difficulty = async (w: Row) => {
+      const f = await ratings(w.id).catch(() => null);
+      if (f?.status !== "saved" || !("version" in f) || f.version !== 2) return;
+      const at = Date.parse(f.recordedAt),
+        edit = Date.parse(f.updatedAt);
+      if (w.end <= at && at <= edit && edit < pool.reference)
+        return f.difficulty;
+    };
+    const rated = [];
+    for (const row of heart) {
+      if (signal.aborted) return;
+      const [a, b] = await Promise.all([
+        difficulty(row.pair.a),
+        difficulty(row.pair.b),
+      ]);
+      if (a && b) rated.push({ ...row, first: a, second: b });
+    }
+    const count = rated.length;
+    if (count >= 3 && count * 2 >= heart.length && !signal.aborted) {
+      const harder = "Harder than expected";
+      const left = rated.filter((r) => r.first === harder).length;
+      const right = rated.filter((r) => r.second === harder).length;
+      const first = median(rated.map((r) => r.a)),
+        second = median(rated.map((r) => r.b));
+      // A rated subset cannot reverse the broader HR comparison.
+      const overall =
+        median(heart.map((r) => r.a)) - median(heart.map((r) => r.b));
+      if (
+        left !== right &&
+        Math.abs(first - second) >= 3 &&
+        (first - second) * overall > 0
+      ) {
+        const felt = (hard: number) =>
+          hard
+            ? `${hard} of ${count} felt harder than expected`
+            : `all ${count} felt as expected or easier`;
+        return {
+          body: `Across ${count} pairs of ${name} with similar duration and average ${metric}, median workout HR was ${first} bpm after similar mornings vs ${second} bpm on other days. After similar mornings, ${felt(left)}. On other days, ${felt(right)}.`,
+          distribution: false,
+          pairedRatings: true,
+          sources: [
+            {
+              metric: "ratedMatch",
+              days: rated.map((r) => localDay(new Date(r.pair.a.date))).sort(),
+            },
+            {
+              metric: "ratedOther",
+              days: rated.map((r) => localDay(new Date(r.pair.b.date))).sort(),
+            },
+          ],
+        };
+      }
     }
   }
   if (!hr && heart.length >= 3) explain?.("smallHeart");

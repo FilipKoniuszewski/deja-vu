@@ -540,3 +540,61 @@ test("five ratings from three dates do not outweigh four independent pairs", asy
     "Today\n\nTraining\nYou rated five rides. " + "Extra detail. ".repeat(12);
   expect((await get("experience")).text).toContain("200 W vs 195 W");
 });
+
+test("joint HR and difficulty use the same pairs and prior edits, never a partial rating", async () => {
+  const { records, index, controller, snapshot, draft } = measured();
+  const feedback = new Map(
+    records.map((w, i) => [
+      w.id,
+      {
+        status: "saved",
+        version: 2,
+        recordedAt: new Date(w.end).toISOString(),
+        updatedAt: new Date(w.end).toISOString(),
+        difficulty: i < 4 ? "Harder than expected" : "As expected",
+      },
+    ]),
+  );
+  const show = () =>
+    withRecordedTraining(
+      snapshot,
+      draft,
+      false,
+      [],
+      hint,
+      index,
+      controller.signal,
+      undefined,
+      async (id) => feedback.get(id),
+    );
+  const first = await show();
+  expect(first.text).toContain(
+    "4 of 4 felt harder than expected. On other days, all 4 felt as expected or easier",
+  );
+  expect(first.text).toContain("144 bpm after similar mornings vs 138 bpm");
+  expect(
+    readSources(JSON.stringify(first.sources), localDay(new Date(ref))),
+  ).toEqual(first.sources);
+  feedback.get(records[1].id).updatedAt = new Date(ref).toISOString();
+  expect((await show()).text).toContain(
+    "3 of 3 felt harder than expected. On other days, all 3 felt as expected or easier",
+  );
+  feedback.delete(records[2].id);
+  expect((await show()).text).not.toContain("harder than expected");
+  expect((await show()).text).toContain("200 W vs 195 W");
+});
+test("matching prioritizes the same previous sport among equal-duration partners", async () => {
+  const { records, get } = measured();
+  const before = (w) => ({
+    ...w,
+    id: w.id + "before",
+    sport: 37,
+    activity: "Running",
+    start: w.start - 3600000,
+    end: w.start - 1,
+  });
+  records.push(before(records[0]), before(records[7]));
+  records[0].watts = 300;
+  records[7].watts = 300;
+  expect((await get()).text).toContain("all 4 pairs");
+});

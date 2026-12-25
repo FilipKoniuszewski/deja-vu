@@ -637,3 +637,61 @@ test("day seven uses completed pairs and counts intervening recorded sessions", 
   ).toEqual(result.sources);
   expect(loadResponse(ref, week, history.slice(2), records, 7)).toBeUndefined();
 });
+
+test("energy after consecutive days uses separate dates and needs today's context", async () => {
+  const { sequenceRecovery } = await import("../sequenceRecovery");
+  const records = new Map(),
+    mornings = new Map();
+  for (const n of [1, 2, 4, 5, 8, 12, 13, 16, 20, 21, 24])
+    records.set(day(n), [session(n)]);
+  const entry = (i, energy) => ({
+    scores: { ...scores, energy },
+    at: day(i) + 8 * hour,
+  });
+  for (const n of [4, 8, 12, 16, 20, 24]) {
+    mornings.set(day(n), entry(n, 4));
+    mornings.set(day(n - 1), entry(n - 1, n % 8 ? 2 : 4));
+  }
+  const get = () => sequenceRecovery(ref, records, mornings);
+  const result = get();
+  expect(result.body).toContain("3 of 3");
+  expect(result.body).toContain("held steady or rose in all 3");
+  expect(
+    readSources(
+      JSON.stringify({ Recovery: result.sources }),
+      localDay(new Date(ref)),
+    ).Recovery,
+  ).toEqual(result.sources);
+  const draft = enrich(
+    { text: "Today" },
+    false,
+    [],
+    hint,
+    { memories: [] },
+    undefined,
+    result,
+  );
+  expect(draft.text).toContain("Recovery\nAfter consecutive");
+  expect(draft.text).not.toContain("3 days later");
+  mornings.set(day(4), { ...entry(4, 4), at: day(4) + 12 * hour });
+  expect(get()).toBeUndefined();
+  mornings.set(day(4), entry(4, 4));
+  records.delete(day(2));
+  expect(get()).toBeUndefined();
+});
+
+test("a personal contrast outranks a raw count while equal rates need a direct question", async () => {
+  const equal = rated.map((w) => ({
+    ...w,
+    rating: { ...w.rating, difficulty: "As expected" },
+  }));
+  expect(await personalBaseline(equal, hint, loads)).toBeUndefined();
+  expect(
+    await personalBaseline(equal, { ...hint, question: "difficulty" }, loads),
+  ).toBeDefined();
+  const baseline = await personalBaseline(rated, hint, loads);
+  const draft = { text: "Today\n\nTraining\nYou rated three rides." };
+  expect(
+    enrich(draft, false, [], hint, { memories: [] }, baseline).text,
+  ).toContain("on other rated mornings");
+});

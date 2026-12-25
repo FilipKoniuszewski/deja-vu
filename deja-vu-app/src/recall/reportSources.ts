@@ -5,12 +5,16 @@ import type { ReportContextV2 } from "./reportContextV2";
 
 const labels = {
   training: "Rated workouts",
+  ratedMatch: "Paired ratings on matched days",
+  ratedOther: "Paired ratings on other days",
   recorded: "Workouts on matched days",
   reference: "Workouts on other days",
   sequence: "Workouts after the selected sport",
   otherSequence: "Workouts after other recorded sports",
   following: "Morning check-ins after training",
   contrast: "Rated workouts on mornings with both features",
+  consecutive: "Consecutive workout days",
+  isolated: "Workout days with no workout logged the day before",
   load: "HRV after comparable training loads",
   focus: "Mornings with the selected score",
   other: "Other rated mornings",
@@ -116,9 +120,13 @@ export function readSources(
           return;
         if (
           (metric === "load" && !horizon) ||
+          ((metric === "consecutive" || metric === "isolated") &&
+            horizon !== undefined) ||
           !Object.hasOwn(labels, metric) ||
           [
             "training",
+            "ratedMatch",
+            "ratedOther",
             "focus",
             "other",
             "following",

@@ -85,14 +85,20 @@ export async function personalBaseline(
   const satisfaction =
     hint.question === "satisfaction" ||
     (hint.question === "experience" && metric === "motivation");
-  const fraction = (group: Rated[]) =>
+  const count = (group: Rated[]) =>
     group.filter((w) =>
       satisfaction
         ? w.rating.satisfaction === "Satisfied"
         : w.rating.difficulty === "Harder than expected",
-    ).length +
-    " of " +
-    group.length;
+    ).length;
+  // Equal proportions still answer a direct question but add no contrast
+  // to a generic report.
+  if (
+    hint.question === "experience" &&
+    count(focus) * other.length === count(other) * focus.length
+  )
+    return;
+  const fraction = (group: Rated[]) => count(group) + " of " + group.length;
   const dates = (group: Rated[]) =>
     group.map((w) => localDay(new Date(w.date))).sort();
   const sources: SourceGroup[] = [

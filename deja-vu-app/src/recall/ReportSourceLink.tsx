@@ -106,10 +106,14 @@ export function ReportSourceLink({
                 const count = group.days.length;
                 const rated = [
                   "training",
+                  "ratedMatch",
+                  "ratedOther",
                   "focus",
                   "other",
                   "contrast",
                 ].includes(group.metric);
+                const sequence =
+                  group.metric === "consecutive" || group.metric === "isolated";
                 const mornings = group.metric === "following";
                 return (
                   <View style={{ gap: 10 }} key={sourceLabel(group)}>
@@ -136,12 +140,15 @@ export function ReportSourceLink({
                             : recovery
                               ? group.metric === "load"
                                 ? "Morning after the week"
-                                : "Matched morning"
+                                : sequence
+                                  ? "Workout day"
+                                  : "Matched morning"
                               : r.count +
                                 (rated ? " rated" : " recorded") +
                                 (r.count === 1 ? " workout" : " workouts"),
                         )}
-                        {(group.metric === "sequence" ||
+                        {(sequence ||
+                          group.metric === "sequence" ||
                           group.metric === "otherSequence") &&
                           link(shiftDay(r.date, -1), "Previous day")}
                         {recovery &&

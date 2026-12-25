@@ -1,3 +1,5 @@
+import { sequenceRecovery } from "./sequenceRecovery";
+import { readFeedback } from "../checkin/store";
 import type { Explain } from "../history/reportChecks";
 import { withRecordedTraining } from "./recordedTraining";
 import { personalPattern, loadResponse, type Observation } from "./patterns";
@@ -46,10 +48,17 @@ export function enrich(
     baseline &&
     (direct ||
       (!past.training(baseline.body) &&
-        (!training || past.training(training.body))));
+        (!training ||
+          past.training(training.body) ||
+          baseline.sources[0]?.metric === "focus")));
   const recovery = sections.find((s) => s.title === "Recovery");
+  const recoveryText =
+    response &&
+    (response.sources[0]?.metric === "consecutive"
+      ? response.body
+      : "3 days later · " + response.body);
   const useResponse =
-    response && !recovery && !past.recovery("3 days later · " + response.body);
+    response && recoveryText && !recovery && !past.recovery(recoveryText);
   const alternative =
     (!memory || repeated) && !direct
       ? yearMemory(year.memories, recent, year.rated, yesterday, year.mornings)
@@ -69,7 +78,7 @@ export function enrich(
   const parts = [context];
   if (useBaseline) parts.push("Training\n" + baseline.body);
   else if (training) parts.push("Training\n" + training.body);
-  if (useResponse) parts.push("Recovery\n3 days later · " + response.body);
+  if (useResponse) parts.push("Recovery\n" + recoveryText);
   else if (recovery) parts.push("Recovery\n" + recovery.body);
   if (alternative) parts.push(alternative);
   else if (memory && !repeated)
@@ -193,7 +202,10 @@ export async function localReport(
     hint,
     year,
     baseline,
-    response,
+    response ??
+      (hint.question === "experience" && !asksLoad
+        ? sequenceRecovery(date, summaries, year.mornings)
+        : undefined),
     yesterday,
   );
   if (baseline && enriched.sources?.Training !== baseline.sources)
@@ -211,5 +223,6 @@ export async function localReport(
     index,
     signal,
     explain,
+    readFeedback,
   );
 }

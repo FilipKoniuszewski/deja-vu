@@ -1,6 +1,6 @@
 import type { Observation } from "./patterns";
 import type { Explain } from "../history/reportChecks";
-import { measuredTraining } from "./measuredTraining";
+import { measuredTraining, type RatingRead } from "./measuredTraining";
 import type { Index } from "../training/readTraining";
 import {
   averageZoneLabel,
@@ -307,6 +307,7 @@ export async function withRecordedTraining(
   index?: Index | null,
   signal?: AbortSignal,
   explain?: Explain,
+  readRating?: RatingRead,
 ): Promise<Draft> {
   const {
     entry: { summaries },
@@ -385,7 +386,13 @@ export async function withRecordedTraining(
     const sequence = duration?.sources[0].metric === "sequence";
     const measured =
       index && signal
-        ? await measuredTraining(pool, index, signal, explain).catch(() => {
+        ? await measuredTraining(
+            pool,
+            index,
+            signal,
+            explain,
+            readRating,
+          ).catch(() => {
             explain?.("index");
             return undefined;
           })
@@ -435,6 +442,7 @@ export async function withRecordedTraining(
       !repeated &&
       !mixed &&
       selected !== "sequence" &&
+      !(choice === measured && measured.pairedRatings) &&
       ratings?.length &&
       ratings.every((r) => r.activity === pool.activity)
     ) {
