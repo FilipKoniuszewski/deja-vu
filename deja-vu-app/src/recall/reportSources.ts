@@ -115,7 +115,7 @@ export function readSources(
         )
           return;
         if (
-          (metric === "load" && horizon !== 3) ||
+          (metric === "load" && !horizon) ||
           !Object.hasOwn(labels, metric) ||
           [
             "training",

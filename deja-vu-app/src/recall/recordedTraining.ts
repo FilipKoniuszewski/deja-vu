@@ -441,7 +441,10 @@ export async function withRecordedTraining(
       if (rated && rated.days.length === ratings.length && body.length <= 320) {
         choice = { body, sources: [...choice.sources, rated] };
         explain?.("combined");
-      } else if (ratings.length > choice.sources[0].days.length) {
+      } else if (
+        new Set(ratings.map((r) => r.date)).size >
+        Math.min(...choice.sources.map((source) => new Set(source.days).size))
+      ) {
         return keep("larger");
       }
     }

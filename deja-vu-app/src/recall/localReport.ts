@@ -52,7 +52,7 @@ export function enrich(
     response && !recovery && !past.recovery("3 days later · " + response.body);
   const alternative =
     (!memory || repeated) && !direct
-      ? yearMemory(year.memories, recent, year.rated, yesterday)
+      ? yearMemory(year.memories, recent, year.rated, yesterday, year.mornings)
       : undefined;
   const skipped: NonNullable<Draft["skipped"]> = [];
   if (!training && baseline && !useBaseline && past.training(baseline.body))
@@ -113,10 +113,11 @@ export async function localReport(
     search.scoresToday,
   );
   if (signal.aborted) return draft;
+  const three = /(?:^|\s)(?:3|three|trzech|trzy)\s+(?:dni|days)/i.test(note);
+  const seven = /(?:^|\s)(?:7|seven|siedem|siedmiu)\s+(?:dni|days)/i.test(note);
+  const horizon = seven && !three ? 7 : 3;
   const asksLoad =
-    /\bhrv\b/i.test(note) &&
-    /obciąż|load/i.test(note) &&
-    /(?:^|\s)(?:3|three|trzech|trzy)\s+(?:dni|days)/i.test(note);
+    /\bhrv\b/i.test(note) && /obciąż|load/i.test(note) && (three || seven);
   if (!hint && !asksLoad) {
     explain?.("hint");
     return draft;
@@ -127,7 +128,13 @@ export async function localReport(
     asksLoad ||
     (hint?.question === "experience" &&
       (hint.sport !== "none" || hint.previous !== "none"))
-      ? loadResponse(date, snapshot.week, search.history ?? [], search.loads)
+      ? loadResponse(
+          date,
+          snapshot.week,
+          search.history ?? [],
+          search.loads,
+          asksLoad ? horizon : 3,
+        )
       : undefined;
   if (asksLoad && response) {
     explain?.("load");
@@ -137,7 +144,7 @@ export async function localReport(
     const parts = [context];
     const training = sections.find((s) => s.title === "Training");
     if (training) parts.push("Training\n" + training.body);
-    parts.push("Recovery\n3 days later · " + response.body);
+    parts.push("Recovery\n" + horizon + " days later · " + response.body);
     const memory = sections.find((s) => s.title === "Something familiar");
     if (memory)
       parts.push("Something familiar\n" + memory.detail + "\n" + memory.body);

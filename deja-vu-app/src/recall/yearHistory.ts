@@ -114,7 +114,9 @@ export type Rated = {
   rating: NonNullable<ReturnType<typeof savedRating>>;
 };
 type Memory = { date: number; rank: number; body: string; shared?: string[] };
+type CheckIns = Map<number, { scores: Scores; at: number }>;
 export type Year = {
+  mornings?: CheckIns;
   rated: Rated[];
   memories: Memory[];
   previousConfirmed: boolean;
@@ -137,6 +139,7 @@ export async function readYear(
 ): Promise<Year> {
   const rated: Rated[] = [],
     memories: Memory[] = [];
+  const mornings: CheckIns = new Map();
   const afterSport: Year["afterSport"] = [];
   const first = shiftDay(reference, -historyDays);
   const seen = new Set<string>();
@@ -184,6 +187,11 @@ export async function readYear(
           ? entry
           : null;
 
+        if (morning)
+          mornings.set(date, {
+            scores: morning.scores,
+            at: Date.parse(morning.recordedAt),
+          });
         const matches =
           morning &&
           hint.metric &&
@@ -268,7 +276,7 @@ export async function readYear(
     !!sessions
       .get(shiftDay(reference, -1))
       ?.some((w) => w.activity === hint.previous);
-  return { rated, memories, afterSport, previousConfirmed };
+  return { mornings, rated, memories, afterSport, previousConfirmed };
 }
 
 const normalizedObservation = (body: string) =>
@@ -315,6 +323,7 @@ export function yearMemory(
   recent: readonly string[],
   rated: Rated[] = [],
   yesterday?: { date: number; text: string; savedAt: number },
+  mornings?: CheckIns,
 ) {
   const { repeated } = recentObservations(recent);
   const rank = memories.reduce((highest, m) => Math.max(highest, m.rank), 0);
@@ -356,6 +365,14 @@ export function yearMemory(
       "” and “" +
       w.rating.satisfaction +
       "”.";
+    const next = mornings?.get(shiftDay(best.date, 1));
+    if (next && next.at > w.end)
+      body +=
+        " The next morning you rated energy " +
+        next.scores.energy +
+        "/5 and feeling rested " +
+        next.scores.rested +
+        "/5.";
   }
   return (
     "Something familiar\n" +

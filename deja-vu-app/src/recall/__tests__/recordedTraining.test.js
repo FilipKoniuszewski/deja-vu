@@ -527,3 +527,16 @@ test("a larger sample reports the paired distribution even when the medians near
   expect(wide).toContain("more than 5%");
   expect(wide).not.toContain("0 of");
 });
+
+test("five ratings from three dates do not outweigh four independent pairs", async () => {
+  const { draft, get, sessions } = ratedRides();
+  sessions.push(
+    ...sessions.slice(0, 2).map((w, i) => ({ ...w, id: "extra" + i })),
+  );
+  draft.sources.Training[0].days = sessions
+    .map((w) => localDay(new Date(w.date)))
+    .sort();
+  draft.text =
+    "Today\n\nTraining\nYou rated five rides. " + "Extra detail. ".repeat(12);
+  expect((await get("experience")).text).toContain("200 W vs 195 W");
+});

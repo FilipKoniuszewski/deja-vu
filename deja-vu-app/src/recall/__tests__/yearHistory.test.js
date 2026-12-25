@@ -578,3 +578,49 @@ test("local memory matrix covers bilingual topics, negation, missing ratings and
     }
   }
 });
+
+test("a dated memory adds only the exact following check-in after selection", async () => {
+  const summaries = new Map([[day(2), [session(2)]]]);
+  const year = await readYear(
+    ref,
+    summaries,
+    new Set([day(2), day(1), ref]),
+    hint,
+    signal,
+    {
+      ...reads(2),
+      readMorning: async (key) =>
+        reads(key === localDay(new Date(day(2))) ? 2 : 1).readMorning(),
+    },
+  );
+  const show = () =>
+    yearMemory(year.memories, [], year.rated, undefined, year.mornings);
+  expect(show()).toContain(
+    "The next morning you rated energy 2/5 and feeling rested 3/5.",
+  );
+  expect(year.mornings.has(ref)).toBe(false);
+  year.mornings.delete(day(1));
+  expect(show()).not.toContain("next morning");
+  expect(show()).toContain("As expected");
+});
+
+test("day seven uses completed pairs and counts intervening recorded sessions", () => {
+  const week = { points: 100, complete: true, estimated: false };
+  const records = [8, 15, 22, 29].map((i) => ({
+    ...session(i),
+    points: 100,
+    estimated: false,
+  }));
+  const history = [0, 7, 14, 21, 28].map((i) => reading(i, 80 - i));
+  const result = loadResponse(ref, week, history, records, 7);
+  expect(result.body).toContain("3 of 3 paired");
+  expect(result.body).toContain("3 workouts");
+  expect(result.sources[0].days).toHaveLength(3);
+  expect(
+    readSources(
+      JSON.stringify({ Recovery: result.sources }),
+      localDay(new Date(ref)),
+    ).Recovery,
+  ).toEqual(result.sources);
+  expect(loadResponse(ref, week, history.slice(2), records, 7)).toBeUndefined();
+});

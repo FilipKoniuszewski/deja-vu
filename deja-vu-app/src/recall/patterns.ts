@@ -135,6 +135,7 @@ export function loadResponse(
   week: RecentLoad["week"] | null,
   history: Morning[],
   records?: LoadRecord[],
+  horizon: 3 | 7 = 3,
 ): Observation | undefined {
   if (
     !week?.complete ||
@@ -148,6 +149,7 @@ export function loadResponse(
   const windows: number[] = [];
   for (let i = 7; i <= historyDays - 7; i += 7) {
     const start = shiftDay(date, -i);
+    if (shiftDay(start, horizon) >= date) continue;
     const prior = loadBefore(start, records).week;
     if (
       prior.complete &&
@@ -160,11 +162,26 @@ export function loadResponse(
   const byDate = new Map(history.map((d) => [d.date, d]));
   const pairs = windows.flatMap((date) => {
     const a = valid(byDate.get(date)),
-      b = valid(byDate.get(shiftDay(date, 3)));
+      b = valid(byDate.get(shiftDay(date, horizon)));
     return a && b ? [{ date, higher: b > a }] : [];
   });
   if (pairs.length < minimumPairedDays || pairs.length * 2 < windows.length)
     return;
+  // Count starts only within the paired follow-up windows. Their contents
+  // never qualify a week or change the denominator.
+  const between = pairs.reduce((sum, p) => {
+    const end = shiftDay(p.date, horizon);
+    return (
+      sum +
+      records.filter(
+        (w) =>
+          w.start >= p.date &&
+          w.start < end &&
+          w.end > w.start &&
+          w.end <= date,
+      ).length
+    );
+  }, 0);
   return {
     body:
       "After " +
@@ -173,9 +190,14 @@ export function loadResponse(
       pairs.filter((p) => p.higher).length +
       " of " +
       pairs.length +
-      " paired readings compared with the morning after each week.",
+      " paired readings compared with the morning after each week." +
+      (between
+        ? " Across those follow-up windows you logged " +
+          between +
+          (between === 1 ? " workout." : " workouts.")
+        : ""),
     sources: [
-      { metric: "load", horizon: 3, days: calendar(pairs.map((p) => p.date)) },
+      { metric: "load", horizon, days: calendar(pairs.map((p) => p.date)) },
     ],
   };
 }
