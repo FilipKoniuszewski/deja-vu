@@ -444,21 +444,25 @@ test("an explicit load question selects day three but a generic recovery questio
   const draft = {
     text: "Today\n\nTraining\nRated rides.\n\nRecovery\nNext day.",
   };
-  const get = (note) =>
+  const get = (note, question = "recovery") =>
     localReport(
       snapshot,
-      { search: { ...hint, question: "recovery" } },
+      { search: { ...hint, question } },
       draft,
       note,
       signal,
       async () => [],
     );
   expect(await get("What about my HRV?")).toBe(draft);
-  const result = await get("HRV po 3 dniach po podobnym obciążeniu?");
+  const result = await get(
+    "HRV po 3 dniach po podobnym obciążeniu?",
+    "loadHrv3",
+  );
   expect(result.text).toContain(
     "Training\nRated rides.\n\nRecovery\n3 days later",
   );
   expect(result.sources.Recovery[0].metric).toBe("load");
+  expect(await get("HRV po tygodniu od obciążenia?", "loadHrv7")).toBe(draft);
   snapshot.entry.search.loads.push({
     ...session(29),
     points: 100,
@@ -468,10 +472,18 @@ test("an explicit load question selects day three but a generic recovery questio
   for (const note of [
     "HRV po 7 dniach po podobnym obciążeniu?",
     "HRV seven days after a similar load?",
+    "Co z HRV tydzień po takim obciążeniu?",
+    "Nie po 3 dniach, tylko po 7 dniach od obciążenia — jak wyglądało HRV?",
   ]) {
-    expect((await get(note)).sources.Recovery[0].horizon).toBe(7);
+    expect((await get(note, "loadHrv7")).sources.Recovery[0].horizon).toBe(7);
   }
   expect(await get("HRV and training load over the last 7 days?")).toBe(draft);
+  expect(
+    await get("Nie pytam o HRV po 7 dniach od obciążenia. Jak spałem?"),
+  ).toBe(draft);
+  expect(await get("", "loadHrv7")).toBe(draft);
+  expect(await get("HRV po 7 dniach od obciążenia?", "loadHrv4")).toBe(draft);
+  expect(await get("HRV po 7 dniach od obciążenia?", "none")).toBe(draft);
 });
 
 test("repeat diagnostics cover suppressed recovery and displaced familiar sections", () => {

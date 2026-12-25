@@ -102,9 +102,9 @@ export function writePrompt(
   const choices = candidates(facts);
   return {
     promptVersion: independent
-      ? "C-sections-4"
+      ? "C-sections-5"
       : search
-        ? "C-search-1"
+        ? "C-search-2"
         : allowLimited
           ? "C-focus-3"
           : "C-focus-1",

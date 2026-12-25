@@ -123,37 +123,32 @@ export async function localReport(
     search.scoresToday,
   );
   if (signal.aborted) return draft;
-  // A duration such as "load over the last seven days" is not a follow-up.
-  const followUp =
-    /(?:\b(?:po|za|after|in)\s+(3|7|three|seven|trzech|trzy|siedem|siedmiu)\s+(?:dniach|dni|days)\b|\b(3|7|three|seven|trzy|siedem)\s+(?:dni|days)\s+(?:po|później|after|later)\b)/i.exec(
-      note,
-    );
-  const horizon = /^(7|seven|siedem|siedmiu)$/i.test(
-    followUp?.[1] ?? followUp?.[2] ?? "",
-  )
-    ? 7
-    : 3;
-  const asksLoad =
-    /\bhrv\b/i.test(note) && /obciąż|\bload\b/i.test(note) && !!followUp;
-  if (!hint && !asksLoad) {
+  if (!hint) {
     explain?.("hint");
     return draft;
   }
+  const horizon =
+    hint.question === "loadHrv3"
+      ? 3
+      : hint.question === "loadHrv7"
+        ? 7
+        : undefined;
   const limited = "limited" in raw && raw.limited === true;
   const history = await recent().catch(() => []);
   const response =
-    asksLoad ||
-    (hint?.question === "experience" &&
+    horizon ||
+    (hint.question === "experience" &&
       (hint.sport !== "none" || hint.previous !== "none"))
       ? loadResponse(
           date,
           snapshot.week,
           search.history ?? [],
           search.loads,
-          asksLoad ? horizon : 3,
+          horizon ?? 3,
         )
       : undefined;
-  if (asksLoad && response) {
+  if (horizon) {
+    if (!response) return draft;
     explain?.("load");
     const { context, sections } = reportSections(draft.text);
     if (!limited && sections.some((s) => s.title === "Looking back"))
@@ -169,10 +164,6 @@ export async function localReport(
       text: parts.join("\n\n"),
       sources: { ...draft.sources, Recovery: response.sources },
     };
-  }
-  if (!hint) {
-    explain?.("hint");
-    return draft;
   }
   const year = await readYear(
     date,
@@ -204,7 +195,7 @@ export async function localReport(
     year,
     baseline,
     response ??
-      (hint.question === "experience" && !asksLoad
+      (hint.question === "experience"
         ? sequenceRecovery(date, summaries, year.mornings)
         : undefined),
     yesterday,

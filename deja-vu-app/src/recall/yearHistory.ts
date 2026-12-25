@@ -19,7 +19,13 @@ const sports = [
   "Cycling",
   "Traditional strength training",
 ];
-const questions = ["experience", "difficulty", "satisfaction"];
+const questions = [
+  "experience",
+  "difficulty",
+  "satisfaction",
+  "loadHrv3",
+  "loadHrv7",
+];
 const words = (note: string) =>
   new Set(note.toLowerCase().match(/[a-ząćęłńóśźż]+/g));
 

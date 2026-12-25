@@ -379,6 +379,14 @@ test("search is negotiated, constrained to today's words and isolated from verif
     draftEvidence(JSON.stringify({ ...body, search: s }), sample, true, true);
   expect(parse(search)?.search?.terms).toEqual(["kayaking"]);
   expect(draftEvidence(JSON.stringify(body), sample, true)).toBeNull();
+  for (const question of ["loadHrv3", "loadHrv7"] as const) {
+    expect(parse({ ...search, question })?.search?.question).toBe(question);
+  }
+  expect(parse({ ...search, question: "loadHrv4" })).toBeNull();
+  sample.delete("currentNote");
+  expect(parse({ ...search, question: "loadHrv7" })?.search?.question).toBe(
+    "none",
+  );
   expect(parse({ ...search, sport: "custom" })).toBeNull();
   expect(parse({ ...search, extra: 1 })).toBeNull();
   expect(parse(undefined)).toBeNull();
