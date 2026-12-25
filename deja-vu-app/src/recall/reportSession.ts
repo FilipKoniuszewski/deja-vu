@@ -1,6 +1,6 @@
 import { auditReport } from "../history/reportAudit";
 import { reportSources, type ReportSources } from "./reportSources";
-import { reportText } from "./reportSections";
+import { describeRatings, reportText } from "./reportSections";
 import type { HistoryStore } from "../history/store";
 import { forget, type Vault } from "../pairing/client";
 import { privateOrigin, tokenKey } from "../pairing/origin";
@@ -343,6 +343,7 @@ export function createReportSession(
         data.followUpSources,
       );
       const original = text;
+      text = describeRatings(text, context.training);
       let localStatus: Parameters<typeof auditReport>[4];
       if (local && consent.notes && note) {
         clearTimeout(timer);

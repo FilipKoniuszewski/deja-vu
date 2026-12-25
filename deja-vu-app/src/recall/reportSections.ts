@@ -173,3 +173,55 @@ export function familiarDay(detail: string | undefined) {
     if (memoryDate.format(date) + " · One experience" === detail) return +date;
   }
 }
+
+// The writer sees only the harder-than-expected count. Use the complete
+// local distribution when that count is zero. Keep the same dated sample.
+export function describeRatings(
+  text: string,
+  data: ReportContextV2["training"],
+) {
+  if (!data || data.difficulty["Harder than expected"] !== 0) return text;
+  const section = reportSections(text).sections.find(
+    (s) => s.title === "Training",
+  );
+  if (
+    !section ||
+    !/\b(harder|difficulty|more difficult|tougher|more challenging)\b/i.test(
+      section.body,
+    )
+  )
+    return text;
+  const same = data.difficulty["As expected"],
+    easier = data.difficulty["Easier than expected"];
+  const n = data.coverage.total;
+  if (!n || same + easier !== n) return text;
+  const sample =
+    data.intensity.toLowerCase() +
+    " workouts you rated across " +
+    data.ratedDays +
+    " days with similar mornings";
+  const description =
+    same && easier
+      ? "Of the " +
+        n +
+        " " +
+        sample +
+        ", " +
+        same +
+        " felt as expected and " +
+        easier +
+        " felt easier than expected."
+      : "All " +
+        n +
+        " " +
+        sample +
+        " felt " +
+        (same ? "as expected." : "easier than expected.");
+  const caveat = data.coverage.reasons.includes("estimated")
+    ? " Some intensity levels were estimated."
+    : "";
+  return text.replace(
+    "\n\nTraining\n" + section.body,
+    "\n\nTraining\n" + description + caveat,
+  );
+}

@@ -679,3 +679,50 @@ test("local search is opt-in, runs after validation and never expands the POST b
     ).text,
   ).toBe(shown);
 });
+
+test("zero harder ratings describe the actual difficulty split without inventing four easy experiences", async () => {
+  const { run, config } = await setup();
+  const context = noteTrialContext("twoSessions", false);
+  const training = context.training;
+  Object.assign(training, {
+    intensity: "Easy",
+    ratedDays: 4,
+    coverage: { total: 4, reasons: [] },
+    difficulty: {
+      "Easier than expected": 1,
+      "As expected": 3,
+      "Harder than expected": 0,
+    },
+    sources: ["m1", "m2", "m3", "m4"],
+    harderAndSatisfied: 0,
+    satisfaction: { Satisfied: 4, Neutral: 0, Disappointed: 0 },
+  });
+  const body =
+    "Across 4 distinct matched mornings, you rated 0 of 4 easy workouts as harder than expected.";
+  config.reply = (id) => ({
+    id,
+    similarMornings: context.similarMornings,
+    context: ["Today."],
+    training: [body],
+    recovery: ["Paired readings."],
+    familiar: [],
+  });
+  const get = async () =>
+    (
+      await run({
+        mode: "manual",
+        build: async () => ({ context, identity: "test" }),
+      })
+    ).text;
+  expect(await get()).toContain(
+    "3 felt as expected and 1 felt easier than expected.",
+  );
+  training.difficulty["Easier than expected"] = 0;
+  training.difficulty["As expected"] = 4;
+  training.coverage.reasons = ["estimated"];
+  const text = await get();
+  expect(text).toContain("All 4");
+  expect(text).toContain("estimated");
+  expect(text).toContain("Recovery\nPaired readings.");
+  expect(text).not.toContain("0 of 4");
+});
