@@ -227,7 +227,7 @@ def renew(target, automatic, configuration=None):
     message = "Installed " + bundle + ". Profile expires " + display(candidate)
     print(message)
     if automatic:
-        subprocess.run(["osascript", "-e", 'display notification "' + message + '" with title "Déjà Vu"'],
+        subprocess.run(["osascript", "-e", 'display notification "' + message + '" with title "Deja Vu"'],
                        capture_output=True)
 
 

@@ -394,7 +394,7 @@ export function MorningExplorer({
             </Text>
           </View>
         ) : (
-          <Text style={[dailyCard.kicker, s.grow]}>DÉJÀ VU</Text>
+          <Text style={[dailyCard.kicker, s.grow]}>DEJA VU</Text>
         )}
         <Pressable accessibilityRole="button" onPress={close} style={s.done}>
           <Text style={s.strong}>Done</Text>

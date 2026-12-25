@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 
 // Isolate the module cache and __DEV__ just as separate iOS launches do.
 for (const [mode, label] of [
-  ["dev", "Déjà Vu Dev"],
-  ["embedded", "Déjà Vu · Built-in"],
-  ["ota", "Déjà Vu · OTA · abcdef0"],
+  ["dev", "Deja Vu Dev"],
+  ["embedded", "Deja Vu · Built-in"],
+  ["ota", "Deja Vu · OTA · abcdef0"],
 ]) {
   test(`iOS settings label on ${mode} launch`, () => {
     const result = Bun.spawnSync([process.execPath, "-e", `

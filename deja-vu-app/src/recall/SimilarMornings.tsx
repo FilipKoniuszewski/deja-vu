@@ -563,7 +563,7 @@ export function MorningReportCard({
     <View style={dailyCard.report}>
       <View style={s.heroTop}>
         <Text style={[dailyCard.kicker, { flex: 1 }]}>
-          DÉJÀ VU · MORNING REPORT
+          DEJA VU · MORNING REPORT
         </Text>
         {!gate && (!!ai?.text || awaiting) && (
           <Animated.Image

@@ -91,7 +91,7 @@ export default function App() {
               resizeMode="contain"
               accessible
               accessibilityRole="header"
-              accessibilityLabel="Déjà Vu"
+              accessibilityLabel="Deja Vu"
             />
             {tabs}
             <SettingsButton

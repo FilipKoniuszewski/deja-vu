@@ -931,7 +931,7 @@ export function HealthPanel({
           )
         )
           setMessage(
-            "No readings found. Check your data and access for Déjà Vu in Apple Health.",
+            "No readings found. Check your data and access for Deja Vu in Apple Health.",
           );
       }
     } catch {

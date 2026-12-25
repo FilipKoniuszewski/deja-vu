@@ -1,1 +1,1 @@
-export const releaseLabel = "Déjà Vu";
+export const releaseLabel = "Deja Vu";

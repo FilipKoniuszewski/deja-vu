@@ -20,7 +20,7 @@ Dir.chdir(File.expand_path("../ios", __dir__)) do
     dev = config.name == "Debug"
     id = dev ? "com.dejavu.endurance.dev" : "com.dejavu.endurance"
     info = base.merge(
-      "CFBundleDisplayName" => dev ? "Déjà Vu Dev" : "Déjà Vu",
+      "CFBundleDisplayName" => dev ? "Deja Vu Dev" : "Deja Vu",
       "CFBundleURLTypes" => [{ "CFBundleURLSchemes" => dev ? [id, "exp+deja-vu"] : [id] }]
     )
     path = "DejaVu/Info#{config.name}.plist"

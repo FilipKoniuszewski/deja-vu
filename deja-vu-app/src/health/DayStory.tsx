@@ -295,7 +295,7 @@ export function DayStory({
     <View style={[dailyCard.report, { borderTopColor: c.easier }]}>
       <View style={{ gap: 4 }}>
         <Text style={[dailyCard.kicker, { color: c.easier }]}>
-          DÉJÀ VU · THIS DAY
+          DEJA VU · THIS DAY
         </Text>
         <Text accessibilityRole="header" style={dailyCard.title}>
           {dayTitle(day.workouts)}

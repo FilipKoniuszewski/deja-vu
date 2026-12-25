@@ -71,7 +71,7 @@ export function Sheet({
               letterSpacing: 1.6,
             }}
           >
-            DÉJÀ VU
+            DEJA VU
           </Text>
           <Pressable
             onPress={close}
