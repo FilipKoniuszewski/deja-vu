@@ -355,11 +355,15 @@ export async function withRecordedTraining(
     choice = sportRatings(observation, hint);
     explain?.(choice ? "ratings" : "sparse");
   } else {
+    // A general note can use the same historical comparison as a morning
+    // without a note. Do not infer a planned sport or a sequence.
+    const historical = hint?.question === "experience" && hint.sport === "none";
+    if (historical) explain?.("historical");
     const pool = trainingPool(
       day.date,
       result.matches,
       summaries,
-      hint,
+      historical ? undefined : hint,
       explain,
     );
     if (!pool) return fallback();

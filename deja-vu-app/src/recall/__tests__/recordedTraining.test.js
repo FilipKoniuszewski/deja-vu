@@ -435,3 +435,30 @@ test("a larger rated sample survives if the combined text would be too long", as
   expect(checks).toContain("larger");
   expect(checks).not.toContain("measured");
 });
+
+test("general notes without a sport can use a clear historical leader without inferring today's plan", async () => {
+  const { snapshot, index, controller, draft, summaries, calls } = ratedRides();
+  const checks = [];
+  const get = (question) =>
+    withRecordedTraining(
+      snapshot,
+      draft,
+      false,
+      [],
+      { ...hint, question, sport: "none", previous: "Swimming" },
+      index,
+      controller.signal,
+      (code) => checks.push(code),
+    );
+  expect(await get("difficulty")).toBe(draft);
+  expect(calls).toHaveLength(0);
+  expect((await get("experience")).text).toContain("200 W vs 195 W");
+  expect(checks).toContain("historical");
+  expect(checks).not.toContain("sequenceMissing");
+  for (const i of [1, 2, 3, 4])
+    summaries.get(day(i)).push(session(i, 30, "Swimming"));
+  calls.length = 0;
+  expect(await get("experience")).toBe(draft);
+  expect(checks).toContain("tie");
+  expect(calls).toHaveLength(0);
+});

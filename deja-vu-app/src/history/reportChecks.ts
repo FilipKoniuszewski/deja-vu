@@ -19,6 +19,8 @@ const labels = {
   direct: "Prioritized the question about ratings",
   sparse: "Too few ratings for this sport or no rated section",
   ratings: "Selected ratings for the requested sport",
+  historical:
+    "No sport specified. Checked the most frequent sport on matched days",
   sport: "No supported sport identified in the note",
   tie: "No single most frequent sport on matched days",
   sequenceMissing: "Previous sport unconfirmed for yesterday",
