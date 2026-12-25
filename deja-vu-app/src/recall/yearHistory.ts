@@ -85,6 +85,13 @@ export function searchHints(
       ),
     ),
   ];
+  // The writer only returns three words. Recover concrete subjects from
+  // the existing local note, never a plan, diagnosis or implied symptom.
+  for (const [label, pattern] of topics) {
+    if (!["shoulders", "legs", "knees", "stress"].includes(label)) continue;
+    const token = [...tokens].find((word) => pattern.test(word));
+    if (token && !grounded.includes(token)) grounded.push(token);
+  }
   const key = fields.find(
     ([k]) => metric === k && inComparisonGroup(today, k),
   )?.[0];
@@ -289,7 +296,9 @@ export function recentObservations(recent: readonly string[]) {
       const date = familiarDay(section.detail);
       if (date !== undefined) dates.add(date);
       memories.add(
-        key.split(/\. your post-workout note for |\. you rated the /)[0],
+        key.split(
+          /\. your post-workout note for |\. you rated (?:the|one) /,
+        )[0],
       );
     }
   }
@@ -337,17 +346,16 @@ export function yearMemory(
       yesterday.savedAt >= best.date &&
       yesterday.savedAt < w.start &&
       best.shared?.some((label) => priorTopics.includes(label));
-    if (linked || topic)
-      body +=
-        " You rated the " +
-        w.activity.toLowerCase() +
-        " session" +
-        (linked ? " after yesterday’s report" : "") +
-        " “" +
-        w.rating.difficulty +
-        "” and “" +
-        w.rating.satisfaction +
-        "”.";
+    body +=
+      " You rated one " +
+      w.activity.toLowerCase() +
+      " session" +
+      (linked ? " after yesterday’s report" : "") +
+      " “" +
+      w.rating.difficulty +
+      "” and “" +
+      w.rating.satisfaction +
+      "”.";
   }
   return (
     "Something familiar\n" +

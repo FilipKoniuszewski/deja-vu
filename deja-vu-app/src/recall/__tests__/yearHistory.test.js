@@ -487,3 +487,60 @@ test("repeat diagnostics cover suppressed recovery and displaced familiar sectio
   expect(next.skipped).toEqual(["recovery"]);
   expect(next.text).toBe(text);
 });
+
+test("a specific topic omitted from the search hints can support a dated local alternative with a separate rating", async () => {
+  const raw = { ...hint, previous: "none", sport: "none", terms: ["dzisiaj"] };
+  const h = searchHints(raw, "Dzisiaj bolą mnie barki", scores);
+  const r = reads(4),
+    morning = await r.readMorning();
+  const get = async (note, updatedAt = morning.updatedAt) =>
+    readYear(
+      ref,
+      new Map([[day(4), [session(4)]]]),
+      new Set([day(4)]),
+      h,
+      signal,
+      { ...r, readMorning: async () => ({ ...morning, note, updatedAt }) },
+    );
+  const year = await get("Bez bólu barków");
+  const draft = {
+    text: "Today\n\nTraining\nRated rides.\n\nRecovery\nPaired readings.",
+  };
+  const result = enrich(draft, false, [], h, year);
+  expect(result.text).toContain(draft.text + "\n\nSomething familiar");
+  expect(result.text).toContain("Both morning notes mention shoulders.");
+  expect(result.text).toContain("As expected");
+  expect(result.text).toContain("Satisfied");
+  expect(result.text).not.toContain("pain");
+  expect(result.text).not.toContain("bark");
+  expect(familiarDay(reportSections(result.text).sections.at(-1).detail)).toBe(
+    day(4),
+  );
+  expect((await get("Dzisiaj rower")).memories).toEqual([]);
+  expect((await get("Bez bólu barków", iso(ref))).memories).toEqual([]);
+  expect(enrich(draft, false, [result.text], h, year).text).toBe(draft.text);
+});
+
+test("rating availability never selects an earlier day or turns one rating into a whole day's outcome", () => {
+  const a = { date: day(4), rank: 2, body: "Both morning notes mention legs." };
+  const b = {
+    date: day(6),
+    rank: 2,
+    body: "Both morning notes mention shoulders.",
+  };
+  const w = {
+    ...session(6),
+    rating: { difficulty: "As expected", satisfaction: "Satisfied" },
+  };
+  const first = yearMemory([a, b], [], [w]);
+  expect(first).toContain(a.body);
+  expect(first).not.toContain("Satisfied");
+  const second = yearMemory([a, b], ["Today\n\n" + first], [w]);
+  expect(second).toContain("You rated one cycling session");
+  expect(
+    yearMemory([{ ...b, date: day(10) }], ["Today\n\n" + second]),
+  ).toBeUndefined();
+  expect(yearMemory([b], [], [w, { ...w, id: "other" }])).not.toContain(
+    "Satisfied",
+  );
+});

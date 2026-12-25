@@ -22,11 +22,18 @@ const reasons = {
   group: "No qualifying intensity group",
   incomplete: "Incomplete feedback",
 };
+const memoryIssues = {
+  connection: "No specific connection to this morning",
+  timing: "Timing did not match the recorded day",
+  sentence: "Sentence could not stand alone",
+  evidence: "Claim not supported by the selected day",
+};
 type Reason = keyof typeof reasons;
 type Key = keyof typeof sections;
 type Decision = {
   reason: Reason;
   checks?: Check[];
+  issue?: keyof typeof memoryIssues;
   local?: "added" | "replaced" | "repeat" | "timeout";
 };
 export type Audit = Record<Key, Decision>;
@@ -43,6 +50,13 @@ function object(raw: unknown): Record<string, unknown> {
 function valid(key: unknown, labels: object): key is string {
   return typeof key === "string" && Object.hasOwn(labels, key);
 }
+function memoryIssue(key: Key, reason: unknown, value: unknown) {
+  return key === "familiar" &&
+    (reason === "rejected" || reason === "partial") &&
+    valid(value, memoryIssues)
+    ? { issue: value as keyof typeof memoryIssues }
+    : {};
+}
 export function auditReport(
   raw: unknown,
   context: ReportContextV2,
@@ -57,7 +71,10 @@ export function auditReport(
   for (const key of keys) {
     const reason = trace[key];
     if (!valid(reason, reasons)) return;
-    const decision: Decision = { reason: reason as Reason };
+    const decision: Decision = {
+      reason: reason as Reason,
+      ...memoryIssue(key, reason, trace.familiarIssue),
+    };
     if (key === "training" && reason === "unavailable") {
       const { ratedSessions, incompleteFeedbackRead } = context.coverage;
       if (incompleteFeedbackRead) decision.reason = "incomplete";
@@ -85,7 +102,7 @@ export function readAudit(raw: string | null): Audit | undefined {
     if (!saved) return;
     const audit = {} as Audit;
     for (const key of keys) {
-      const { reason, local } = object(object(saved)[key]);
+      const { reason, local, issue } = object(object(saved)[key]);
       if (
         !valid(reason, reasons) ||
         (local !== undefined && !valid(local, localLabels))
@@ -94,6 +111,7 @@ export function readAudit(raw: string | null): Audit | undefined {
       const checks =
         key === "training" && readChecks(object(object(saved)[key]).checks);
       audit[key] = {
+        ...memoryIssue(key, reason, issue),
         ...(checks && { checks }),
         reason: reason as Reason,
         ...(local ? { local: local as Decision["local"] } : {}),
@@ -106,7 +124,7 @@ export function readAudit(raw: string | null): Audit | undefined {
 }
 export function auditLines(audit: Audit) {
   const lines = keys.map((k) => {
-    const { reason, local } = audit[k];
+    const { reason, local, issue } = audit[k];
     const minimum =
       reason === "insufficient" || reason === "group" || reason === "sample"
         ? " (minimum " +
@@ -115,7 +133,12 @@ export function auditLines(audit: Audit) {
           minimumRatedDays +
           " days in one intensity group)"
         : "";
-    return [sections[k], reasons[reason] + minimum, local && localLabels[local]]
+    return [
+      sections[k],
+      reasons[reason] + minimum,
+      issue && memoryIssues[issue],
+      local && localLabels[local],
+    ]
       .filter(Boolean)
       .join(" · ");
   });
