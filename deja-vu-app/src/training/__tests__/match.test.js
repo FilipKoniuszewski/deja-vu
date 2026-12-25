@@ -241,3 +241,17 @@ test("daily resting HR coverage is independent from overnight HRV", () => {
   days[7].resting = null;
   expect(weekChange(days, "resting")).toEqual({ pairs: 2, delta: null });
 });
+
+test("a missing score preserves the measured zone subset without reporting a weekly total", async () => {
+  const { weeklyLoadText } = await import("../readTraining");
+  const row = { ...run(-1), points: 50, zones: [30000, 0, 0, 10000, 0] };
+  const missing = { ...run(-2), points: null };
+  expect(weeklyLoadText(date, [row, missing], 2)).toBe(
+    "1 of 2 scored\nZ4–5 · 25% of recorded HR time",
+  );
+  expect(weeklyLoadText(date, [missing], 1)).toBe("0 of 1 scored");
+  expect(weeklyLoadText(date, [row], 2)).toBeNull();
+  expect(weeklyLoadText(date, [row], 1)).toBe(
+    "50 pts\nZ4–5 · 25% of recorded HR time",
+  );
+});

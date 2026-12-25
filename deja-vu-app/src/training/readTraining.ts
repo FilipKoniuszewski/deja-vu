@@ -1,5 +1,6 @@
 import { shiftDay } from "../health/dayNavigation";
-import type { trainingIndex } from "../health/workouts";
+import { loadBefore } from "../health/recentLoad";
+import type { trainingIndex, readLoadRecords } from "../health/workouts";
 import { eligibleMorning, localDay } from "../checkin/morning";
 import { readMorning, readFeedback } from "../checkin/store";
 import {
@@ -117,6 +118,7 @@ export function weekProfile(
     zones?: number[];
     estimated?: boolean;
   }[],
+  includeSportTotals = true,
 ) {
   const sports = new Map<string, number>();
   let total = 0,
@@ -136,7 +138,7 @@ export function weekProfile(
   }
   if (!total) return "";
   const split =
-    sports.size > 1
+    includeSportTotals && sports.size > 1
       ? [...sports]
           .sort((a, b) => b[1] - a[1])
           .map(([sport, n]) => sport + " " + Math.round(n) + " pts")
@@ -148,6 +150,26 @@ export function weekProfile(
     ].join(" · ") + (records.some((w) => w.estimated) ? " (estimated)" : "")
   );
 }
+// Do not label a subset as the load for the whole week.
+export function weeklyLoadText(
+  end: number,
+  records: Awaited<ReturnType<typeof readLoadRecords>>,
+  expected: number,
+) {
+  if (!expected || records.length !== expected) return null;
+  const { week } = loadBefore(end, records);
+  if (week.sessions !== expected) return null;
+  const scored = records.filter((w) => w.end <= end && positive(w.points));
+  const summary =
+    week.complete && week.points !== null
+      ? Math.round(week.points) +
+        " pts" +
+        (week.estimated ? " (estimated)" : "")
+      : week.measured + " of " + expected + " scored";
+  const profile = weekProfile(scored, week.complete);
+  return summary + (profile ? "\n" + profile : "");
+}
+
 export function longestRun(week: Week) {
   let current = 0,
     best = 0;

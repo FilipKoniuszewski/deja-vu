@@ -11,13 +11,13 @@ import { dailyCard } from "../dailyCard";
 import { StoryStep, StoryText } from "../StoryStep";
 import { Chevron } from "../Chevron";
 import { RecentLoadRow } from "../health/RecentLoadRow";
-import { loadBefore, type DailyLoad } from "../health/recentLoad";
+import type { DailyLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
 import { workoutDuration } from "../health/formatWorkout";
 import { similarWeeks, type Weeks, type Week } from "./match";
 import {
   longestRun,
-  weekProfile,
+  weeklyLoadText,
   weekContext,
   type Index,
 } from "./readTraining";
@@ -221,16 +221,7 @@ function HistoricalLoad({ week }: { week: Week }) {
           undefined,
           ids,
         );
-        if (records.length !== ids.size || signal.aborted) return null;
-        const { week: total } = loadBefore(end, records);
-        if (!total.complete || total.points === null) return null;
-        const profile = weekProfile(records);
-        return (
-          Math.round(total.points) +
-          " pts" +
-          (total.estimated ? " (estimated)" : "") +
-          (profile ? "\n" + profile : "")
-        );
+        return signal.aborted ? null : weeklyLoadText(end, records, ids.size);
       },
       [week],
     ),
