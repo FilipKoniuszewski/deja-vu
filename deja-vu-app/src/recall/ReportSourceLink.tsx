@@ -1,3 +1,4 @@
+import { shiftDay } from "../health/dayNavigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   Modal,
@@ -103,6 +104,12 @@ export function ReportSourceLink({
               {groups.map((group) => {
                 const rows = sourceRows(group.days, group.horizon);
                 const count = group.days.length;
+                const rated = [
+                  "training",
+                  "focus",
+                  "other",
+                  "contrast",
+                ].includes(group.metric);
                 const mornings = group.metric === "following";
                 return (
                   <View style={{ gap: 10 }} key={sourceLabel(group)}>
@@ -131,10 +138,12 @@ export function ReportSourceLink({
                                 ? "Morning after the week"
                                 : "Matched morning"
                               : r.count +
-                                (r.count === 1
-                                  ? " rated workout"
-                                  : " rated workouts"),
+                                (rated ? " rated" : " recorded") +
+                                (r.count === 1 ? " workout" : " workouts"),
                         )}
+                        {(group.metric === "sequence" ||
+                          group.metric === "otherSequence") &&
+                          link(shiftDay(r.date, -1), "Previous day")}
                         {recovery &&
                           link(
                             r.next,

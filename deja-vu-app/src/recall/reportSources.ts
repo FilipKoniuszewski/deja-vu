@@ -5,6 +5,10 @@ import type { ReportContextV2 } from "./reportContextV2";
 
 const labels = {
   training: "Rated workouts",
+  recorded: "Workouts on matched days",
+  reference: "Workouts on other days",
+  sequence: "Workouts after the selected sport",
+  otherSequence: "Workouts after other recorded sports",
   following: "Morning check-ins after training",
   contrast: "Rated workouts on mornings with both features",
   load: "HRV after comparable training loads",
@@ -113,9 +117,17 @@ export function readSources(
         if (
           (metric === "load" && horizon !== 3) ||
           !Object.hasOwn(labels, metric) ||
-          ["training", "focus", "other", "following", "contrast"].includes(
-            metric,
-          ) !==
+          [
+            "training",
+            "focus",
+            "other",
+            "following",
+            "contrast",
+            "recorded",
+            "reference",
+            "sequence",
+            "otherSequence",
+          ].includes(metric) !==
             (section === "Training")
         )
           return;

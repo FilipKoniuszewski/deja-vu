@@ -1,3 +1,4 @@
+import { withRecordedTraining } from "./recordedTraining";
 import { personalPattern, loadResponse, type Observation } from "./patterns";
 import { shiftDay } from "../health/dayNavigation";
 import { historyDays } from "./compare";
@@ -158,16 +159,22 @@ export async function localReport(
         ids,
       );
     }).catch(() => undefined));
-  return signal.aborted
-    ? draft
-    : enrich(
-        draft,
-        limited,
-        history,
-        hint,
-        year,
-        baseline,
-        response,
-        yesterday,
-      );
+  if (signal.aborted) return draft;
+  const enriched = enrich(
+    draft,
+    limited,
+    history,
+    hint,
+    year,
+    baseline,
+    response,
+    yesterday,
+  );
+  return withRecordedTraining(
+    snapshot,
+    enriched,
+    limited && enriched.text === draft.text,
+    history,
+    hint,
+  );
 }

@@ -457,6 +457,7 @@ test("initial morning ranking and collapsed summaries never read individual work
   expect(summaries.get(+yesterday)).toEqual([
     {
       id: "summary",
+      seconds:3601,
       start: +ride.startDate,
       end: +ride.endDate,
       activity: "Cycling",
@@ -464,6 +465,7 @@ test("initial morning ranking and collapsed summaries never read individual work
     },
     {
       id: "summary-run",
+      seconds:3601,
       start: +session("summary-run", 10, 37).startDate,
       end: +session("summary-run", 10, 37).endDate,
       activity: "Running",

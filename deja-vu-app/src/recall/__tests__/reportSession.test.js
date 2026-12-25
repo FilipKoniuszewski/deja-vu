@@ -726,3 +726,31 @@ test("zero harder ratings describe the actual difficulty split without inventing
   expect(text).toContain("Recovery\nPaired readings.");
   expect(text).not.toContain("0 of 4");
 });
+
+test("the no-note path only enriches verified reports, with no history in the network request", async () => {
+  const { run, calls, config } = await setup();
+  let hits = 0;
+  const recorded = async (draft) => {
+    hits++;
+    return { ...draft, text: draft.text + " LOCAL_DURATION" };
+  };
+  config.reply = () => answer("wrong-id");
+  await run({ mode: "manual", recorded });
+  expect(hits).toBe(0);
+  config.reply = answer;
+  expect((await run({ mode: "manual", recorded })).text).toContain(
+    "LOCAL_DURATION",
+  );
+  expect(calls.at(-1).init.body).not.toContain("LOCAL_DURATION");
+  expect(calls.at(-1).init.headers["X-Local-Search"]).toBeUndefined();
+  expect(
+    (
+      await run({
+        mode: "manual",
+        recorded: async () => {
+          throw Error();
+        },
+      })
+    ).text,
+  ).toBe(shown);
+});

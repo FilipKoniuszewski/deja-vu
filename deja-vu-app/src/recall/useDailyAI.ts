@@ -1,3 +1,4 @@
+import { withRecordedTraining } from "./recordedTraining";
 import { shiftDay } from "../health/dayNavigation";
 import { localDay } from "../checkin/morning";
 import { localReport } from "./localReport";
@@ -134,6 +135,12 @@ export function useDailyAI(
           signal: controller.signal,
           build: (consent) =>
             dailySnapshot(snapshot, consent, controller.signal),
+          recorded: async (draft, limited) => {
+            const recent = await historyStore()
+              .then((db) => db.recent(snapshot.day.date))
+              .catch(() => []);
+            return withRecordedTraining(snapshot, draft, limited, recent);
+          },
           local: (raw, draft, note, signal) =>
             localReport(
               snapshot,

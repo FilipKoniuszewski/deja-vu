@@ -35,6 +35,14 @@ type Send = (
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 type Attempt = { day: string; id: string; done: boolean };
 type Run = {
+  recorded?: (
+    draft: { text: string; sources?: ReportSources },
+    limited: boolean,
+  ) => Promise<{
+    text: string;
+    sources?: ReportSources;
+    skipped?: ("training" | "recovery" | "familiar")[];
+  }>;
   local?: (
     raw: unknown,
     draft: { text: string; sources?: ReportSources },
@@ -137,6 +145,7 @@ export function createReportSession(
     build,
     loading,
     local,
+    recorded,
     recall,
   }: Run): Promise<ReportView | undefined> {
     const day = localDay(new Date(date));
@@ -345,16 +354,24 @@ export function createReportSession(
       const original = text;
       text = describeRatings(text, context.training);
       let localStatus: Parameters<typeof auditReport>[4];
-      if (local && consent.notes && note) {
+      const useNotes = consent.notes && note;
+      if (useNotes ? local : recorded) {
         clearTimeout(timer);
         const child = new AbortController();
         const abort = () => child.abort();
         controller.signal.addEventListener("abort", abort);
         try {
+          const limited =
+            !!body &&
+            typeof body === "object" &&
+            "limited" in body &&
+            body.limited === true;
+          const task =
+            useNotes && local
+              ? local(body, { text, sources }, useNotes, child.signal)
+              : recorded?.({ text, sources }, limited);
           const result = await Promise.race([
-            local(body, { text, sources }, note, child.signal).catch(
-              () => undefined,
-            ),
+            task?.catch(() => undefined),
             new Promise<undefined>((resolve) => {
               timer = setTimeout(() => resolve(undefined), 3000);
             }),
