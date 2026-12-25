@@ -1,3 +1,4 @@
+import {ReplayCheck} from "./ReplayCheck";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -139,6 +140,7 @@ export function ReportCoverage() {
     );
   return (
     <View style={{ gap: 16 }}>
+      <ReplayCheck key={attempt} />
       {result ? (
         results(result)
       ) : (

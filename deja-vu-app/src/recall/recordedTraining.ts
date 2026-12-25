@@ -295,7 +295,11 @@ function sportRatings(
 }
 
 export async function withRecordedTraining(
-  snapshot: Snapshot,
+  snapshot: {
+    day: { date: number };
+    result: { matches: readonly { date: number }[] };
+    entry: Pick<Snapshot["entry"], "summaries" | "training">;
+  },
   draft: Draft,
   limited: boolean,
   recent: string[],
