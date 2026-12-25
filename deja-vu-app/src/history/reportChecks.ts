@@ -85,3 +85,27 @@ export function checkLine({ code, count }: Check) {
     (count === undefined ? "" : " · " + count)
   );
 }
+
+const sports = ["cycling", "running", "swimming", "strength"] as const;
+export type SportCode = (typeof sports)[number];
+type TrainingTopic =
+  `${SportCode}/${"output" | "spread" | "heartSpread" | "duration" | "sequence" | "summary"}`;
+export type RecentReport = { text: string; topic?: TrainingTopic };
+
+// A spread can be evaluated even when a different observation wins.
+export function trainingTopic(
+  codes: ReadonlySet<Check["code"]>,
+): TrainingTopic | undefined {
+  const sport = sports.find((k) => codes.has(k));
+  if (!sport) return;
+  if (codes.has("measured")) {
+    const kind =
+      (["heartSpread", "spread"] as const).find((k) => codes.has(k)) ??
+      "output";
+    return `${sport}/${kind}`;
+  }
+  const kind = (["sequence", "duration", "summary"] as const).find((k) =>
+    codes.has(k),
+  );
+  return kind ? `${sport}/${kind}` : undefined;
+}

@@ -1,3 +1,4 @@
+import { trainingTopic } from "./reportChecks";
 import { reportTrends } from "./reportTrends";
 import { readAudit, type Audit } from "./reportAudit";
 import { localDay } from "../checkin/morning";
@@ -180,12 +181,21 @@ export async function openHistory(db: SQL) {
       return { ...report, ...(sources && { sources }) };
     },
     async recent(reference: number) {
-      const rows = await db.getAllAsync<{ text: string }>(
-        "SELECT text FROM reports WHERE source='ai' AND day>=? AND day<? ORDER BY day DESC,savedAt DESC,rowid DESC",
+      const rows = await db.getAllAsync<{
+        text: string;
+        sourceDays: string | null;
+      }>(
+        "SELECT text,sourceDays FROM reports WHERE source='ai' AND day>=? AND day<? ORDER BY day DESC,savedAt DESC,rowid DESC",
         localDay(new Date(shiftDay(reference, -5))),
         localDay(new Date(reference)),
       );
-      return rows.map((row) => row.text);
+      return rows.map(({ text, sourceDays }) => {
+        const checks = readAudit(sourceDays)?.training.checks;
+        return {
+          text,
+          topic: checks && trainingTopic(new Set(checks.map((c) => c.code))),
+        };
+      });
     },
     async trends() {
       const rows = await db.getAllAsync<{

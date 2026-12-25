@@ -1,3 +1,4 @@
+import type { RecentReport } from "../history/reportChecks";
 import { sequenceRecovery } from "./sequenceRecovery";
 import { readFeedback } from "../checkin/store";
 import type { Explain } from "../history/reportChecks";
@@ -26,7 +27,7 @@ type Draft = {
 export function enrich(
   draft: Draft,
   limited: boolean,
-  recent: string[],
+  recent: readonly RecentReport[],
   hint: Search,
   year: Year,
   baseline?: Observation,
@@ -103,7 +104,7 @@ export async function localReport(
   draft: Draft,
   note: string,
   signal: AbortSignal,
-  recent: () => Promise<string[]>,
+  recent: () => Promise<RecentReport[]>,
   previous?: () => Promise<Parameters<typeof yearMemory>[3]>,
   index?: import("../training/readTraining").Index | null,
   explain?: Explain,

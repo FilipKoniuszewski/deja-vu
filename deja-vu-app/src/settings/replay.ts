@@ -1,3 +1,8 @@
+import {
+  trainingTopic,
+  type Check,
+  type RecentReport,
+} from "../history/reportChecks";
 import { shiftDay } from "../health/dayNavigation";
 import { baselineDays } from "../health/baseline";
 import { compareMornings, historyDays, type Morning } from "../recall/compare";
@@ -22,8 +27,7 @@ export async function replay(
     recurring: 0,
     heartSpread: 0,
   };
-  const lastTopic = new Map<string, number>();
-  const recent: { date: number; text: string }[] = [];
+  const recent: (RecentReport & { date: number })[] = [];
   const summaries: WorkoutSummaries = new Map();
   for (const w of index.records) {
     const date = shiftDay(w.start, 0);
@@ -45,12 +49,13 @@ export async function replay(
     summary.eligible++;
     if (!result.matches.length) continue;
     summary.matched++;
-    const checks = new Set<string>();
+    const checks = new Set<Check["code"]>();
+    const history = recent.filter((r) => r.date >= shiftDay(date, -5));
     const draft = await withRecordedTraining(
       { day, result, entry: { summaries } },
       { text: "Today" },
       false,
-      recent.filter((r) => r.date >= shiftDay(date, -5)).map((r) => r.text),
+      history,
       undefined,
       index,
       signal,
@@ -63,24 +68,10 @@ export async function replay(
       summary.observations++;
       // A repeated topic is not necessarily a repeated finding. Measure
       // recurrence separately from rejected duplicates.
-      const sport = ["cycling", "running", "swimming", "strength"].find((k) =>
-        checks.has(k),
-      );
+      const topic = trainingTopic(checks);
       if (checks.has("heartSpread")) summary.heartSpread++;
-      const kind = checks.has("heartSpread")
-        ? "heart"
-        : checks.has("measured")
-          ? checks.has("spread")
-            ? "spread"
-            : "output"
-          : "duration";
-      if (sport) {
-        const key = sport + "/" + kind;
-        if ((lastTopic.get(key) ?? -Infinity) >= shiftDay(date, -5))
-          summary.recurring++;
-        lastTopic.set(key, date);
-      }
-      recent.push({ date, text: draft.text });
+      if (topic && history.some((r) => r.topic === topic)) summary.recurring++;
+      recent.push({ date, text: draft.text, topic });
     }
   }
   return summary;

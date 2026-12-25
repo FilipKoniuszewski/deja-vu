@@ -1,5 +1,5 @@
 import type { Observation } from "./patterns";
-import type { Explain } from "../history/reportChecks";
+import type { Explain, RecentReport, SportCode } from "../history/reportChecks";
 import { measuredTraining, type RatingRead } from "./measuredTraining";
 import type { Index } from "../training/readTraining";
 import {
@@ -17,11 +17,14 @@ import { reportSections } from "./reportSections";
 import type { ReportSources, SourceGroup } from "./reportSources";
 import { recentObservations, type Search } from "./yearHistory";
 
-const sports = new Map([
-  ["Cycling", "rides"],
-  ["Running", "runs"],
-  ["Swimming", "swims"],
-  ["Traditional strength training", "strength sessions"],
+const sports = new Map<string, { name: string; code: SportCode }>([
+  ["Cycling", { name: "rides", code: "cycling" }],
+  ["Running", { name: "runs", code: "running" }],
+  ["Swimming", { name: "swims", code: "swimming" }],
+  [
+    "Traditional strength training",
+    { name: "strength sessions", code: "strength" },
+  ],
 ]);
 type Session = { id: string; date: number; seconds: number; activity: string };
 type Draft = {
@@ -110,8 +113,8 @@ function trainingPool(
     return;
   }
   const activity = planned ?? candidates[0].activity;
-  const name = sports.get(activity);
-  if (!name) {
+  const sport = sports.get(activity);
+  if (!sport) {
     explain?.("sport");
     return;
   }
@@ -123,7 +126,7 @@ function trainingPool(
     reference,
     matches,
     activity,
-    name,
+    ...sport,
     same,
     coverage,
     activities,
@@ -248,7 +251,7 @@ function sportRatings(
   observation: NonNullable<ReturnType<typeof workoutObservation>>,
   hint: Search,
 ) {
-  const name = sports.get(hint.sport);
+  const name = sports.get(hint.sport)?.name;
   if (!name) return;
   const rows = observation.sessions.filter((s) => s.activity === hint.sport);
   const days = new Set(rows.map((s) => s.date)).size;
@@ -302,7 +305,7 @@ export async function withRecordedTraining(
   },
   draft: Draft,
   limited: boolean,
-  recent: string[],
+  recent: readonly RecentReport[],
   hint?: Search,
   index?: Index | null,
   signal?: AbortSignal,
@@ -373,15 +376,7 @@ export async function withRecordedTraining(
       explain,
     );
     if (!pool) return fallback();
-    explain?.(
-      pool.activity === "Cycling"
-        ? "cycling"
-        : pool.activity === "Running"
-          ? "running"
-          : pool.activity === "Swimming"
-            ? "swimming"
-            : "strength",
-    );
+    explain?.(pool.code);
     const duration = durationComparison(pool, explain);
     const sequence = duration?.sources[0].metric === "sequence";
     const measured =
@@ -405,7 +400,9 @@ export async function withRecordedTraining(
     const freshDuration = duration && !past.training(duration.body);
     const freshMeasurement = measured && !past.training(measured.body);
     const alternative =
-      measured?.heartSpread && past.recentSpread(pool.name)
+      measured?.heartSpread &&
+      past.hasTopic(`${pool.code}/spread`) &&
+      !past.hasTopic(`${pool.code}/heartSpread`)
         ? measured.heartSpread
         : undefined;
     if (duration && !freshDuration) explain?.("repeat");

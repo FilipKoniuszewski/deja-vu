@@ -1,3 +1,4 @@
+import type { RecentReport } from "../history/reportChecks";
 import { completeExperience, inComparisonGroup } from "../checkin/experience";
 import {
   eligibleMorning,
@@ -286,12 +287,12 @@ const normalizedObservation = (body: string) =>
     .trim()
     .replace(/[.!?]+$/, "");
 
-export function recentObservations(recent: readonly string[]) {
+export function recentObservations(recent: readonly RecentReport[]) {
   const dates = new Set<number>();
   const memories = new Set<string>();
   const training = new Set<string>();
   const recovery = new Set<string>();
-  for (const text of recent) {
+  for (const { text } of recent) {
     for (const section of reportSections(text).sections) {
       const key = normalizedObservation(section.body);
       if (section.title === "Recovery") recovery.add(key);
@@ -315,23 +316,14 @@ export function recentObservations(recent: readonly string[]) {
       dates.has(date) || memories.has(normalizedObservation(body)),
     recovery: (body: string) => recovery.has(normalizedObservation(body)),
     training: (body: string) => training.has(normalizedObservation(body)),
-    // Only the two locally rendered templates qualify. Ignore changed figures.
-    recentSpread: (sport: string) => {
-      const rows = [...training].filter((t) =>
-        t.includes(" pairs of " + sport + " matched by duration"),
-      );
-      return (
-        rows.some(
-          (t) => t.startsWith("median ") && t.includes(" differed by "),
-        ) && !rows.some((t) => t.includes("average hr after similar mornings"))
-      );
-    },
+    hasTopic: (topic: NonNullable<RecentReport["topic"]>) =>
+      recent.some((r) => r.topic === topic),
   };
 }
 
 export function yearMemory(
   memories: Memory[],
-  recent: readonly string[],
+  recent: readonly RecentReport[],
   rated: Rated[] = [],
   yesterday?: { date: number; text: string; savedAt: number },
   mornings?: CheckIns,

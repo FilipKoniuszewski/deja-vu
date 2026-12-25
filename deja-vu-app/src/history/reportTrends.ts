@@ -22,10 +22,7 @@ export function reportTrends(rows: Row[]) {
       new Date(shiftDay(+new Date(row.day + "T00:00:00"), -5)),
     );
     const past = recentObservations(
-      rows
-        .slice(index + 1)
-        .filter((r) => r.day >= first && r.day < row.day)
-        .map((r) => r.text),
+      rows.slice(index + 1).filter((r) => r.day >= first && r.day < row.day),
     );
     const { sections } = reportSections(row.text);
     const workout = sections.find((s) => s.title === "Training");

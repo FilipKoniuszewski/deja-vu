@@ -183,7 +183,7 @@ test("a repeated date loses only to equally strong or better evidence, with reco
     b = { date: day(2), rank: 2, body: "B" };
   const draft = { text: "Today\n\nRecovery\nKept\n\n" + yearMemory([a], []) };
   const pick = (other) =>
-    enrich(draft, false, [draft.text], hint, { memories: [a, other] });
+    enrich(draft, false, [draft], hint, { memories: [a, other] });
   expect(pick(b).text).toContain("Recovery\nKept");
   expect(pick(b).text.endsWith("\nB")).toBe(true);
   expect(pick({ ...b, rank: 1 })).toBe(draft);
@@ -246,7 +246,7 @@ test("a limited top-20 result can use an older sequence without changing the con
   expect(report.text).toContain("Today.\n\nSomething familiar");
   expect(report.text).toContain("swimming the day before");
   expect(report.text).toContain("cycling that day");
-  expect(await build(raw, [report.text])).toEqual({
+  expect(await build(raw, [report])).toEqual({
     ...draft,
     skipped: ["familiar"],
   });
@@ -266,10 +266,12 @@ test("two weeks of reports rotate distinct facts rather than relabelling the sam
     const report = "Today\n\n" + next;
     const section = reportSections(report).sections[0];
     expect(
-      recent.some((r) => reportSections(r).sections[0].body === section.body),
+      recent.some(
+        (r) => reportSections(r.text).sections[0].body === section.body,
+      ),
     ).toBe(false);
     expect(section.title).toBe("Something familiar");
-    reports.push(report);
+    reports.push({ text: report });
   }
   expect(yearMemory(memories.slice(0, 2), reports.slice(0, 1))).toBeUndefined();
 });
@@ -415,7 +417,7 @@ test("yesterday's report and workout notes only enrich an independently selected
     "Satisfied",
   );
   expect(
-    yearMemory([{ ...memory, date: day(5) }], ["Today\n\n" + report]),
+    yearMemory([{ ...memory, date: day(5) }], [{ text: "Today\n\n" + report }]),
   ).toBeUndefined();
 });
 
@@ -480,7 +482,7 @@ test("repeat diagnostics cover suppressed recovery and displaced familiar sectio
   const first = enrich(
     { text },
     false,
-    [text],
+    [{ text }],
     hint,
     year,
     undefined,
@@ -491,7 +493,7 @@ test("repeat diagnostics cover suppressed recovery and displaced familiar sectio
   const next = enrich(
     { text },
     false,
-    [first.text],
+    [first],
     hint,
     year,
     undefined,
@@ -531,7 +533,7 @@ test("a specific topic omitted from the search hints can support a dated local a
   );
   expect((await get("Dzisiaj rower")).memories).toEqual([]);
   expect((await get("Bez bólu barków", iso(ref))).memories).toEqual([]);
-  expect(enrich(draft, false, [result.text], h, year).text).toBe(draft.text);
+  expect(enrich(draft, false, [result], h, year).text).toBe(draft.text);
 });
 
 test("rating availability never selects an earlier day or turns one rating into a whole day's outcome", () => {
@@ -548,10 +550,10 @@ test("rating availability never selects an earlier day or turns one rating into 
   const first = yearMemory([a, b], [], [w]);
   expect(first).toContain(a.body);
   expect(first).not.toContain("Satisfied");
-  const second = yearMemory([a, b], ["Today\n\n" + first], [w]);
+  const second = yearMemory([a, b], [{ text: "Today\n\n" + first }], [w]);
   expect(second).toContain("You rated one cycling session");
   expect(
-    yearMemory([{ ...b, date: day(10) }], ["Today\n\n" + second]),
+    yearMemory([{ ...b, date: day(10) }], [{ text: "Today\n\n" + second }]),
   ).toBeUndefined();
   expect(yearMemory([b], [], [w, { ...w, id: "other" }])).not.toContain(
     "Satisfied",

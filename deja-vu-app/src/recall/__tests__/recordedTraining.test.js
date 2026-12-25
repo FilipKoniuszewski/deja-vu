@@ -109,7 +109,7 @@ test("keep specific answers, recovery and memory links, exclude repeats and repl
         snapshot,
         { text: "Today\n\nNo comparison" },
         true,
-        [answer.text],
+        [answer],
         hint,
       )
     ).skipped,
@@ -257,7 +257,7 @@ test("pair once per date before reading power and compare HR only at similar out
   expect(result.sources.Training.map((g) => new Set(g.days).size)).toEqual([
     4, 4,
   ]);
-  expect((await get("experience", [result.text])).text).not.toContain("200 W");
+  expect((await get("experience", [result])).text).not.toContain("200 W");
 });
 
 test("pace units differ for runs and swims and missing HR never becomes zero", async () => {
@@ -381,9 +381,9 @@ test("fresh satisfaction no longer blocks comparisons and both samples keep thei
   expect(
     readSources(JSON.stringify(report.sources), localDay(new Date(ref))),
   ).toEqual(report.sources);
-  const next = await get("experience", [report.text]);
+  const next = await get("experience", [report]);
   expect(next.text).not.toContain("200 W");
-  expect((await get("experience", [draft.text])).text).not.toContain(line);
+  expect((await get("experience", [draft])).text).not.toContain(line);
 });
 
 test("missing power keeps useful ratings and an explicit rating question still takes precedence", async () => {
@@ -411,7 +411,7 @@ test("repeat checks recognize both parts independently, and an unavailable index
   const report = await get();
   expect(report.text).toContain("\nRatings · " + line);
   const { recentObservations } = await import("../yearHistory");
-  const history = recentObservations([report.text]);
+  const history = recentObservations([report]);
   expect(history.training(line)).toBe(true);
   expect(
     history.training(
@@ -631,15 +631,16 @@ function comparableSwims() {
 
 test("a recent swim pace distribution makes room for paired HR on exactly the eligible dates", async () => {
   const { records, get } = comparableSwims();
-  const prior = await get();
+  const prior = { ...(await get()), topic: "swimming/spread" };
   expect(prior.text).toContain("Median swim pace");
   records[0].hr = 133;
   records[1].hr = 127;
   records[2].hr = 132;
   records[3].hr = null;
   const checks = [];
-  const report = await get([prior.text.replace("2:00", "2:01")], (k) =>
-    checks.push(k),
+  const report = await get(
+    [{ ...prior, text: prior.text.replace("2:00", "2:01") }],
+    (k) => checks.push(k),
   );
   expect(report.text).toContain("6 pairs of swims");
   expect(report.text).toContain("at least 3 bpm higher in 1");
@@ -653,39 +654,67 @@ test("a recent swim pace distribution makes room for paired HR on exactly the el
   expect(
     readSources(JSON.stringify(report.sources), localDay(new Date(ref))),
   ).toEqual(report.sources);
-  expect((await get([report.text, prior.text])).text).not.toContain(
-    "within 2 bpm",
-  );
+  expect(
+    (await get([{ ...report, topic: "swimming/heartSpread" }, prior])).text,
+  ).not.toContain("within 2 bpm");
 });
 test("different sports, sparse readings and a clear HR contrast preserve the original comparison", async () => {
   const { get, records } = comparableSwims();
-  const prior = await get();
+  const prior = { ...(await get()), topic: "swimming/spread" };
   expect(
-    (
-      await get([
-        prior.text
-          .replaceAll("swims", "runs")
-          .replace("swim pace", "running pace"),
-      ])
-    ).text,
+    (await get([{ text: "Other wording", topic: "running/spread" }])).text,
   ).toBe(prior.text);
   records[0].meters = 2500;
   records[1].hr = null;
-  expect((await get([prior.text])).text).toContain("Median swim pace");
+  expect((await get([prior])).text).toContain("Median swim pace");
   records.forEach((w, i) => {
     w.hr = i < 4 ? 144 : 130;
     w.meters = 2000;
   });
-  expect((await get([prior.text])).text).toContain("144 vs 130 bpm");
+  expect((await get([prior])).text).toContain("144 vs 130 bpm");
 });
 
 test("close HR in every pair is described without zero buckets or repeated HR copy", async () => {
   const { records, get } = comparableSwims();
-  const prior = await get();
-  const report = await get([prior.text]);
+  const prior = { ...(await get()), topic: "swimming/spread" };
+  const report = await get([prior]);
   expect(report.text).toContain("within 2 bpm in all 7");
   expect(report.text).not.toContain("higher in");
   records[0].hr = 134;
-  const next = await get([report.text, prior.text.replace("2:00", "2:01")]);
+  const next = await get([
+    { ...report, topic: "swimming/heartSpread" },
+    { ...prior, text: prior.text.replace("2:00", "2:01") },
+  ]);
   expect(next.text).toContain("Median swim pace");
+});
+
+test("topic choice follows saved metadata even when the previous wording is unrelated", async () => {
+  const { get } = comparableSwims();
+  const result = await get([
+    {
+      text: "Today\n\nTraining\nA different translation.",
+      topic: "swimming/spread",
+    },
+  ]);
+  expect(result.text).toContain("within 2 bpm in all 7");
+});
+
+test("legacy wording alone does not identify a topic", async () => {
+  const { get } = comparableSwims();
+  const prior = await get();
+  const result = await get([{ text: prior.text.replace("2:00", "2:01") }]);
+  expect(result.text).toBe(prior.text);
+});
+
+test("only the chosen comparison identifies the training topic", async () => {
+  const { trainingTopic } = await import("../../history/reportChecks");
+  for (const [codes, topic] of [
+    [["cycling", "spread", "larger"], undefined],
+    [["cycling", "spread", "duration"], "cycling/duration"],
+    [["running", "measured"], "running/output"],
+    [["strength", "sequence"], "strength/sequence"],
+    [["swimming", "spread", "measured", "heartSpread"], "swimming/heartSpread"],
+    [["measured"], undefined],
+  ])
+    expect(trainingTopic(new Set(codes))).toBe(topic);
 });

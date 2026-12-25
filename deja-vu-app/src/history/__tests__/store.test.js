@@ -203,15 +203,20 @@ test("recent uses five prior calendar days without vote or same-day bias", async
   const db = new Database(":memory:");
   try {
     const history = await openHistory(adapter(db));
+    const audit = {
+      training: { reason: "verified", checks: [{ code: "swimming" }, { code: "spread" }, { code: "measured" }] },
+      recovery: { reason: "omitted" },
+      familiar: { reason: "omitted" },
+    };
     for (const day of ["2026-03-24", "2026-03-25", "2026-03-29", "2026-03-30"])
       await history.save(
-        { ...report, day, id: day, text: day },
+        { ...report, day, id: day, text: day, audit: day === "2026-03-29" ? audit : undefined },
         noteTrialContext("twoSessions", true),
       );
     const read = () => history.recent(+new Date("2026-03-30T00:00:00"));
-    expect(await read()).toEqual(["2026-03-29", "2026-03-25"]);
+    expect(await read()).toEqual([{ text: "2026-03-29", topic: "swimming/spread" }, { text: "2026-03-25" }]);
     await history.remove("2026-03-29");
-    expect(await read()).toEqual(["2026-03-25"]);
+    expect(await read()).toEqual([{ text: "2026-03-25" }]);
   } finally {
     db.close();
   }
