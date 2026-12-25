@@ -881,3 +881,25 @@ test("late refinement cannot replace a ranking already selected for the report",
   expect(await pending).toBe(entry.search.result);
   expect(entry.final).toBe(entry.search.result);
 });
+
+test("local Daily compares durations even when no session was rated", async () => {
+  const { run, day } = sample();
+  const entry = await run();
+  const rows = new Map();
+  for (let i = -5; i < 5; i++) {
+    const start = date(i) + 9 * 3600000;
+    rows.set(date(i), [
+      {
+        id: String(i),
+        activity: "Cycling",
+        start,
+        end: start + 3600000,
+        seconds: i >= 0 && i % 2 === 0 ? 2400 : 3600,
+      },
+    ]);
+  }
+  entry.summaries = rows;
+  expect(dailyPreview(entry, day.date).training).toContain(
+    "40 min versus 60 min",
+  );
+});

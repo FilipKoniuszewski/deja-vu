@@ -102,7 +102,7 @@ test("keep specific answers, recovery and memory links, exclude repeats and repl
       ...hint,
       question: "difficulty",
     }),
-  ).toBe(draft);
+  ).toMatchObject({ text: expect.stringContaining("different sport") });
   expect(
     withRecordedTraining(
       snapshot,
@@ -112,4 +112,74 @@ test("keep specific answers, recovery and memory links, exclude repeats and repl
       hint,
     ).skipped,
   ).toEqual(["training"]);
+});
+
+test("a direct ride question counts rides alone and keeps mixed evidence labelled when too sparse", () => {
+  const rows = fixtures();
+  const sessions = [1, 2, 3, 4].map((i) => ({
+    ...session(i, 40, i === 4 ? "Swimming" : "Cycling"),
+    date: day(i),
+    rating: {
+      difficulty: i === 4 ? "Harder than expected" : "As expected",
+      satisfaction: "Satisfied",
+    },
+  }));
+  const snapshot = {
+    day: { date: ref },
+    entry: {
+      summaries: rows,
+      training: { observation: { name: "Easy", sessions } },
+    },
+    result: { matches },
+  };
+  const draft = {
+    text: "Today\n\nTraining\nOne of four workouts felt harder than expected.",
+  };
+  const get = () =>
+    withRecordedTraining(snapshot, draft, false, [], {
+      ...hint,
+      question: "difficulty",
+    });
+  expect(get().text).toContain("3 easy rides");
+  expect(get().text).toContain("“As expected”");
+  expect(get().sources.Training[0].days.length).toBe(3);
+  sessions[2].activity = "Swimming";
+  expect(get().text).toContain("multiple sports");
+});
+
+test("one missing duration does not invalidate a season or change the most frequent sport", () => {
+  const rows = fixtures();
+  rows.set(day(30), [{ ...session(30, 45), seconds: undefined }]);
+  const result = recordedTraining(ref, matches, rows, hint);
+  expect(result?.body).toContain("40 min versus 60 min");
+  expect(result?.body).toContain("with recorded duration");
+  for (const i of [1, 2, 3, 4]) {
+    rows.set(day(i), [
+      ...(rows.get(day(i)) ?? []),
+      { ...session(i, 45, "Running"), seconds: undefined },
+    ]);
+  }
+  expect(recordedTraining(ref, matches, rows)).toBeUndefined();
+});
+
+test("a general ride question labels ratings across sports without a usable comparison", () => {
+  const snapshot = {
+    day: { date: ref },
+    entry: {
+      summaries: new Map(),
+      training: {
+        observation: {
+          sessions: [
+            { activity: "Swimming", rating: { difficulty: "As expected" } },
+            { activity: "Cycling", rating: { difficulty: "As expected" } },
+          ],
+        },
+      },
+    },
+    result: { matches },
+  };
+  const draft = { text: "Today\n\nTraining\nYou rated four workouts." };
+  expect(withRecordedTraining(snapshot, draft, false, [], hint).text).toContain(
+    "multiple sports",
+  );
 });

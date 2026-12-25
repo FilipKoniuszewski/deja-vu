@@ -1,3 +1,4 @@
+import { recordedTraining } from "./recordedTraining";
 import { comparableSleepingHR } from "../health/metrics";
 import {
   assembleReportContext,
@@ -607,7 +608,12 @@ export function dailyPreview(
     }
   }
   const observation = training?.observation;
-  let trainingText = observation?.text ?? null;
+  let trainingText =
+    observation?.text ??
+    (workouts
+      ? recordedTraining(reference, result.matches, workouts)?.body
+      : undefined) ??
+    null;
   if (observation?.metric === "harder" && !training?.incomplete) {
     const { harderAndSatisfied, count } = observation;
     const subset =

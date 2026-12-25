@@ -1,3 +1,8 @@
+import {
+  minimumRatedDays,
+  minimumRatedSessions,
+  type workoutObservation,
+} from "./trainingSummary";
 import { localDay } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
 import type { WorkoutSummaries } from "../health/workouts";
@@ -45,6 +50,7 @@ export function recordedTraining(
   );
   const seen = new Set<string>();
   const sessions: Session[] = [];
+  const incomplete = new Set<string>();
   const activities = new Map<number, Set<string>>();
   for (const [date, workouts] of summaries) {
     if (date < first || date >= reference) continue;
@@ -69,8 +75,10 @@ export function recordedTraining(
         w.seconds < 60 ||
         w.seconds * 1000 > w.end - w.start + 1000 ||
         !sports.has(w.activity)
-      )
+      ) {
+        incomplete.add(w.activity);
         continue;
+      }
       sessions.push({ date, seconds: w.seconds, activity: w.activity });
     }
   }
@@ -79,15 +87,17 @@ export function recordedTraining(
   const candidates = [...sports.keys()]
     .map((activity) => ({
       activity,
-      count: distinct(
-        sessions.filter((s) => s.activity === activity && matches.has(s.date)),
-      ),
+      count: [...matches].filter((date) => activities.get(date)?.has(activity))
+        .length,
     }))
     .sort((a, b) => b.count - a.count);
   if (!planned && candidates[0].count === candidates[1].count) return;
   const activity = planned ?? candidates[0].activity;
   const name = sports.get(activity);
   if (!name) return;
+  const coverage = incomplete.has(activity)
+    ? " Only workouts with recorded duration of at least one minute are included."
+    : "";
   const same = sessions.filter((w) => w.activity === activity);
   const previous = hint?.previous;
   if (
@@ -122,7 +132,8 @@ export function recordedTraining(
             others.length +
             " " +
             name +
-            " after days with only other sports recorded.",
+            " after days with only other sports recorded." +
+            coverage,
           sources: [
             group("sequence", following),
             group("otherSequence", others),
@@ -159,15 +170,66 @@ export function recordedTraining(
           other.length +
           " other " +
           name +
-          " in the past year.",
+          " in the past year." +
+          coverage,
         sources: [group("recorded", selected), group("reference", other)],
       };
   }
   if (planned)
     return {
-      body: body + " Median duration was " + minutes + " min.",
+      body: body + " Median duration was " + minutes + " min." + coverage,
       sources: [group("recorded", selected)],
     };
+}
+
+function sportRatings(
+  observation: NonNullable<ReturnType<typeof workoutObservation>>,
+  hint: Search,
+) {
+  const name = sports.get(hint.sport);
+  if (!name) return;
+  const rows = observation.sessions.filter((s) => s.activity === hint.sport);
+  const days = new Set(rows.map((s) => s.date)).size;
+  if (rows.length < minimumRatedSessions || days < minimumRatedDays) return;
+  const labels =
+    hint.question === "difficulty"
+      ? ["Easier than expected", "As expected", "Harder than expected"]
+      : ["Satisfied", "Neutral", "Disappointed"];
+  const key = hint.question === "difficulty" ? "difficulty" : "satisfaction";
+  const counts = labels.flatMap((label) => {
+    const n = rows.filter((s) => s.rating[key] === label).length;
+    return n ? [{ n, label }] : [];
+  });
+  const sample =
+    rows.length + " " + observation.name.toLowerCase() + " " + name;
+  const summary =
+    counts.length === 1
+      ? "You marked all " + sample + " “" + counts[0].label + "”"
+      : "Of " +
+        sample +
+        ", you marked " +
+        counts
+          .map(
+            ({ n, label }, i) =>
+              (i === counts.length - 1 ? "and " : "") + n + " “" + label + "”",
+          )
+          .join(counts.length === 2 ? " " : ", ");
+  return {
+    body:
+      summary +
+      " across " +
+      days +
+      " days with similar mornings." +
+      (rows.some((s) => s.estimated)
+        ? " Some intensity levels were estimated."
+        : ""),
+    sources: [
+      {
+        metric: "training" as const,
+        days: rows.map((r) => localDay(new Date(r.date))).sort(),
+      },
+    ],
+  };
 }
 
 export function withRecordedTraining(
@@ -182,38 +244,55 @@ export function withRecordedTraining(
     result,
     day,
   } = snapshot;
-  if (
-    !summaries ||
-    !result?.matches?.length ||
-    (hint && hint.question !== "experience")
-  )
-    return draft;
+  if (!summaries || !result?.matches?.length) return draft;
   const { context, sections } = reportSections(draft.text);
   if (!limited && sections.some((s) => s.title === "Looking back"))
     return draft;
   const training = sections.find((s) => s.title === "Training");
   const past = recentObservations(recent);
-  if (training) {
-    // Preserve a specific local comparison and a useful response to the note.
-    if (draft.sources?.Training?.some((s) => s.metric !== "training"))
-      return draft;
-    const ratings = snapshot.entry.training?.observation?.sessions;
-    const mixed =
-      hint &&
-      hint.sport !== "none" &&
-      ratings?.some((w) => w.activity !== hint.sport);
+  if (training && draft.sources?.Training?.some((s) => s.metric !== "training"))
+    return draft;
+  const observation = snapshot.entry.training?.observation;
+  const ratings = observation?.sessions;
+  const mixed =
+    hint &&
+    hint.sport !== "none" &&
+    ratings?.some((w) => w.activity !== hint.sport);
+  const direct =
+    hint &&
+    (hint.question === "difficulty" || hint.question === "satisfaction");
+  function fallback() {
+    if (!training || !mixed || !observation) return draft;
+    const scope =
+      new Set(observation.sessions.map((s) => s.activity)).size > 1
+        ? "These ratings cover multiple sports."
+        : "These ratings are for a different sport.";
+    return {
+      ...draft,
+      text: draft.text.replace(
+        "\n\nTraining\n" + training.body,
+        "\n\nTraining\n" + training.body + " " + scope,
+      ),
+    };
+  }
+  let choice;
+  if (direct) {
+    if (!observation || !training || hint.sport === "none") return draft;
+    choice = sportRatings(observation, hint);
+  } else {
     const zeroDifficulty =
+      training &&
       ratings?.length &&
       ratings.every((w) => w.rating.difficulty !== "Harder than expected") &&
       /felt (as|easier than) expected/.test(training.body);
-    if (!mixed && !past.training(training.body) && !zeroDifficulty)
+    if (training && !mixed && !past.training(training.body) && !zeroDifficulty)
       return draft;
+    choice = recordedTraining(day.date, result.matches, summaries, hint);
   }
-  const choice = recordedTraining(day.date, result.matches, summaries, hint);
-  if (!choice) return draft;
-  if (past.training(choice.body))
+  if (!choice) return fallback();
+  if (!direct && past.training(choice.body))
     return training
-      ? draft
+      ? fallback()
       : {
           ...draft,
           skipped: [
