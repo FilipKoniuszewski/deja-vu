@@ -42,7 +42,7 @@ const duration = (seconds: number) =>
   workoutDuration(seconds < 60 ? seconds : Math.round(seconds / 60) * 60);
 const peak = (w: Week) => Math.max(...w.days.map((d) => d.seconds));
 const weekLabel = (n: number) =>
-  n === 1 ? "1 week like this one" : n + " weeks like this one";
+  n === 1 ? "1 similar week" : n + " similar weeks";
 
 function Column({
   groups,
@@ -254,7 +254,8 @@ function Comparison({ match, scale }: { match: Match; scale: number }) {
 
 function WeekStory({ weeks }: { weeks: Weeks }) {
   const [all, setAll] = useState(false);
-  const { current, matches } = weeks;
+  const { current, total, matches } = weeks;
+  const capped = total > matches.length;
   const [best, ...others] = matches;
   const recorded = matches.flatMap((m) =>
     m.after ? [{ week: m.week, after: m.after }] : [],
@@ -267,9 +268,13 @@ function WeekStory({ weeks }: { weeks: Weeks }) {
     <View style={dailyCard.report}>
       <View style={{ gap: 4 }}>
         <Text accessibilityRole="header" style={dailyCard.title}>
-          {best ? weekLabel(matches.length) : "Your training week"}
+          {best ? weekLabel(total) : "Your training week"}
         </Text>
-        <Text style={s.note}>Training time by day and sport</Text>
+        <Text style={s.note}>
+          {capped
+            ? `Showing the ${matches.length} closest matches by training time, sport mix and daily pattern.`
+            : "Training time by day and sport"}
+        </Text>
       </View>
       <View>
         <StoryStep
@@ -289,7 +294,12 @@ function WeekStory({ weeks }: { weeks: Weeks }) {
         )}
         {best && (
           <>
-            <StoryStep label="The week after" color={c.easier}>
+            <StoryStep
+              label={
+                capped ? "The week after · closest matches" : "The week after"
+              }
+              color={c.easier}
+            >
               <StoryText>
                 {recorded.length === 1
                   ? `You logged *${duration(recorded[0].after.seconds)}* in the following week.`
@@ -312,7 +322,11 @@ function WeekStory({ weeks }: { weeks: Weeks }) {
           style={({ pressed }) => [s.button, pressed && { opacity: 0.75 }]}
         >
           <Text style={s.buttonText}>
-            {all ? "Hide other weeks" : `See all ${matches.length} weeks`}
+            {all
+              ? "Hide other weeks"
+              : capped
+                ? `See the ${matches.length} closest weeks`
+                : `See all ${matches.length} weeks`}
           </Text>
           <Chevron expanded={all} color={c.background} />
         </Pressable>
@@ -350,8 +364,9 @@ export function WeekEntry({
   )
     return <RecentLoadRow load={daily === null ? null : daily?.load} />;
   const week = daily?.load.week;
-  const count = weeks.matches.length;
-  const link = count ? weekLabel(count) : "Explore last week";
+  const link = weeks.total
+    ? "Last week · " + weekLabel(weeks.total)
+    : "Explore last week";
   const score = daily?.score ?? "—";
   const coverage =
     week?.sessions && week.measured < week.sessions

@@ -141,3 +141,31 @@ test("keep only full weeks available throughout the selected week", () => {
   expect(similarWeeks(shiftDay(date, 1), rows).matches).toHaveLength(1);
   expect(similarWeeks(shiftDay(date, 6), rows).matches).toHaveLength(1);
 });
+
+test("count every qualifying week but show at most the five closest, with recent ties first", () => {
+  for (const n of [0, 1, 4, 5, 6, 12, 50]) {
+    const rows = Array.from({ length: n + 1 }, (_, i) =>
+      week(-7 * (i + 1)),
+    ).flat();
+    const result = similarWeeks(date, rows.reverse());
+    expect(result.total).toBe(n);
+    expect(result.matches.map((m) => m.week.start)).toEqual(
+      Array.from({ length: Math.min(n, 5) }, (_, i) =>
+        shiftDay(date, -7 * (i + 2)),
+      ),
+    );
+  }
+});
+
+test("a closer older week displaces a weaker one without changing the total or its follow-up", () => {
+  const recent = week(-14).map((w) => ({ ...w, seconds: 3000 }));
+  const rows = [
+    ...week(-7),
+    ...recent,
+    ...[-21, -28, -35, -42, -49].flatMap(week),
+  ];
+  const result = similarWeeks(date, rows);
+  expect(result.total).toBe(6);
+  expect(result.matches[0].after.seconds).toBe(9000);
+  expect(result.matches.at(-1).week.start).toBe(shiftDay(date, -49));
+});

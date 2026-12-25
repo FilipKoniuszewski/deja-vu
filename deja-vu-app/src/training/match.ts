@@ -203,16 +203,15 @@ export function similarWeeks(date: number, past: PastWorkout[]) {
     );
   });
   const current = weeks[0];
-  const matches = weeks
+  const ranked = weeks
     .slice(1)
     .map((week, i) => ({ week, i, score: weekDistance(current, week) }))
     .filter((x) => Number.isFinite(x.score))
-    .sort((a, b) => a.score - b.score || a.i - b.i)
-    .slice(0, 5)
-    .map(({ week, i }) => ({
-      week,
-      after: weeks[i].complete && weeks[i].count ? weeks[i] : null,
-    }));
-  return { current, matches };
+    .sort((a, b) => a.score - b.score || a.i - b.i);
+  const matches = ranked.slice(0, 5).map(({ week, i }) => ({
+    week,
+    after: weeks[i].complete && weeks[i].count ? weeks[i] : null,
+  }));
+  return { current, total: ranked.length, matches };
 }
 export type Weeks = ReturnType<typeof similarWeeks>;
