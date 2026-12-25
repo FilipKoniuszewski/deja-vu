@@ -2,7 +2,7 @@ import { basis, positive, type Measured, type Workout } from "./match";
 
 export type Rated = Measured & { averageHR: number };
 
-export function noun(w: Workout) {
+export function noun(w: Pick<Workout, "activity" | "cycling">) {
   return w.cycling
     ? "ride"
     : w.activity === "Running"
@@ -44,7 +44,11 @@ export function heartText(current: Rated, earlier: Rated[], total: number) {
   const values = earlier.map((w) => w.averageHR);
   const low = Math.min(...values),
     high = Math.max(...values);
-  const at = "at similar " + basis(current);
+  const method = basis(current);
+  const at =
+    "at similar " +
+    (method === "pace" || method === "power" ? "average " : "") +
+    method;
   const plural = noun(current) + "s";
   const range = `*${low === high ? low : low + "–" + high} bpm*`;
   const first = earlier[0].start;

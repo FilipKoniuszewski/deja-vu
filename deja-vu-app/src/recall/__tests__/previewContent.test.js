@@ -51,7 +51,7 @@ test("rated workouts stay separate from the recovery context across horizons", (
   }));
   const result = preview(7, sessions);
   expect(result.training.text).toBe(
-    "4 of the 4 hard workouts you rated felt harder than expected.",
+    "4 of the 4 rated workouts with a high average HR zone felt harder than expected.",
   );
   expect(result.training).toEqual(preview(1, sessions).training);
   expect(result.recovery.context).toBe("After one workout");

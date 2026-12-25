@@ -1,6 +1,7 @@
 import { inComparisonGroup } from "../checkin/experience";
 import { localDay } from "../checkin/morning";
 import {
+  averageZoneLabel,
   band,
   minimumRatedDays,
   minimumRatedSessions,
@@ -63,7 +64,7 @@ export async function personalBaseline(
     const label =
       w.activity.toLowerCase() +
       " (" +
-      intensity.toLowerCase() +
+      averageZoneLabel(intensity) +
       ", " +
       (min === 0 ? "under 30" : min + "–" + (min + 29)) +
       " min)";

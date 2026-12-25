@@ -55,7 +55,9 @@ function criteria(w: Measured) {
   const method = basis(w);
   return method === "duration"
     ? "Similar duration"
-    : "Similar duration and " + method;
+    : "Similar duration and " +
+        (method === "distance" ? "" : "average ") +
+        method;
 }
 
 export function countText(w: Workout, count: number) {

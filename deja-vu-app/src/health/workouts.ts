@@ -114,6 +114,8 @@ async function summarize(workout: Workout, powerAvailable: boolean) {
   }
   return {
     id: workout.uuid,
+    indoor: workout.metadata?.HKIndoorWorkout,
+    swimLocation: workout.metadata?.HKSwimmingLocationType,
     sport: workout.workoutActivityType,
     averageHR,
     maximumHR,

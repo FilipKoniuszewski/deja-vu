@@ -1,3 +1,4 @@
+import { averageZoneLabel } from "./trainingSummary";
 import type { ReportContextV2 } from "./reportContextV2";
 
 const headings = {
@@ -196,8 +197,9 @@ export function describeRatings(
   const n = data.coverage.total;
   if (!n || same + easier !== n) return text;
   const sample =
-    data.intensity.toLowerCase() +
-    " workouts you rated across " +
+    "rated workouts with a " +
+    averageZoneLabel(data.intensity) +
+    " across " +
     data.ratedDays +
     " days with similar mornings";
   const description =

@@ -3,6 +3,7 @@ import type { Explain } from "../history/reportChecks";
 import { measuredTraining } from "./measuredTraining";
 import type { Index } from "../training/readTraining";
 import {
+  averageZoneLabel,
   minimumRatedDays,
   minimumRatedSessions,
   type workoutObservation,
@@ -262,7 +263,7 @@ function sportRatings(
     return n ? [{ n, label }] : [];
   });
   const sample =
-    rows.length + " " + observation.name.toLowerCase() + " " + name;
+    rows.length + " " + name + " with a " + averageZoneLabel(observation.name);
   const summary =
     counts.length === 1
       ? "You marked all " + sample + " “" + counts[0].label + "”"

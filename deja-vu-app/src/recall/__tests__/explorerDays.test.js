@@ -66,7 +66,7 @@ test("local day across DST keeps separate workouts, durations, ratings and missi
   expect(days[1].workouts[0].intensity).toBeUndefined();
   expect(days[1].workouts[1]).toMatchObject({
     seconds: 3500,
-    intensity: "Est. Hard",
+    intensity: "Est. high average HR zone",
     rating: "As expected",
     satisfaction: "Satisfied",
   });

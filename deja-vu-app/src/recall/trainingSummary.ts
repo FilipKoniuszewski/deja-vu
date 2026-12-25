@@ -51,6 +51,19 @@ const bands = [
   "No workouts found",
 ] as const;
 type Band = (typeof bands)[number];
+export function averageZoneLabel(name: string) {
+  switch (name) {
+    case "Easy":
+      return "low average HR zone";
+    case "Moderate":
+      return "moderate average HR zone";
+    case "Hard":
+      return "high average HR zone";
+    default:
+      return name;
+  }
+}
+
 export function band(mean?: number): Band {
   if (mean == null || !Number.isFinite(mean) || mean < 1 || mean > 5)
     return "Unclassified";
@@ -184,7 +197,7 @@ export function workoutObservation(
     .sort((a, b) => b.rated - a.rated || b.ratedDays - a.ratedDays)[0];
   if (!best) return null;
   const { name, rated, harder, satisfied, evidence } = best;
-  const workouts = rated + " " + name.toLowerCase() + " workouts you rated";
+  const workouts = rated + " rated workouts with a " + averageZoneLabel(name);
   const metric = harder > rated / 2 ? "harder" : "satisfied";
   return {
     name,
@@ -271,7 +284,10 @@ export function trainingHrvComparison<Name extends ComparisonGroup["name"]>(
     )
       return [];
     const delta = Number(mean.toFixed(1));
-    const label = name === "No workouts found" ? "No workout recorded" : name;
+    const label =
+      name === "No workouts found"
+        ? "No workout recorded"
+        : averageZoneLabel(name);
     const days =
       name === "No workouts found"
         ? "days with no recorded workout"
@@ -281,7 +297,7 @@ export function trainingHrvComparison<Name extends ComparisonGroup["name"]>(
             ? "days with multiple recorded workouts"
             : name.endsWith(" load")
               ? "days with " + name.toLowerCase()
-              : name.toLowerCase() + " training days";
+              : "days with a " + averageZoneLabel(name);
     const value = signed(delta);
     return [{ name, label, days, paired, delta, value }];
   });

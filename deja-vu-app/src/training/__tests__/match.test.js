@@ -169,3 +169,38 @@ test("a closer older week displaces a weaker one without changing the total or i
   expect(result.matches[0].after.seconds).toBe(9000);
   expect(result.matches.at(-1).week.start).toBe(shiftDay(date, -49));
 });
+
+test("equal average watts support only an average comparison", async () => {
+  const { heartText } = await import("../heartText");
+  const mean = ([x, y]) => (x + y) / 2;
+  const target = run(0, { ...ride, watts: mean([100, 300]) });
+  const past = index([run(-1, ride)]);
+  past.power = async () => mean([200, 200]);
+  const matches = await matchingWorkouts(target, [], past, signal);
+  expect(matches).toHaveLength(1);
+  expect(heartText(target, matches, 1)).toEndWith("at similar average power.");
+});
+
+for (const [activity, key, a, b] of [
+  ["Cycling", "indoor", true, false],
+  ["Swimming", "swimLocation", 1, 2],
+]) {
+  test(
+    activity +
+      " excludes conflicting settings while retaining unknown settings",
+    async () => {
+      const past = index([
+        run(-1, { activity, [key]: b }),
+        run(-2, { activity }),
+        run(-3, { activity, [key]: a }),
+      ]);
+      const rows = await matchingWorkouts(
+        run(0, { activity, [key]: a }),
+        [],
+        past,
+        signal,
+      );
+      expect(rows.map((w) => w.id).sort()).toEqual(["r-2", "r-3"]);
+    },
+  );
+}

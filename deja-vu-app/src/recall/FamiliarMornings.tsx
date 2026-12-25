@@ -6,7 +6,7 @@ import { pageAtOffset } from "../health/dayNavigation";
 import { clock, workoutDuration } from "../health/formatWorkout";
 import { morningDate, type Match } from "./morningDifferences";
 import { memories, type MemoryInputs } from "./memories";
-import { band, type SessionOutcome } from "./trainingSummary";
+import { averageZoneLabel, band, type SessionOutcome } from "./trainingSummary";
 
 type Memory = ReturnType<typeof memories<SessionOutcome>>[number];
 const signed = (n: number) => (n > 0 ? "+" : "") + n;
@@ -24,9 +24,13 @@ function Session({
       <Text style={s.workout}>
         {full && clock.format(session.start) + " · "}
         {session.activity} ·{" "}
-        {workoutDuration(Math.round((session.end - session.start) / 1000))}
+        {workoutDuration(
+          session.seconds ?? Math.round((session.end - session.start) / 1000),
+        )}
         {intensity !== "Unclassified" &&
-          " · " + (session.estimated ? "Est. " : "") + intensity}
+          " · " +
+            (session.estimated ? "Est. " : "") +
+            averageZoneLabel(intensity)}
       </Text>
       {session.rating && (
         <Text style={s.body}>

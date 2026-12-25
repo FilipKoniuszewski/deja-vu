@@ -142,7 +142,7 @@ test("a direct ride question counts rides alone and keeps mixed evidence labelle
       ...hint,
       question: "difficulty",
     });
-  expect((await get()).text).toContain("3 easy rides");
+  expect((await get()).text).toContain("3 rides with a low average HR zone");
   expect((await get()).text).toContain("“As expected”");
   expect((await get()).sources.Training[0].days.length).toBe(3);
   sessions[2].activity = "Swimming";
@@ -388,7 +388,9 @@ test("fresh satisfaction no longer blocks comparisons and both samples keep thei
 
 test("missing power keeps useful ratings and an explicit rating question still takes precedence", async () => {
   const { get, calls, records, draft } = ratedRides();
-  expect((await get("satisfaction")).text).toContain("3 easy rides");
+  expect((await get("satisfaction")).text).toContain(
+    "3 rides with a low average HR zone",
+  );
   expect(calls).toHaveLength(0);
   records.forEach((w) => (w.watts = null));
   expect(await get()).toEqual(draft);

@@ -3,7 +3,15 @@ import type { Session } from "../health/workouts";
 
 export type Workout = Pick<
   Session,
-  "id" | "sport" | "activity" | "start" | "seconds" | "meters" | "cycling"
+  | "indoor"
+  | "swimLocation"
+  | "id"
+  | "sport"
+  | "activity"
+  | "start"
+  | "seconds"
+  | "meters"
+  | "cycling"
 >;
 export type Measured = Workout & Pick<Session, "averageHR" | "watts">;
 export type PastWorkout = Workout & { end: number };
@@ -54,6 +62,15 @@ export function workoutCandidates(
   }
   return rows.flatMap((x) => {
     if (x.sport !== target.sport || x.id === target.id || !positive(x.seconds))
+      return [];
+    if (target.indoor != null && x.indoor != null && target.indoor !== x.indoor)
+      return [];
+    if (
+      target.activity === "Swimming" &&
+      target.swimLocation &&
+      x.swimLocation &&
+      target.swimLocation !== x.swimLocation
+    )
       return [];
     const duration = Math.abs(x.seconds - target.seconds) / target.seconds;
     if (duration > 0.2) return [];

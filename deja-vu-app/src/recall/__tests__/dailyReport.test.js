@@ -185,7 +185,7 @@ test("Daily highlights only rated matched workouts, keeps HRV and reuses the res
   expect(score.mock.calls[0][1]).toEqual(new Set(["a", "b", "c"]));
   expect(read).toHaveBeenCalledTimes(4);
   expect(text().training).toStartWith(
-    "2 of the 3 hard workouts you rated felt harder than expected.",
+    "2 of the 3 rated workouts with a high average HR zone felt harder than expected.",
   );
   expect(text().recovery).toContain("Your HRV");
   expect(text().headline).toBe("3 similar mornings");
@@ -199,7 +199,7 @@ test("Daily highlights only rated matched workouts, keeps HRV and reuses the res
     withoutRating: null,
     satisfaction: { Satisfied: 3 },
     harderAndSatisfied: 2,
-    text: "2 of the 3 hard workouts you rated felt harder than expected.",
+    text: "2 of the 3 rated workouts with a high average HR zone felt harder than expected.",
   });
   expect(quality().workout).toMatchObject({
     placement: "caveat",
@@ -264,10 +264,10 @@ test("one unreadable workout preserves the other ratings and retries on revisit"
   entry.summaries.get(date(0)).unshift({ id: "locked" });
   read.mockRejectedValueOnce(new Error("locked"));
   await load();
-  expect(text().training).toContain("2 of the 3 hard workouts");
+  expect(text().training).toContain("2 of the 3 rated workouts with a high average HR zone");
   expect(text().training).not.toContain("satisfied");
   await load();
-  expect(text().training).toContain("3 of the 4 hard workouts");
+  expect(text().training).toContain("3 of the 4 rated workouts with a high average HR zone");
   expect(text().training).toEndWith("You were satisfied with all 3.");
 });
 

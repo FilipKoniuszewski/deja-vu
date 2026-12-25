@@ -156,7 +156,7 @@ test("counts sessions on mixed days once and keeps the observation across horizo
   expect(observe(sessions)).toMatchObject({
     name: "Easy",
     metric: "satisfied",
-    text: "You felt satisfied after 2 of the 3 easy workouts you rated.",
+    text: "You felt satisfied after 2 of the 3 rated workouts with a low average HR zone.",
   });
   expect(observe(sessions, 7)).toEqual(observe(sessions));
 });
@@ -172,7 +172,7 @@ test("selects the most rated group first and reports a strict difficulty majorit
   expect(observe(sessions)).toMatchObject({
     name: "Hard",
     metric: "harder",
-    text: "3 of the 4 hard workouts you rated felt harder than expected.",
+    text: "3 of the 4 rated workouts with a high average HR zone felt harder than expected.",
   });
   sessions[3].rating = usual;
   expect(observe(sessions).metric).toBe("satisfied");
@@ -215,9 +215,9 @@ test("shared scale covers all measured groups, zero and negative changes", () =>
   );
   expect(result.text).toContain("3 days later ·");
   expect(result.bars.map((b) => [b.label, b.value, b.extent])).toEqual([
-    ["Easy", "+8 ms", 50],
-    ["Moderate", "0 ms", 0],
-    ["Hard", "-4 ms", 25],
+    ["low average HR zone", "+8 ms", 50],
+    ["moderate average HR zone", "0 ms", 0],
+    ["high average HR zone", "-4 ms", 25],
     ["No workout recorded", "+2 ms", 12.5],
   ]);
 });
@@ -251,7 +251,7 @@ test("sparse pairs, mixed and unclear days stay in details", () => {
 });
 test("a single eligible group keeps its sentence without a chart", () => {
   expect(physiology([[3], [3], [3]], [-2, 2, 0], 7)).toEqual({
-    text: "Across 3 moderate training days, HRV was unchanged on average 7 days later.",
+    text: "Across 3 days with a moderate average HR zone, HRV was unchanged on average 7 days later.",
     bars: [],
   });
   expect(physiology([[], [], []], [-2, -3, -4]).text).toBe(
@@ -278,7 +278,7 @@ test("switching horizons rechecks coverage for the same matched dates", () => {
     );
   expect(compare(1).bars).toHaveLength(2);
   expect(compare(3).bars).toHaveLength(0);
-  expect(compare(3).text).toContain("3 easy training days");
+  expect(compare(3).text).toContain("3 days with a low average HR zone");
   expect(compare(7)).toBeNull();
 });
 

@@ -3,7 +3,7 @@ import type { Satisfaction } from "../checkin/workout";
 import { shiftDay } from "../health/dayNavigation";
 import type { Match } from "./morningDifferences";
 import type { Outcomes } from "./outcomes";
-import { band, type SessionOutcome } from "./trainingSummary";
+import { averageZoneLabel, band, type SessionOutcome } from "./trainingSummary";
 
 export type ExplorerDay = {
   date: number;
@@ -62,7 +62,7 @@ export function explorerDays(
               intensity:
                 level === "Unclassified"
                   ? undefined
-                  : (w.estimated ? "Est. " : "") + level,
+                  : (w.estimated ? "Est. " : "") + averageZoneLabel(level),
               rating: w.rating?.difficulty,
               satisfaction: w.rating?.satisfaction,
               note: w.note,
