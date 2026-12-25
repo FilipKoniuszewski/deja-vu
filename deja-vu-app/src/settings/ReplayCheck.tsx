@@ -26,8 +26,14 @@ export function ReplayCheck() {
             r.observations +
             " · Power or pace " +
             r.measured +
-            "\nMornings with a repeated candidate " +
-            r.repeats,
+            "\nMornings with an exact repeat skipped " +
+            r.repeats +
+            (r.observations
+              ? "\nSame sport and comparison type as in the previous 5 days " +
+                r.recurring +
+                " of " +
+                r.observations
+              : ""),
         );
     } catch {
       if (!controller.signal.aborted)

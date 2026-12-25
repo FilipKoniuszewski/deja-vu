@@ -39,7 +39,7 @@ test("thirty prior local mornings across DST suppress recent comparisons and exc
 test("no retrospective measurement reads from the reference day or unfinished sessions", async () => {
   const ids = [];
   const changed = records.map((w, i) =>
-    i === 31 ? { ...w, end: day(1) + 1 } : { ...w, meters:10000 },
+    i === 31 ? { ...w, end: day(1) + 1 } : { ...w, meters: 10000 },
   );
   await replay(
     end,
@@ -65,4 +65,17 @@ test("sparse and cancelled checks never invent activity", async () => {
   await expect(
     replay(end, mornings, index, AbortSignal.abort()),
   ).rejects.toThrow("Cancelled");
+});
+
+test("changing figures can repeat a topic without repeating the sentence", async () => {
+  const varied = records.map((r, i) => ({ ...r, meters: 11000 - 40 * i }));
+  const result = await replay(
+    end,
+    mornings,
+    { ...index, records: varied },
+    signal,
+  );
+  expect(result.recurring).toBeGreaterThan(0);
+  expect(result.recurring).toBeLessThan(result.observations);
+  expect(result.repeats).toBe(0);
 });

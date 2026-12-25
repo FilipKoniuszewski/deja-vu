@@ -19,7 +19,9 @@ export async function replay(
     observations: 0,
     measured: 0,
     repeats: 0,
+    recurring: 0,
   };
+  const lastTopic = new Map<string, number>();
   const recent: { date: number; text: string }[] = [];
   const summaries: WorkoutSummaries = new Map();
   for (const w of index.records) {
@@ -58,6 +60,22 @@ export async function replay(
     if (checks.has("measured")) summary.measured++;
     if (draft.sources?.Training?.length) {
       summary.observations++;
+      // A repeated topic is not necessarily a repeated finding. Measure
+      // recurrence separately from rejected duplicates.
+      const sport = ["cycling", "running", "swimming", "strength"].find((k) =>
+        checks.has(k),
+      );
+      const kind = checks.has("measured")
+        ? checks.has("spread")
+          ? "spread"
+          : "output"
+        : "duration";
+      if (sport) {
+        const key = sport + "/" + kind;
+        if ((lastTopic.get(key) ?? -Infinity) >= shiftDay(date, -5))
+          summary.recurring++;
+        lastTopic.set(key, date);
+      }
       recent.push({ date, text: draft.text });
     }
   }
