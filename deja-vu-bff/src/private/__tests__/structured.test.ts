@@ -217,7 +217,7 @@ test("a sparse report can use one matched day without claiming a pattern", () =>
 test("the selected training question determines which counts can support the answer", () => {
   const prompt = writePrompt(e);
   expect(JSON.parse(prompt.input).satisfaction.fact).toBe(
-    "4 of 8 rated hard workouts across 7 distinct matched dates were satisfying",
+    "Across 7 similar mornings, you were satisfied with 4 of 8 rated workouts with a high average HR zone.",
   );
   expect(prompt.format.schema).toMatchObject({
     properties: {
@@ -403,7 +403,6 @@ test("independent sections keep one verified fact per group and a separate memor
     training: [
       {
         id: "difficulty",
-        text: "You rated the workouts harder than expected.",
       },
     ],
     recovery: [{ id: "rise", text: "Your HRV rose." }],

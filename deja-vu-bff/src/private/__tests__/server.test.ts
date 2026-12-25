@@ -301,7 +301,7 @@ subjectAltName=IP:127.0.0.1
                               "You rode 900 km.",
                             ],
                             context: ["You logged 6 h 5 min of sleep."],
-                            training: [{ id: "difficulty", text: "You found 5 of 8 rated hard workouts across 7 days harder than expected." }],
+                            training: [{ id: "difficulty" }],
                             recovery: [{ id: "rise", text: "Your HRV rose on 3 of 6 paired mornings after single-workout days." }],
                           }
                         : {
@@ -456,7 +456,7 @@ subjectAltName=IP:127.0.0.1
       const first = await run();
       expect(first?.status).toBe("ready");
       expect(first?.text).toContain(
-        "Training\nYou found 5 of 8 rated hard workouts",
+        "Training\nAcross 7 similar mornings, 5 of 8 rated workouts with a high average HR zone",
       );
       expect(first?.text).toContain("Recovery\nYour HRV rose");
       expect(first?.text).toContain(

@@ -106,25 +106,32 @@ export function evidence(c: Context) {
   const t = c.training;
   if (t) {
     const harder = t.difficulty["Harder than expected"];
+    // The band comes from the time-weighted zone mean. It says nothing
+    // about workout structure, purpose, or perceived difficulty.
+    const zone = { Easy: "low", Moderate: "moderate", Hard: "high" }[
+      t.intensity
+    ];
     const sample =
-      t.coverage.total +
-      " rated " +
-      t.intensity.toLowerCase() +
-      " workouts across " +
-      t.ratedDays +
-      " distinct matched dates";
+      t.coverage.total + " rated workouts with a " + zone + " average HR zone";
     const caveat = t.coverage.reasons.includes("estimated")
-      ? " (intensity partly estimated)"
+      ? " (partly estimated)"
       : "";
+    const days = "Across " + t.ratedDays + " similar mornings, ";
     past(
       "training",
       "difficulty",
-      harder + " of " + sample + caveat + " felt harder than expected",
+      days + harder + " of " + sample + caveat + " felt harder than expected.",
     );
     past(
       "training",
       "satisfaction",
-      t.satisfaction.Satisfied + " of " + sample + caveat + " were satisfying",
+      days +
+        "you were satisfied with " +
+        t.satisfaction.Satisfied +
+        " of " +
+        sample +
+        caveat +
+        ".",
     );
     if (harder > 0)
       past(
@@ -133,11 +140,9 @@ export function evidence(c: Context) {
         t.harderAndSatisfied +
           " of " +
           harder +
-          " harder-than-expected " +
-          t.intensity.toLowerCase() +
-          " workouts" +
+          " workouts rated harder than expected in the same HR zone group" +
           caveat +
-          " were satisfying",
+          " were satisfying.",
       );
   }
   const n = c.nextMorning;

@@ -86,7 +86,7 @@ function slot(facts: Facts, training: boolean) {
     maxItems: ids.length ? 1 : 0,
     items: object({
       id: { type: "string", enum: ids.length ? ids : ["none"] },
-      text: { type: "string" },
+      ...(!training && { text: { type: "string" } }),
     }),
   };
 }
@@ -102,7 +102,7 @@ export function writePrompt(
   const choices = candidates(facts);
   return {
     promptVersion: independent
-      ? "C-sections-3"
+      ? "C-sections-4"
       : search
         ? "C-search-1"
         : allowLimited
@@ -125,13 +125,15 @@ export function writePrompt(
       }),
     },
     instructions: [
-      "Write a brief English report to an endurance athlete in the second person. Each array item is one self-contained sentence. No headings or internal labels.",
+      "Write a brief English report to an endurance athlete in the second person. Each prose item is one self-contained sentence. No headings or internal labels.",
       ...(search ? [searchInstructions] : []),
       "Context: one sentence about this morning. Prefer the athlete's own experience and recent load. Do not speculate about why mornings matched.",
       ...(independent
         ? [
             "Evaluate Training, Recovery and Familiar independently. Include each useful, well-supported section even when another is stronger. A relevant memory never replaces useful aggregates. Return [] for any section without a useful fact. All three may be empty.",
-            "Training and Recovery each take at most one {id,text} from their own available evidence. Write one standalone sentence per section. Prefer a question the athlete asked, then a concern or plan, then a useful comparison for similar mornings. Keep populations explicit. Avoid filler, cherry-picking extreme proportions and repeating the same finding.",
+            "For Training select at most one {id}. The app supplies its exact wording. For Recovery return at most one {id,text} with a standalone sentence. Prefer a question the athlete asked, then a concern or plan, then a useful comparison for similar mornings. Keep populations explicit. Avoid filler, cherry-picking extreme proportions and repeating the same finding.",
+            "Omit numbers found only in notes, including planned durations, repetition counts and targets. Preserve the plan or question qualitatively. Only use quantities present in structured facts for that section and event.",
+            "Only name a workout type, purpose or structure if the athlete explicitly described it in that same note. Attribute it. Never infer intervals, base training, recovery sessions or effort from averages, HR zones, sport, duration, ratings or a plan. Never transfer a planned session to a recorded workout.",
             "Training describes rated experiences. Recovery may describe a different aspect such as how rested the athlete felt. Prefer next morning to distant horizons unless the question specifies timing. Distinguish plans, skipped activities and completed sessions.",
             "Keep context under 25 words and centre it on the note. For an explicit question match its exact measure and timing. Never pass a broad sample off as sport-specific. Report harder than expected as a subjective rating, preserving the intensity qualifier.",
             "For Familiar, paraphrase the earlier day, with clear attribution. Make the connection evident through the specific concern in that earlier note. Do not restate today’s plan as a historical event, merge two notes or infer that the athlete felt the same. Include a recorded session or rating from that same day if relevant. Keep each sentence independently grounded.",
@@ -199,7 +201,10 @@ const slotDraft = z
   .max(1);
 const independentDraft = focusedDraft
   .omit({ focus: true, observation: true })
-  .extend({ training: slotDraft, recovery: slotDraft });
+  .extend({
+    training: z.array(z.object({ id: z.string() }).strict()).max(1),
+    recovery: slotDraft,
+  });
 
 function independentEvidence(text: string, facts: Facts, search: boolean) {
   const schema = search
@@ -234,7 +239,7 @@ function independentEvidence(text: string, facts: Facts, search: boolean) {
   const items = parseSentences(
     {
       context,
-      training: training ? [training.text] : [],
+      training: training ? [facts.get(training.id)!.fact] : [],
       recovery: [],
       ...(horizon && recovery && { [horizon]: [recovery.text] }),
       familiar,
@@ -409,7 +414,7 @@ export function verifyPrompt(
     },
   });
   return {
-    promptVersion: independent ? "verify-sections-5" : "verify-sections-3",
+    promptVersion: independent ? "verify-sections-6" : "verify-sections-3",
     format: {
       type: "json_schema",
       name: "sentence_verification",
@@ -427,6 +432,7 @@ export function verifyPrompt(
       "Familiar must describe one earlier day. Use only its familiar facts and keep separate sessions distinct. It cannot change any group count.",
       ...(independent
         ? [
+            "Reject inferred workout structure, goal or type as unsupported_claim. Only the athlete’s explicit description for that session supports such a label. A plan does not confirm completion. Average HR zone is a numerical grouping, never proof of a steady, easy or interval session.",
             "For Familiar, check factual support and relevance separately. Check each past claim against the selected earlier day only. Use unsupported_claim for an ungrounded fact. For relevance only, compare that day with currentNote and today’s check-in. The earlier note can show a specific shared situation without repeating today’s words. If the connection is absent or only a shared measurement, generic sport or skipped activity, reject all otherwise supported familiar sentences as insufficient_evidence with reason unrelated_memory. Never use today as proof of past events or assume that shared words imply the same symptoms or intent.",
           ]
         : []),
