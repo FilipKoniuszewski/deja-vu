@@ -25,7 +25,7 @@ In the BFF demo, a past morning qualifies when HRV is within 5 ms and sleep dura
 flowchart TD
   A[AutoSleep] -->|Write with permission| H[(HealthKit)]
   W[Apple Watch] --> H
-  R[Déjà Vu on iOS] -->|Request sleep read access| H
+  R[Deja Vu on iOS] -->|Request sleep read access| H
   H -->|Intervals and sources| S[Group asleep samples by source and wake date]
   S --> M[Merge overlaps and select the longest block per source]
   M --> P[Prefer AutoSleep then one Apple source]
@@ -628,6 +628,10 @@ flowchart TD
     Guard --> Split["Restore local dates and expand zero harder counts from ratings"]
     Split --> Choice["Compare local evidence against the draft and recent observations"]
     Sessions["Workout summaries, paired outputs and eligible feedback"] --> Choice
+    Choice --> Joint["Compare HR and ratings on the same eligible workout pairs"]
+    Choice --> Sequence["Compare changes in energy across disjoint sequences"]
+    Joint --> Enrich
+    Sequence --> Enrich
     Choice --> Enrich["Append eligible outcomes only after selecting the memory"]
     Enrich --> Display["Daily and encrypted local report history"]
     Split -->|Local enrichment times out| Display
@@ -666,8 +670,25 @@ flowchart TD
   Power --> Rank[Add a small penalty for a different earlier session that day. Keep six]
   Pace --> Rank
   Distance --> Rank
+  Rank --> Expanded[On expansion only, read linked HR and cycling power samples]
+  Expanded --> Distribution[HR by thirds, recorded Z4–5 share and power sample spread]
   Rank --> Sheet[Workout sheet: HR trail among the shown matches]
   Sheet --> Context[After opening, read feedback, HRV, daily resting HR and energy recorded before the selected day]
 ```
 
 Ranking uses only the workouts themselves. Average HR, check-ins and later mornings appear after selection and never change the order. An empty following week is unknown, not rest. [Matching](../../deja-vu-app/src/training/match.ts) and [context](../../deja-vu-app/src/training/readTraining.ts) are covered by [tests](../../deja-vu-app/src/training/__tests__/match.test.js) with fictional workouts.
+
+
+## Local comparison coverage
+
+```mermaid
+flowchart TD
+  Tap[Report coverage · Check the last 30 mornings] --> Health[Read sleep, HRV and workout metadata locally]
+  Health --> Day[Replay each prior local date from oldest to newest]
+  Day --> Earlier[Match on earlier sleep and HRV only]
+  Earlier --> Pool[Keep only workouts completed before that date]
+  Pool --> Compare[Compare earlier sessions and check the preceding five days]
+  Compare --> Totals[Show aggregate coverage, repeated topics and skipped duplicates]
+```
+
+[Replay](../../deja-vu-app/src/settings/replay.ts) keeps counters in memory. It does not create reports or upload the history. [Fictional tests](../../deja-vu-app/src/settings/__tests__/replay.test.js) cover missing days, local dates across daylight saving, late sessions, cancellation and topic repetition.

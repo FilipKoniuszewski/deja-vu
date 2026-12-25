@@ -1,11 +1,11 @@
-# Déjà Vu
+# Deja Vu
 
 **When did I last wake up feeling like this, and what happened next?**
 
-Déjà Vu is an iPhone app that finds similar mornings in your Apple Health history. It combines sleep, heart rate variability (HRV) and training with short check-ins about how you felt.
+Deja Vu is an iPhone app that finds similar mornings in your Apple Health history. It combines sleep, heart rate variability (HRV) and training with short check-ins about how you felt.
 
 <p align="center">
-  <a href="https://filipkoniuszewski.github.io/deja-vu/"><img src="doc/images/demo.jpg" width="100%" alt="Watch the 55-second Déjà Vu demo with fictional training data"></a>
+  <a href="https://filipkoniuszewski.github.io/deja-vu/"><img src="doc/images/demo.jpg" width="100%" alt="Watch the 55-second Deja Vu demo with fictional training data"></a>
 </p>
 
 <p align="center"><a href="https://filipkoniuszewski.github.io/deja-vu/">Watch the demo</a> · 55 seconds · <a href="https://filipkoniuszewski.github.io/deja-vu/Deja-Vu-Familiar.mp4">Open MP4</a></p>
@@ -20,9 +20,9 @@ Déjà Vu is an iPhone app that finds similar mornings in your Apple Health hist
 
 <p align="center"><em>Daily · Similar mornings · Trends</em><br>Rendered in Storybook with fictional data. Select a screen to enlarge it.</p>
 
-## A morning in Déjà Vu
+## A morning in Deja Vu
 
-In the example above, you slept **6 h 51 min** and your HRV was **15% above your usual level**. Déjà Vu found 20 similar mornings in the previous year.
+In the example above, you slept **6 h 51 min** and your HRV was **15% above your usual level**. Deja Vu found 20 similar mornings in the previous year.
 
 - **Daily** shows that HRV was lower the next day in 15 of those 20 cases. Only three pairs of check-ins recorded how rested you felt. Each observation shows its own count.
 - **Similar mornings** lets you open an earlier day, revisit a workout and compare readings one, three or seven days later.

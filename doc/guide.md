@@ -1,4 +1,4 @@
-# Déjà Vu user and developer guide
+# Deja Vu user and developer guide
 
 [Overview](../README.md) · [Roadmap](plan/roadmap.md) · [Architecture decisions](adr/README.md) · [Report feedback plan](plan/report-feedback.md) · [Working agreements](../AGENTS.md)
 
@@ -135,6 +135,12 @@ Both comparisons run on the iPhone from Apple Health workouts of the previous 36
 
 Paired daily resting HR is labelled separately from overnight HRV. These comparisons describe averages and recorded sessions. For the narrower paired comparisons in the morning report see [current evidence rules](product/morning-report.md#current-evidence-rules).
 
+Expanded sessions can show average HR in thirds of recorded time and the percentage in zones 4–5. Gaps do not count as exercise time. With at least 30 distinct cycling power readings across eight or more tenths of the session, the middle 50% of samples gives a sense of variation around the average. Both views use recorded data and leave workout intent to the athlete.
+
+**Settings → Report coverage → Check the last 30 mornings** runs a local simulation for the previous 30 calendar days. It uses sleep and HRV to match mornings at a common noon cutoff, then compares earlier recorded workouts. Each historical run excludes that day's workouts and all later days. No notes, check-ins or AI calls are involved. It uses records available today, so edits or delayed imports can change a later run. The counts describe coverage. They cannot establish whether the observations were useful.
+
+A recurring topic means the same sport and comparison type appeared in the previous five calendar days, even if the figures changed. A skipped duplicate counts a morning when at least one candidate repeated an earlier statement.
+
 ## Post-workout check-in
 
 Each workout card on **Daily** asks **How did it feel?** until it is rated or skipped. Tap a face to open the check-in with that answer chosen, or tap the card and use **How it felt** in the workout sheet. Rate satisfaction (**Disappointed**, **Neutral**, **Satisfied**) and difficulty relative to your expectations (**Easier than expected**, **As expected**, **Harder than expected**). Both answers are required to save. Add an optional note or skip the check-in. A skipped session can be rated later via **Check in now** in the workout sheet. A rated card shows the satisfaction face.
@@ -163,7 +169,7 @@ cd deja-vu-app && bun install && bun run start --ios
 
 The app connects to http://127.0.0.1:3017 by default. To use an iPhone on a trusted Wi-Fi network, start the BFF with `HOST=0.0.0.0 bun run dev`. Set `EXPO_PUBLIC_BFF_BASE_URL=http://YOUR_MAC_LAN_IP:3017` in `deja-vu-app/.env`, replacing the placeholder with your Mac’s local IP address. Restart Expo. Anyone on the network can read the fictional demo data.
 
-The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Use a separate Déjà Vu cluster for Qdrant.
+The demo requires no credentials. Keep service keys in `deja-vu-bff/.env` only. Use a separate Deja Vu cluster for Qdrant.
 
 ## Semantic recall in Daily
 

@@ -1,4 +1,4 @@
-# Déjà Vu · You've been here before
+# Deja Vu · You've been here before
 
 **Product vision** · The athlete can find a familiar situation, inspect why it matches and see what happened 1, 3 and 7 days later. The [implemented data flow](mvp-diagram.md) shows what the iPhone app and BFF do today.
 
@@ -9,7 +9,7 @@ Daily supports independent report sections, source dates and a dated example. Se
 The morning view should answer “Have I felt like this before? What did I do, and how did it go?” Before putting a number on the first screen, identify the decision it helps with. Keep the underlying measurements accessible.
 
 - **Daily** gives a quick check-in, a short description of what stands out today and a way to open familiar mornings. Keep today's workouts and feedback easy to reach.
-- **Déjà Vu report** recalls relevant experiences, what the athlete chose, how it felt and what changed the next morning. Include the number of comparable observations. If evidence is sparse, offer a specific dated example or say what is missing. Avoid ranking choices by unreliable averages.
+- **Deja Vu report** recalls relevant experiences, what the athlete chose, how it felt and what changed the next morning. Include the number of comparable observations. If evidence is sparse, offer a specific dated example or say what is missing. Avoid ranking choices by unreliable averages.
 - **Details and Trends** retain raw metrics, baseline differences, load, zones, longer follow-ups, score components and original notes. Show technical diagnostics on demand. Surface a data issue earlier when the athlete can act on it or it materially changes the interpretation.
 - **Optional semantic search** can retrieve relevant approved notes through embeddings and Qdrant. Compute metrics and counts in code. The report should be useful before semantic search is enabled.
 
@@ -59,7 +59,7 @@ flowchart TD
   subgraph Optional["Semantic recall · Covered by AI sharing"]
     Notes -.->|Eligible morning text only| Embed["BFF · OpenAI text-embedding-3-large"]
     History -.->|Pending revisions| Embed
-    Embed -.->|Vectors and opaque IDs via BFF| Index[("Qdrant Cloud · Déjà Vu")]
+    Embed -.->|Vectors and opaque IDs via BFF| Index[("Qdrant Cloud · Deja Vu")]
     History -.->|Delete by opaque ID via BFF| Index
     Index -.-> Resolve["iPhone · Check original notes, revisions and morning cutoffs"]
     Resolve -.->|Reference and up to five permitted notes| Mini["BFF · GPT-5.4 mini checks meaning"]

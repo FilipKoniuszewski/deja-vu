@@ -6,7 +6,7 @@ Lead with a useful contrast from the athlete’s history. Mention today’s meas
 
 ## Fictional example of the intended experience
 
-> **Déjà Vu · You've been here before**
+> **Deja Vu · You've been here before**
 >
 > 12 similar mornings found
 >
@@ -35,6 +35,12 @@ This illustrates the tone and hierarchy. The date, numbers and narrative are inv
 - **Intensity** describes a time-weighted average HR zone. Two rides averaging 200 W could have very different structures. Attribute intent to the athlete's own note. Never infer intervals, base training or completion of a plan from averages.
 - **Recovery** keeps independent counts for each metric and horizon. For a specific HRV question after similar load, use disjoint seven-day windows within 10% of the current measured load and the exact third or seventh local day. Require three pairs covering at least half the eligible windows. Count recorded workouts during those follow-up windows separately. Avoid causal claims.
 - **Something familiar** can use one relevant date. A local memory with one eligible rated session may include energy and feeling rested from the next eligible calendar morning strictly before the report date. Missing days stay missing. Feedback and subsequent ratings cannot break a tie between candidate memories.
+
+### Paired evidence and personal comparisons
+
+For equally close durations prefer a comparable preceding sport on the same day. Freeze pairs before reading average HR or ratings. A joint observation needs at least three pairs with ratings on both sides, covering at least half the HR pairs. Check that the HR contrast stays at least 3 bpm in the same direction. Both ratings must be saved after the workout and last edited before the reference date. Each source group lists only the retained dates. Equal rating proportions can still answer a direct question.
+
+After two consecutive recorded workout days, a local Recovery fallback can compare the next morning’s energy rating with the previous morning’s rating. It uses disjoint three-day windows and requires at least three comparisons in each group. A day without a recorded workout cannot confirm rest. This observation is descriptive and has no causal interpretation.
 
 ## What to check in a draft
 

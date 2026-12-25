@@ -34,7 +34,7 @@ Scope closed on 19 December 2026 through v6.5. The release table tracks verifica
 
 ## Release plan
 
-This table is the agreed sequence for Déjà Vu. Keep the version numbers and scope stable across sessions. Confirm changes to scope or order with Filip. Mark a release complete only after checking its criteria below and linking the verification evidence.
+This table is the agreed sequence for Deja Vu. Keep the version numbers and scope stable across sessions. Confirm changes to scope or order with Filip. Mark a release complete only after checking its criteria below and linking the verification evidence.
 
 | Version | Scope | Status |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ Offer [optional feedback](../adr/0016-report-feedback.md) only for generated rep
 
 ### v6.2 · Qdrant and synchronization
 
-Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedicated Déjà Vu collection, separate from Triathlon Coach. Define synchronization consent and retention before indexing personal data. Support historical import, edits and deletion. Keep original records on the phone. Exclude AI reports from this index.
+Track pending changes and indexed revisions in SQLite on the iPhone. Use a dedicated Deja Vu collection, separate from Triathlon Coach. Define synchronization consent and retention before indexing personal data. Support historical import, edits and deletion. Keep original records on the phone. Exclude AI reports from this index.
 
 - **v6.2.1** · Design agreed on 19 December 2026 in [ADR 0021](../adr/0021-morning-note-embeddings.md). Reviewed check-in timestamps, local storage and the Triathlon Coach embedding client. No personal sync authorized.
 - **v6.2.2** · Verified on 19 December 2026. The [Mac probe](../guide.md#check-qdrant-cloud-on-the-mac) wrote two synthetic vectors to an isolated Qdrant Cloud collection, retrieved the expected nearest match and removed the collection. Confirmed zero collections afterward. The probe is independent of model dimensions.

@@ -1,4 +1,4 @@
-# Déjà Vu · Master plan
+# Deja Vu · Master plan
 
 > **Have I felt like this before? What did I do, and how did it go?**
 
@@ -8,9 +8,9 @@ Everything else in the app supports these three questions. This page shows the t
 
 ## The target · Morning report on Daily
 
-You wake up after a short night and two sessions yesterday, open Déjà Vu, finish the check-in and read this in a few seconds:
+You wake up after a short night and two sessions yesterday, open Deja Vu, finish the check-in and read this in a few seconds:
 
-> **Déjà Vu · You've been here before**
+> **Deja Vu · You've been here before**
 >
 > 12 similar mornings found
 >
@@ -38,7 +38,7 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 ┌─────────────────────────────────────────┐
 │  MORNING REPORT                      ✨  │
 │                                         │
-│  Déjà Vu · You've been here before      │
+│  Deja Vu · You've been here before      │
 │  12 similar mornings found              │
 │                                         │
 │  Similar mornings after short sleep     │
@@ -102,7 +102,7 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 | Version | Theme | Status |
 | --- | --- | --- |
 | **v1–v2** | HealthKit foundation and similar mornings | ✅ |
-| **v3** | Automatic observations · the first Déjà Vu report | ✅ |
+| **v3** | Automatic observations · the first Deja Vu report | ✅ |
 | **v4** | Recovery · how you felt and what your body did | ✅ |
 | **v5** | Morning report on Daily | ✅ |
 | **v6** | Private AI reports and semantic memory | ✅ Scope closed · device follow-up |
@@ -122,7 +122,7 @@ You wake up after a short night and two sessions yesterday, open Déjà Vu, fini
 - Similar mornings across 365 days, with what happened 1, 3 and 7 days later.
 - Comparisons by workout count, intensity and load.
 
-### v3 · The first Déjà Vu report ✅
+### v3 · The first Deja Vu report ✅
 
 - Automatic choice of up to three observations, favoring personal experience.
 - Report placed above the details under **What happened next?**, with comparisons collapsed under **Explore comparisons**.
@@ -182,7 +182,7 @@ The [workout and week comparisons](../product/mvp-diagram.md#v8--training-compar
 
 ## Why it gets better with time
 
-| Time in use | What Déjà Vu can remember |
+| Time in use | What Deja Vu can remember |
 | --- | --- |
 | Day one | Physiological similarities and training history from HealthKit |
 | 1 month | First observations about how you felt |

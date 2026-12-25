@@ -1,4 +1,4 @@
-# Déjà Vu handoff · 25 December 2026
+# Deja Vu handoff · 25 December 2026
 
 ## Start here
 
@@ -23,7 +23,13 @@
 | **v7.4** | Optional 3- and 7-day comparisons with separate pair counts. | Implemented · compact layout checked in Storybook |
 | **v7.5** | Automatic refinement before report generation. | Implemented · measure on iPhone |
 
-## December 25 report changes
+## December 25 · Deja Vu and local comparisons
+
+- Stable native runtime `047cd22` preserves the bundle identifier and changes the display name to Deja Vu. OTA `60c7bec` (update `01a2af4`, group `04906943`) adds local workout profiles, paired effort ratings and consecutive-day comparisons. No new HealthKit authorization or external data fields.
+- [Report coverage](../guide.md#training-comparisons) can replay the previous 30 calendar mornings without invoking AI or storing reports. Distinguish exact duplicates from recurring topics. It uses today's available records and omits the personal check-in and AI paths. Do not equate coverage with helpfulness.
+- 454 app tests and typecheck passed. XCUITest confirmed the native display label, OTA, local replay, HR thirds, recorded zone time and cycling power spread on the paired iPhone. The app has no within-session pace series in this workflow. Continue checking sparse HR and power coverage and large text on device.
+
+## December 25 · Earlier report changes
 
 - Stable backend `d538fd3`, iOS OTA `3d11e1b` (update `01a2ae2`, group `071c5326`, unchanged runtime). See [current data flow](../product/mvp-diagram.md#current-daily-reports) and [evidence rules](../product/morning-report.md#current-evidence-rules).
 - Keep measured averages separate from intent. The current Training schema permits an ID only. Subsequent comparisons, paired source dates, weekly profiles and additional check-ins stay local. The three-second enrichment deadline can leave the verified draft unchanged.
