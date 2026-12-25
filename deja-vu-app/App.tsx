@@ -83,7 +83,7 @@ export default function App() {
       <StatusBar style="light" />
       <HealthPanel
         onTabChange={() => setMinHeight(bottom.current)}
-        header={(day) => (
+        header={(day, tabs) => (
           <View style={s.row}>
             <Image
               source={require("./assets/brand/reflection-mark.png")}
@@ -93,6 +93,7 @@ export default function App() {
               accessibilityRole="header"
               accessibilityLabel="Déjà Vu"
             />
+            {tabs}
             <SettingsButton
               day={day}
               address={Platform.OS === "ios" ? privateAddress : undefined}

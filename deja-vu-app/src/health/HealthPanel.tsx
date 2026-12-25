@@ -839,7 +839,8 @@ export function HealthPanel({
   header,
 }: {
   onTabChange: () => void;
-  header: (day: Day | undefined) => React.ReactNode;
+  /** Renders the app header; `tabs` is the Daily and Trends switch, or null. */
+  header: (day: Day | undefined, tabs: React.ReactNode) => React.ReactNode;
 }) {
   const [revision, setRevision] = useState(0);
   const [data, setData] =
@@ -941,38 +942,39 @@ export function HealthPanel({
       setLoading(false);
     }
   }
+  // The tabs sit in the app header once Apple Health has loaded. Until then the
+  // panel keeps its title, so the first launch still reads as Overview.
+  const tabs =
+    !!data && !!rows.length ? (
+      <View accessibilityRole="tablist" style={s.segment}>
+        {(["Daily", "Trends"] as const).map((tab) => (
+          <Pressable
+            key={tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === tab }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            onPress={() => switchMode(tab)}
+            style={[s.segmentItem, mode === tab && s.selectedTab]}
+          >
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={[s.segmentText, mode !== tab && { color: colors.muted }]}
+            >
+              {tab}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    ) : null;
   return (
     <>
-      {header(dailyRow)}
+      {header(dailyRow, tabs)}
       <View style={s.panel}>
-        <View style={[s.line, { alignItems: "center" }]}>
+        {!tabs && (
           <Text accessibilityRole="header" style={s.title}>
             Overview
           </Text>
-          {!!data && !!rows.length && (
-            <View accessibilityRole="tablist" style={s.segment}>
-              {(["Daily", "Trends"] as const).map((tab) => (
-                <Pressable
-                  key={tab}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: mode === tab }}
-                  hitSlop={{ top: 6, bottom: 6 }}
-                  onPress={() => switchMode(tab)}
-                  style={[s.segmentItem, mode === tab && s.selectedTab]}
-                >
-                  <Text
-                    style={[
-                      s.segmentText,
-                      mode !== tab && { color: colors.muted },
-                    ]}
-                  >
-                    {tab}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
+        )}
         {data && rows.length ? (
           <Week
             mode={mode}
@@ -1017,9 +1019,10 @@ export function HealthPanel({
   );
 }
 const s = StyleSheet.create({
+  // The track sits on the page background in the header, so it uses the panel color.
   segment: {
     flexDirection: "row",
-    backgroundColor: colors.background,
+    backgroundColor: colors.panel,
     borderRadius: 10,
     padding: 2,
   },
@@ -1091,12 +1094,6 @@ const s = StyleSheet.create({
   },
   note: { color: colors.muted, lineHeight: 19, fontSize: 13 },
   row: { gap: 14, paddingTop: 4 },
-  line: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 12,
-  },
   averages: {
     backgroundColor: colors.background,
     borderRadius: 12,
