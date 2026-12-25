@@ -598,3 +598,94 @@ test("matching prioritizes the same previous sport among equal-duration partners
   records[7].watts = 300;
   expect((await get()).text).toContain("all 4 pairs");
 });
+
+function comparableSwims() {
+  const data = measured("Swimming");
+  const { records, summaries, snapshot, index, draft, controller } = data;
+  for (const i of [11, 12, 13, 14, 15, 16]) {
+    const w = { ...records[0], ...session(i, 40, "Swimming") };
+    records.push(w);
+    summaries.set(day(i), [w]);
+    if (i % 2)
+      snapshot.result = {
+        matches: [...snapshot.result.matches, { date: day(i) }],
+      };
+  }
+  records.forEach((w) => {
+    w.hr = 130;
+    w.meters = 2000;
+  });
+  const get = (recent = [], explain) =>
+    withRecordedTraining(
+      snapshot,
+      draft,
+      false,
+      recent,
+      { ...hint, sport: "Swimming" },
+      index,
+      controller.signal,
+      explain,
+    );
+  return { ...data, get };
+}
+
+test("a recent swim pace distribution makes room for paired HR on exactly the eligible dates", async () => {
+  const { records, get } = comparableSwims();
+  const prior = await get();
+  expect(prior.text).toContain("Median swim pace");
+  records[0].hr = 133;
+  records[1].hr = 127;
+  records[2].hr = 132;
+  records[3].hr = null;
+  const checks = [];
+  const report = await get([prior.text.replace("2:00", "2:01")], (k) =>
+    checks.push(k),
+  );
+  expect(report.text).toContain("6 pairs of swims");
+  expect(report.text).toContain("at least 3 bpm higher in 1");
+  expect(report.text).toContain("at least 3 bpm lower in 1");
+  expect(report.text).toContain("within 2 bpm in 4");
+  expect(report.sources.Training.map((g) => g.days.length)).toEqual([6, 6]);
+  expect(report.sources.Training[0].days).not.toContain(
+    localDay(new Date(day(4))),
+  );
+  expect(checks).toContain("heartSpread");
+  expect(
+    readSources(JSON.stringify(report.sources), localDay(new Date(ref))),
+  ).toEqual(report.sources);
+  expect((await get([report.text, prior.text])).text).not.toContain(
+    "within 2 bpm",
+  );
+});
+test("different sports, sparse readings and a clear HR contrast preserve the original comparison", async () => {
+  const { get, records } = comparableSwims();
+  const prior = await get();
+  expect(
+    (
+      await get([
+        prior.text
+          .replaceAll("swims", "runs")
+          .replace("swim pace", "running pace"),
+      ])
+    ).text,
+  ).toBe(prior.text);
+  records[0].meters = 2500;
+  records[1].hr = null;
+  expect((await get([prior.text])).text).toContain("Median swim pace");
+  records.forEach((w, i) => {
+    w.hr = i < 4 ? 144 : 130;
+    w.meters = 2000;
+  });
+  expect((await get([prior.text])).text).toContain("144 vs 130 bpm");
+});
+
+test("close HR in every pair is described without zero buckets or repeated HR copy", async () => {
+  const { records, get } = comparableSwims();
+  const prior = await get();
+  const report = await get([prior.text]);
+  expect(report.text).toContain("within 2 bpm in all 7");
+  expect(report.text).not.toContain("higher in");
+  records[0].hr = 134;
+  const next = await get([report.text, prior.text.replace("2:00", "2:01")]);
+  expect(next.text).toContain("Median swim pace");
+});

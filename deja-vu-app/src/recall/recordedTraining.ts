@@ -404,6 +404,10 @@ export async function withRecordedTraining(
     // stronger context than a generic match. Keep ratings as a fallback.
     const freshDuration = duration && !past.training(duration.body);
     const freshMeasurement = measured && !past.training(measured.body);
+    const alternative =
+      measured?.heartSpread && past.recentSpread(pool.name)
+        ? measured.heartSpread
+        : undefined;
     if (duration && !freshDuration) explain?.("repeat");
     if (measured && !freshMeasurement) explain?.("recent");
     if (specific && !repeated) return keep("baseline");
@@ -412,6 +416,8 @@ export async function withRecordedTraining(
       (sequence || (measured?.distribution && duration.sources.length === 2))
     ) {
       choice = duration;
+    } else if (alternative) {
+      choice = alternative;
     } else if (freshMeasurement) {
       choice = measured;
     } else if (freshDuration && duration) {
@@ -427,7 +433,7 @@ export async function withRecordedTraining(
 
     if (!choice) return fallback();
     const selected =
-      choice === measured
+      choice === measured || choice === alternative
         ? "measured"
         : sequence
           ? "sequence"
@@ -460,6 +466,7 @@ export async function withRecordedTraining(
         return keep("larger");
       }
     }
+    if (alternative && selected === "measured") explain?.("heartSpread");
     explain?.(selected);
   }
   if (!choice) return fallback();

@@ -315,6 +315,17 @@ export function recentObservations(recent: readonly string[]) {
       dates.has(date) || memories.has(normalizedObservation(body)),
     recovery: (body: string) => recovery.has(normalizedObservation(body)),
     training: (body: string) => training.has(normalizedObservation(body)),
+    // Only the two locally rendered templates qualify. Ignore changed figures.
+    recentSpread: (sport: string) => {
+      const rows = [...training].filter((t) =>
+        t.includes(" pairs of " + sport + " matched by duration"),
+      );
+      return (
+        rows.some(
+          (t) => t.startsWith("median ") && t.includes(" differed by "),
+        ) && !rows.some((t) => t.includes("average hr after similar mornings"))
+      );
+    },
   };
 }
 

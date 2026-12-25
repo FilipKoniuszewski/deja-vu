@@ -33,7 +33,12 @@ export async function measuredTraining(
   explain?: Explain,
   ratings?: RatingRead,
 ): Promise<
-  (Observation & { distribution: boolean; pairedRatings?: boolean }) | undefined
+  | (Observation & {
+      distribution: boolean;
+      pairedRatings?: boolean;
+      heartSpread?: Observation;
+    })
+  | undefined
 > {
   const { activity, name, same, matches } = pool;
   const bike = activity === "Cycling";
@@ -270,9 +275,38 @@ export async function measuredTraining(
       `After similar mornings, your ${n} ${name} had a median ${metric} of ${value(x)} vs ${value(y)} for ${n} ${name} of similar duration on other days.` +
       hr;
   }
+  // Describe both directions, including near ties. Keep the denominator
+  // and source dates confined to the same pairs. No new HealthKit reads.
+  let heartSpread: Observation | undefined;
+  if (distribution && heart.length >= 6 && heart.length * 2 >= n) {
+    const higher = heart.filter(({ a, b }) => a - b >= 3).length;
+    const lower = heart.filter(({ a, b }) => b - a >= 3).length;
+    const near = heart.length - higher - lower;
+    const count = (n: number) => (n === heart.length ? "all " + n : String(n));
+    const parts: string[] = [];
+    if (higher) parts.push("at least 3 bpm higher in " + count(higher));
+    if (lower) parts.push("at least 3 bpm lower in " + count(lower));
+    if (near) parts.push("within 2 bpm in " + count(near));
+    const last = parts.pop()!;
+    const split = parts.length ? parts.join(", ") + " and " + last : last;
+    heartSpread = {
+      body: `In ${heart.length} pairs of ${name} matched by duration, average ${metric} differed by at most 5%. Compared with other days, average HR after similar mornings was ${split}.`,
+      sources: [
+        {
+          metric: "recorded",
+          days: heart.map((r) => localDay(new Date(r.pair.a.date))).sort(),
+        },
+        {
+          metric: "reference",
+          days: heart.map((r) => localDay(new Date(r.pair.b.date))).sort(),
+        },
+      ],
+    };
+  }
   return {
     body,
     distribution,
+    heartSpread,
     sources: [
       {
         metric: "recorded",

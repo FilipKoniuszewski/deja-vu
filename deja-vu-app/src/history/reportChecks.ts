@@ -43,6 +43,8 @@ const labels = {
   effort: "Pairs within 5% of each other in power or pace",
   heart: "Of those, pairs with both heart rates (minimum 3)",
   smallHeart: "Heart rate difference below 3 bpm",
+  heartSpread:
+    "Selected paired HR differences after a recent power or pace comparison",
   spread: "Close medians. Checked individual pairs across at least 6 days",
   small: "Power or pace difference below 3% without a qualifying HR difference",
   measured: "Selected the paired workout comparison",

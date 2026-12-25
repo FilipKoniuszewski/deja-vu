@@ -26,6 +26,8 @@ export function ReplayCheck() {
             r.observations +
             " · Power or pace " +
             r.measured +
+            "\nPaired HR alternatives " +
+            r.heartSpread +
             "\nMornings with an exact repeat skipped " +
             r.repeats +
             (r.observations

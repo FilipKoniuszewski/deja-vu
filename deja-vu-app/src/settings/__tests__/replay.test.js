@@ -79,3 +79,23 @@ test("changing figures can repeat a topic without repeating the sentence", async
   expect(result.recurring).toBeLessThan(result.observations);
   expect(result.repeats).toBe(0);
 });
+
+test("HR alternatives improve coverage for an otherwise identical run comparison", async () => {
+  const same = records.map((w) => ({ ...w, meters: 10000 }));
+  const baseline = await replay(
+    end,
+    mornings,
+    { ...index, records: same },
+    signal,
+  );
+  const result = await replay(
+    end,
+    mornings,
+    { ...index, records: same, averageHR: async () => 135 },
+    signal,
+  );
+  expect(result.heartSpread).toBe(5);
+  expect(result.observations).toBe(baseline.observations + 5);
+  expect(result.measured).toBe(result.observations);
+  expect(result.recurring).toBe(0);
+});

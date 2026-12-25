@@ -20,6 +20,7 @@ export async function replay(
     measured: 0,
     repeats: 0,
     recurring: 0,
+    heartSpread: 0,
   };
   const lastTopic = new Map<string, number>();
   const recent: { date: number; text: string }[] = [];
@@ -65,11 +66,14 @@ export async function replay(
       const sport = ["cycling", "running", "swimming", "strength"].find((k) =>
         checks.has(k),
       );
-      const kind = checks.has("measured")
-        ? checks.has("spread")
-          ? "spread"
-          : "output"
-        : "duration";
+      if (checks.has("heartSpread")) summary.heartSpread++;
+      const kind = checks.has("heartSpread")
+        ? "heart"
+        : checks.has("measured")
+          ? checks.has("spread")
+            ? "spread"
+            : "output"
+          : "duration";
       if (sport) {
         const key = sport + "/" + kind;
         if ((lastTopic.get(key) ?? -Infinity) >= shiftDay(date, -5))
