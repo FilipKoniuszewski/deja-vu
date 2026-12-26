@@ -255,7 +255,7 @@ test("report trends count the latest AI version per day, ignore votes and recomp
  await history.save({...report,id:"next",day:"2026-03-22",text:training,audit},context);
  await history.rate("one","Useful");
  await history.saveLocal({id:"local",day:"2026-03-23",text:training,savedAt:10},5);
- expect(await history.trends()).toEqual({id:"next",days:2,training:1,recovery:1,memories:0,repeats:0,checked:1,filtered:1});
+ expect(await history.trends()).toEqual({id:"next",days:2,training:1,recovery:1,memories:0,repeats:0,checked:1,filtered:1,comparison:{completed:0,deadline:0,failed:0},bothSourced:0,additionalDates:0});
  await history.remove("newer");
  expect((await history.trends()).repeats).toBe(1);
  await history.clear();

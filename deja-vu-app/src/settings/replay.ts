@@ -1,3 +1,5 @@
+import { localComparison } from "../recall/localComparison";
+import type { RatingRead } from "../recall/measuredTraining";
 import {
   trainingTopic,
   type Check,
@@ -11,14 +13,20 @@ import type { WorkoutSummaries } from "../health/workouts";
 import type { Index } from "../training/readTraining";
 
 const days = 30;
-// Reconstruct the no-note path only. Never read or save reports, ratings or notes.
+// Reconstruct the no-note path only. Use workout ratings only after matching. Never save reports.
 export async function replay(
   end: number,
   mornings: Morning[],
   index: Index,
   signal: AbortSignal,
+  ratings?: RatingRead,
+  limitMs?: number,
 ) {
   const summary = {
+    deadlines: 0,
+    failures: 0,
+    pairedRatings: 0,
+    incompleteRatings: 0,
     eligible: 0,
     matched: 0,
     observations: 0,
@@ -51,17 +59,33 @@ export async function replay(
     summary.matched++;
     const checks = new Set<Check["code"]>();
     const history = recent.filter((r) => r.date >= shiftDay(date, -5));
-    const draft = await withRecordedTraining(
-      { day, result, entry: { summaries } },
-      { text: "Today" },
-      false,
-      history,
-      undefined,
-      index,
+    const resultForDay = await localComparison(
       signal,
-      (code) => checks.add(code),
+      (child) =>
+        withRecordedTraining(
+          { day, result, entry: { summaries } },
+          { text: "Today" },
+          false,
+          history,
+          undefined,
+          index,
+          child,
+          (code) => checks.add(code),
+          ratings,
+        ),
+      limitMs,
     );
-    if (signal.aborted) throw Error("Cancelled");
+    if (signal.aborted || resultForDay.status === "cancelled")
+      throw Error("Cancelled");
+    if (resultForDay.status !== "completed") {
+      if (resultForDay.status === "deadline") summary.deadlines++;
+      else summary.failures++;
+      continue;
+    }
+    const draft = resultForDay.value;
+    if (checks.has("ratingRead")) summary.incompleteRatings++;
+    if (draft.sources?.Training?.some((g) => g.metric === "ratedMatch"))
+      summary.pairedRatings++;
     if (checks.has("recent") || checks.has("repeat")) summary.repeats++;
     if (checks.has("measured")) summary.measured++;
     if (draft.sources?.Training?.length) {
@@ -91,5 +115,6 @@ export async function readReplay(signal: AbortSignal) {
     ),
     trainingIndex(start, end, signal),
   ]);
-  return replay(end, mornings, index, signal);
+  const { readFeedback } = await import("../checkin/store");
+  return replay(end, mornings, index, signal, readFeedback);
 }

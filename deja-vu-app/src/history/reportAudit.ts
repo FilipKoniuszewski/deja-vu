@@ -1,3 +1,4 @@
+import type { ComparisonStatus } from "../recall/localComparison";
 import { readChecks, checkLine, type Check } from "./reportChecks";
 import { reportSections } from "../recall/reportSections";
 import type { ReportContextV2 } from "../recall/reportContextV2";
@@ -33,11 +34,17 @@ type Key = keyof typeof sections;
 type Decision = {
   reason: Reason;
   checks?: Check[];
+  comparison?: ComparisonStatus;
   issue?: keyof typeof memoryIssues;
   local?: "added" | "replaced" | "repeat" | "timeout";
 };
 export type Audit = Record<Key, Decision>;
 const keys = Object.keys(sections) as Key[];
+const outcomes = {
+  completed: "Local comparison completed",
+  deadline: "Local comparison reached the 3 s limit",
+  failed: "Local comparison failed",
+} satisfies Record<ComparisonStatus, string>;
 const localLabels = {
   added: "Added on this iPhone",
   replaced: "Replaced on this iPhone",
@@ -62,7 +69,7 @@ export function auditReport(
   context: ReportContextV2,
   original: string,
   final: string,
-  local?: { skipped?: Key[]; failed?: boolean; checks?: Check[] },
+  local?: { skipped?: Key[]; status: ComparisonStatus; checks?: Check[] },
 ) {
   const trace = object(object(raw).trace);
   const before = reportSections(original).sections,
@@ -88,7 +95,7 @@ export function auditReport(
     if (b && (!a || a.body !== b.body || a.detail !== b.detail))
       decision.local = a ? "replaced" : "added";
     else if (local?.skipped?.includes(key)) decision.local = "repeat";
-    else if (local?.failed && key !== "recovery") decision.local = "timeout";
+    if (key === "training" && local) decision.comparison = local.status;
     const checks = key === "training" && readChecks(local?.checks);
     if (checks) decision.checks = checks;
     audit[key] = decision;
@@ -102,7 +109,7 @@ export function readAudit(raw: string | null): Audit | undefined {
     if (!saved) return;
     const audit = {} as Audit;
     for (const key of keys) {
-      const { reason, local, issue } = object(object(saved)[key]);
+      const { reason, local, issue, comparison } = object(object(saved)[key]);
       if (
         !valid(reason, reasons) ||
         (local !== undefined && !valid(local, localLabels))
@@ -113,6 +120,9 @@ export function readAudit(raw: string | null): Audit | undefined {
       audit[key] = {
         ...memoryIssue(key, reason, issue),
         ...(checks && { checks }),
+        ...(key === "training" && valid(comparison, outcomes)
+          ? { comparison: comparison as ComparisonStatus }
+          : {}),
         reason: reason as Reason,
         ...(local ? { local: local as Decision["local"] } : {}),
       };
@@ -142,5 +152,6 @@ export function auditLines(audit: Audit) {
       .filter(Boolean)
       .join(" · ");
   });
+  if (audit.training.comparison) lines.push(outcomes[audit.training.comparison]);
   return lines.concat((audit.training.checks ?? []).map(checkLine));
 }

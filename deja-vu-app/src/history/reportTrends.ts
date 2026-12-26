@@ -1,3 +1,4 @@
+import { readSources } from "../recall/reportSources";
 import { localDay } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
 import { familiarDay, reportSections } from "../recall/reportSections";
@@ -11,6 +12,9 @@ export type Trends = ReturnType<typeof reportTrends>;
 export function reportTrends(rows: Row[]) {
   const measured = rows.slice(0, 14);
   if (measured.length < 2) return;
+  const comparison = { completed: 0, deadline: 0, failed: 0 };
+  let bothSourced = 0,
+    additionalDates = 0;
   let training = 0,
     recovery = 0,
     memories = 0,
@@ -32,6 +36,15 @@ export function reportTrends(rows: Row[]) {
     if (workout) training++;
     if (next) recovery++;
     if (memory) memories++;
+    if (workout && next) {
+      const sources = readSources(row.sourceDays, row.day);
+      if (sources?.Training?.length && sources.Recovery?.length) {
+        bothSourced++;
+        const dates = new Set(sources.Training.flatMap((g) => g.days));
+        if (sources.Recovery.some((g) => g.days.some((d) => !dates.has(d))))
+          additionalDates++;
+      }
+    }
     if (
       (workout && past.training(workout.body)) ||
       (next && past.recovery(next.body)) ||
@@ -41,6 +54,8 @@ export function reportTrends(rows: Row[]) {
     const audit = readAudit(row.sourceDays);
     if (audit) {
       checked++;
+      const status = audit.training.comparison;
+      if (status) comparison[status]++;
       if (
         Object.values(audit).some(
           (d) => d.reason === "partial" || d.reason === "rejected",
@@ -58,9 +73,14 @@ export function reportTrends(rows: Row[]) {
     repeats,
     checked,
     filtered,
+    comparison,
+    bothSourced,
+    additionalDates,
   };
 }
 export function trendText(t: NonNullable<Trends>) {
+  const { completed, deadline, failed } = t.comparison;
+  const attempts = completed + deadline + failed;
   return (
     "Latest AI report on each of " +
     t.days +
@@ -81,6 +101,12 @@ export function trendText(t: NonNullable<Trends>) {
         " of " +
         t.checked +
         " reports with diagnostics."
+      : "") +
+    (attempts
+      ? ` Local comparisons finished in ${completed} of ${attempts} tracked reports. 3 s limit reached in ${deadline}. Errors in ${failed}.`
+      : "") +
+    (t.bothSourced
+      ? ` Recovery included a source date outside Training in ${t.additionalDates} of ${t.bothSourced} reports with dates for both sections.`
       : "")
   );
 }

@@ -1,3 +1,4 @@
+import { localComparison } from "./localComparison";
 import type { Check, Explain } from "../history/reportChecks";
 import { auditReport } from "../history/reportAudit";
 import { reportSources, type ReportSources } from "./reportSources";
@@ -366,39 +367,30 @@ export function createReportSession(
       const useNotes = consent.notes && note;
       if (useNotes ? local : recorded) {
         clearTimeout(timer);
-        const child = new AbortController();
-        const abort = () => child.abort();
-        controller.signal.addEventListener("abort", abort);
-        try {
-          const limited =
-            !!body &&
-            typeof body === "object" &&
-            "limited" in body &&
-            body.limited === true;
-          const task =
-            useNotes && local
-              ? local(body, { text, sources }, useNotes, child.signal, explain)
-              : recorded?.({ text, sources }, limited, child.signal, explain);
-          const result = await Promise.race([
-            task?.catch(() => undefined),
-            new Promise<undefined>((resolve) => {
-              timer = setTimeout(() => resolve(undefined), 3000);
-            }),
-          ]);
-          if (stopped()) return;
-          localStatus = result
-            ? { skipped: result.skipped, checks }
-            : {
-                failed: true,
-                checks: [
-                  ...checks.filter((c) => c.code === "split"),
-                  { code: "interrupted" },
-                ],
-              };
-          if (result) ({ text, sources } = result);
-        } finally {
-          controller.signal.removeEventListener("abort", abort);
-          child.abort();
+        const limited =
+          !!body &&
+          typeof body === "object" &&
+          "limited" in body &&
+          body.limited === true;
+        const draft = { text, sources };
+        const result = await localComparison(controller.signal, (signal) =>
+          useNotes && local
+            ? local(body, draft, useNotes, signal, explain)
+            : recorded!(draft, limited, signal, explain),
+        );
+        if (stopped() || result.status === "cancelled") return;
+        if (result.status === "completed") {
+          localStatus = {
+            status: result.status,
+            skipped: result.value.skipped,
+            checks,
+          };
+          ({ text, sources } = result.value);
+        } else {
+          localStatus = {
+            status: result.status,
+            checks: checks.filter((c) => c.code === "split"),
+          };
         }
       }
       const ready = {

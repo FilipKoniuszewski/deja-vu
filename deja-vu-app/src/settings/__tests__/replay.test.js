@@ -99,3 +99,54 @@ test("HR alternatives improve coverage for an otherwise identical run comparison
   expect(result.measured).toBe(result.observations);
   expect(result.recurring).toBe(0);
 });
+
+test("a slow reading cannot leak a late observation or block cancellation", async () => {
+  const selected = mornings.filter((_, i) => i === 1 || i > 30);
+  const slow = {
+    ...index,
+    records: records.map((r) => ({ ...r, meters: 10000 })),
+    averageHR: () => new Promise(() => {}),
+  };
+  expect(await replay(end, selected, slow, signal, undefined, 5)).toMatchObject(
+    {
+      matched: 1,
+      deadlines: 1,
+      failures: 0,
+      observations: 0,
+    },
+  );
+  const controller = new AbortController();
+  const running = replay(end, selected, slow, controller.signal);
+  controller.abort();
+  await expect(running).rejects.toThrow("Cancelled");
+});
+
+test("replay uses ratings saved before that morning only after pairing", async () => {
+  const selected = mornings.filter((_, i) => i === 1 || i > 30);
+  const equal = {
+    ...index,
+    records: records.map((r) => ({ ...r, meters: 10000 })),
+  };
+  const rating = async (id) => ({
+    version: 2,
+    status: "saved",
+    recordedAt: new Date(records[id].end).toISOString(),
+    updatedAt: new Date(records[id].end).toISOString(),
+    difficulty: +id >= 31 ? "Harder than expected" : "As expected",
+  });
+  const result = await replay(end, selected, equal, signal, rating);
+  expect(result.pairedRatings).toBe(1);
+  expect(result.incompleteRatings).toBe(0);
+  const unreadable = await replay(end, selected, equal, signal, async () => {
+    throw Error("unavailable");
+  });
+  expect(unreadable.incompleteRatings).toBe(1);
+  expect(unreadable.pairedRatings).toBe(0);
+  const late = async (id) => ({
+    ...(await rating(id)),
+    updatedAt: new Date(end).toISOString(),
+  });
+  expect((await replay(end, selected, equal, signal, late)).pairedRatings).toBe(
+    0,
+  );
+});

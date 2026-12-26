@@ -34,6 +34,7 @@ const labels = {
   duration: "Selected the duration comparison",
   summary: "Selected the duration summary for the requested sport",
   repeat: "Skipped a recently shown duration or sequence",
+  ratingRead: "Some workout ratings could not be read",
   index: "Workout measurements unavailable",
   unsupported: "No power or pace comparison for this sport",
   pairs:

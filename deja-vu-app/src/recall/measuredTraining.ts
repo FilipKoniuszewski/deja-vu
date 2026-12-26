@@ -194,8 +194,12 @@ export async function measuredTraining(
   // with comparable output belongs in the rating coverage denominator.
   const eligible = hr ? heart.map((r) => r.pair) : comparable;
   if (ratings && eligible.length >= 3) {
+    let incompleteRatings = false;
     const difficulty = async (w: Row) => {
-      const f = await ratings(w.id).catch(() => null);
+      const f = await ratings(w.id).catch(() => {
+        incompleteRatings = true;
+        return null;
+      });
       if (f?.status !== "saved" || !("version" in f) || f.version !== 2) return;
       const at = Date.parse(f.recordedAt),
         edit = Date.parse(f.updatedAt);
@@ -211,6 +215,7 @@ export async function measuredTraining(
       ]);
       if (a && b) rated.push({ pair, first: a, second: b });
     }
+    if (incompleteRatings) explain?.("ratingRead");
     const count = rated.length;
     if (count >= 3 && count * 2 >= eligible.length && !signal.aborted) {
       const harder = "Harder than expected";

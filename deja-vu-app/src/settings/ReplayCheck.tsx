@@ -22,10 +22,19 @@ export function ReplayCheck() {
             r.eligible +
             " of 30 · With matches " +
             r.matched +
+            "\nLocal checks · 3 s limit reached " +
+            r.deadlines +
+            " · Failed checks " +
+            r.failures +
             "\nTraining observations " +
             r.observations +
             " · Power or pace " +
             r.measured +
+            "\nPaired difficulty comparisons " +
+            r.pairedRatings +
+            (r.incompleteRatings
+              ? "\nMornings with rating read errors " + r.incompleteRatings
+              : "") +
             "\nPaired HR alternatives " +
             r.heartSpread +
             "\nMornings with an exact repeat skipped " +
@@ -58,8 +67,9 @@ export function ReplayCheck() {
         </Text>
       </Pressable>
       <Text style={{ color: c.muted, fontSize: 15 }}>
-        Local simulation with sleep, HRV and recorded workouts. Excludes today,
-        AI, notes and ratings. Uses currently available records.
+        Local simulation with sleep, HRV, workouts and difficulty ratings.
+        Uses current records and a 3 s limit per matched morning. Excludes
+        today, AI and morning notes. No reports are saved.
       </Text>
       {!!message && (
         <Text style={{ color: c.text, fontSize: 16 }}>{message}</Text>

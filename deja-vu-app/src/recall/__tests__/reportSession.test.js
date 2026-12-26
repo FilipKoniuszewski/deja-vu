@@ -785,7 +785,9 @@ test("local comparison diagnostics stay with the saved version and discard unfin
       throw Error("private");
     },
   });
-  expect(saved[1].audit.training.checks).toEqual([{ code: "interrupted" }]);
+  expect(saved[0].audit.training.comparison).toBe("completed");
+  expect(saved[1].audit.training.comparison).toBe("failed");
+  expect(saved[1].audit.training.checks).toBeUndefined();
   expect(calls.every((c) => !c.init.body.includes('"checks"'))).toBe(true);
   const { auditLines, readAudit } = await import("../../history/reportAudit");
   const audit = readAudit(JSON.stringify(saved[0]));
@@ -798,6 +800,9 @@ test("local comparison diagnostics stay with the saved version and discard unfin
   ]) {
     audit.training.checks = [bad];
     const restored = readAudit(JSON.stringify({ audit }));
-    expect(restored.training).toEqual({ reason: "verified" });
+    expect(restored.training).toEqual({
+      reason: "verified",
+      comparison: "completed",
+    });
   }
 });
