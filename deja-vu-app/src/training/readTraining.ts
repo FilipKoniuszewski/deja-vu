@@ -57,10 +57,12 @@ async function mornings(start: number, count: number, signal: AbortSignal) {
       const entry = await readMorning(localDay(new Date(date))).catch(
         () => null,
       );
+      const scores = eligibleMorning(entry, date, end) ? entry.scores : null;
       return {
         hrv: night && !night.partial && positive(night.hrv) ? night.hrv : null,
         resting: night && positive(night.resting) ? night.resting : null,
-        energy: eligibleMorning(entry, date, end) ? entry.scores.energy : null,
+        scores,
+        energy: scores?.energy ?? null,
       };
     }),
   );
@@ -87,7 +89,10 @@ export async function workoutContext(
 }
 
 type Morning = Awaited<ReturnType<typeof mornings>>[number];
-export function weekChange(values: Morning[], metric: keyof Morning) {
+export function weekChange(
+  values: Morning[],
+  metric: "hrv" | "resting" | "energy",
+) {
   let total = 0,
     pairs = 0;
   for (let i = 0; i < 7; i++) {

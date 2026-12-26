@@ -1065,3 +1065,35 @@ test("training history deduplicates workout IDs and reads summary statistics onl
   expect(await index.averageHR(ride.uuid)).toBe(144);
   expect(ride.getStatistic).toHaveBeenCalledTimes(2);
 });
+
+test("workout comparisons show both eligible check-ins across DST without notes or later edits", async () => {
+  const { workoutContext } = await import("../../training/readTraining");
+  const { morningRatings } = await import("../../training/morningRatings");
+  const { createMorningStore } = await import("../../checkin/store");
+  const { localDay, makeEntry } = await import("../../checkin/morning");
+  const { writeMorning } = createMorningStore();
+  const at = (offset, hour) => new Date(2026, 2, 28 + offset, hour);
+  const day = (offset) => localDay(at(offset, 0));
+  const workout = { id: "fictional-ride", start: +at(0, 10) };
+  const read = (offset) =>
+    workoutContext(workout, +at(offset, 0), new AbortController().signal);
+  const before = { energy: 5, soreness: 1, motivation: 4, rested: 3 };
+  const after = { energy: 2, soreness: 5, motivation: 3, rested: 1 };
+  try {
+    await writeMorning(day(0), makeEntry(day(0), before, "Private", null, at(0, 7)));
+    const next = makeEntry(day(1), after, "", null, at(1, 7));
+    await writeMorning(day(1), next);
+    expect((await read(1)).after).toBeUndefined();
+    const result = await read(2);
+    expect(result.before.scores).toEqual(before);
+    expect(result.before).not.toHaveProperty("note");
+    expect(morningRatings(result.after.scores).replaceAll("\u00a0", " ")).toBe(
+      "Energy 2/5 · Soreness 5/5 · Motivation 3/5 · Rested 1/5",
+    );
+    await writeMorning(day(1), makeEntry(day(1), after, "", next, at(1, 13)));
+    expect(morningRatings((await read(2)).after.scores)).toBeNull();
+  } finally {
+    await writeMorning(day(0), null);
+    await writeMorning(day(1), null);
+  }
+});

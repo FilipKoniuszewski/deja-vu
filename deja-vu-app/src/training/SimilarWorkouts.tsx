@@ -17,6 +17,7 @@ import type { Feedback } from "../checkin/workout";
 import { heartText, noun, sameYear, withHeart, type Rated } from "./heartText";
 import { basis, positive, type Measured, type Workout } from "./match";
 import { matchingWorkouts, workoutContext, type Index } from "./readTraining";
+import { morningRatings } from "./morningRatings";
 import { date, s, useRead } from "./shared";
 
 // Dates and steps follow the days in Similar mornings.
@@ -249,12 +250,12 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
   );
   const hrv = context?.before?.hrv && Math.round(context.before.hrv);
   const nextHrv = context?.after?.hrv && Math.round(context.after.hrv);
-  const energy = context?.before?.energy;
-  const nextEnergy = context?.after?.energy;
+  const morning = morningRatings(context?.before?.scores);
+  const nextMorning = morningRatings(context?.after?.scores);
   const change = hrv && nextHrv ? sign(nextHrv - hrv) + "\u00a0ms" : null;
   const resting = context?.before?.resting,
     nextResting = context?.after?.resting;
-  const after = !!(nextHrv || nextEnergy || (resting && nextResting));
+  const after = !!(nextHrv || nextMorning || (resting && nextResting));
   const felt = context?.feedback && rating(context.feedback);
   const details = measures(item);
   return (
@@ -278,14 +279,12 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
           color={c.easier}
           detail={hrv ? "HRV\u00a0" + hrv + "\u00a0ms" : undefined}
         >
-          <Text style={energy ? styles.body : s.note}>
+          <Text style={morning ? styles.body : s.note}>
             {context === undefined
               ? "Reading morning data…"
               : context === null
                 ? "Morning data unavailable"
-                : energy
-                  ? "Energy " + energy + "/5"
-                  : "No check-in"}
+                : (morning ?? "No check-in")}
           </Text>
         </StoryStep>
         <StoryStep
@@ -322,9 +321,7 @@ function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
                 Daily resting HR {resting} → {nextResting} bpm
               </Text>
             )}
-            {!!nextEnergy && (
-              <Text style={styles.body}>Energy {nextEnergy}/5</Text>
-            )}
+            {!!nextMorning && <Text style={styles.body}>{nextMorning}</Text>}
           </StoryStep>
         )}
       </View>
