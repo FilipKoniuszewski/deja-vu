@@ -8,9 +8,17 @@ Make the most useful historical observation easy to read on Daily. Keep workout 
 
 Use the [fictional target report](../product/morning-report.md) to review what each section adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
 
+## v9 milestone review
+
+26 December 2026 · Local changes. Stable release pending.
+
+The review found that recency could break ties in favor of a morning with fewer shared measurements. Explore separated difficulty from satisfaction, and a dated memory lost detail on days with several rated sessions. The [updated flow](../product/mvp-diagram.md#current-daily-reports) keeps outcomes out of the match score.
+
+Use [Recent reports](../guide.md#local-report-history) to review variety separately from factual accuracy and usefulness. Earlier votes have no reliable time or consistent meaning. Keep them visible and exclude them from future evaluation. [Personalization remains deferred](report-feedback.md). See the [device checklist](../product/iphone-checks.md#explore-and-data-quality) for sparse data, late edits and large text.
+
 ## v8 milestone review
 
-26 December 2026 · Implementation complete. Stable release pending.
+26 December 2026 · Stable OTA `01a2b19` from `5579a8e`. Device checks covered Daily, similar weeks, workouts, report coverage and local replay.
 
 - 471 app tests and 103 backend tests passed with both typechecks, Storybook and offline iOS export. At 320 px, fictional stories covered load gaps, calendar dates, morning ratings, replay and report history.
 - In one fictional replay, all 30 mornings matched, 28 showed a training observation and 17 of those repeated a topic within five days. No checks failed or timed out. No paired difficulty contrast appeared in this fixture. Separate tests verified the low and missing HR cases.
@@ -58,6 +66,12 @@ This table is the agreed sequence for Deja Vu. Keep the version numbers and scop
 | **v8.3**     | All four morning ratings around earlier workouts                                                                     | Verified in Storybook                                                                         |
 | **v8.4**     | Local replay and saved report diagnostics                                                                            | Dev replay and fictional history verified                                                     |
 | **v8.5**     | Milestone review and handoff                                                                                         | [Complete](#v8-milestone-review)                                                              |
+| **v9.0**     | Review matching, sports memories and report quality                                                                  | [Findings](#v9-milestone-review)                                                              |
+| **v9.1**     | Resolve exact similarity ties by shared evidence, then recency                                                       | [Scoring rules](../adr/0005-personalized-morning-similarity.md)                               |
+| **v9.2**     | Show workout feedback and both morning check-ins in Explore                                                          | Local · exclude late feedback                                                                 |
+| **v9.3**     | Summarize difficulty across rated sessions on a remembered date                                                      | Local · check the following morning once                                                      |
+| **v9.4**     | Measure the variety of recorded Training topics                                                                      | Local · latest AI version per day                                                             |
+| **v9.5**     | Record the time of new explicit AI report ratings                                                                    | Local · no learning from votes                                                                |
 
 ### v6.0 · Private reports
 

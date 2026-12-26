@@ -107,8 +107,8 @@ _A fictional example. Source: [morning-report.md](../product/morning-report.md).
 | **v5**    | Morning report on Daily                           | ✅                                 |
 | **v6**    | Private AI reports and semantic memory            | ✅ Scope closed · device follow-up |
 | **v7**    | The complete target report                        | ✅ Scope closed · device follow-up |
-| **v8**    | Beyond the morning                                | Training comparisons in progress   |
-| **v9**    | Learning from feedback                            | 💡 Proposal                        |
+| **v8**    | Beyond the morning                                | ✅ Released on Stable              |
+| **v9**    | Better matches and report review                  | Local · release pending            |
 | **v10**   | Reports anywhere                                  | 💡 Proposal                        |
 
 ✅ done · 🟡 in progress · 💡 not agreed yet, so scope and order can change
@@ -167,9 +167,11 @@ The [workout and week comparisons](../product/mvp-diagram.md#v8--training-compar
 - **Comeback:** length of the break and the first week back.
 - **New context:** an evening check-in, race dates and training breaks.
 
-### v9 · Learning from feedback 💡
+### v9 · Better matches and report review
 
-- Turn reviewed **Useful** reports into examples. This needs a separate opt-in for personal training data.
+- Prefer more shared measurements on an exact score tie. Show workout difficulty and satisfaction together in Explore and summarize multiple rated sessions in a dated memory.
+- Check [Training topic variety](roadmap.md#v9-milestone-review) independently of usefulness. Record when the athlete explicitly rates an AI report on the phone. Keep older votes in history.
+- Defer personalization until the athlete has deliberately rated and reviewed a range of examples. Training on personal examples requires [separate opt-in](report-feedback.md).
 - Keep GPT-5.4 mini for sentence checks after the [local verifier comparison](../experiments/ai/sentence-verifiers.md). Evaluate any future writer separately against Sol.
 - Switch only when accuracy holds and the result is more useful or cheaper.
 

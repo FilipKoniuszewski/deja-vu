@@ -521,7 +521,7 @@ flowchart TD
   History -->|Confirm one or all| Delete[Remove version, choice and linked evidence]
 ```
 
-[History](../../deja-vu-app/src/history/ReportHistory.tsx) opens without requesting a report. A negative vote or dismissal drops the snapshot. No feedback is sent to the Mac.
+[History](../../deja-vu-app/src/history/ReportHistory.tsx) opens without requesting a report. A negative vote or dismissal drops the snapshot. From v9, the phone timestamps new Useful and Not useful votes on AI reports. Existing votes remain undated. Feedback stays on the phone.
 
 ## v6.2.4 · Local synchronization state
 
@@ -608,10 +608,11 @@ Stable uses [Railway](../adr/0022-railway-production-backend.md). Dev uses the M
 ```mermaid
 flowchart TD
   subgraph Device["iPhone · before generation"]
-    Inputs["HealthKit and eligible check-ins"] --> Rank["Rank earlier mornings using information available then"]
+    Inputs["HealthKit and eligible check-ins"] --> Rank["Rank earlier mornings by similarity, then shared evidence, then recency"]
     Rank --> Freeze["Freeze matches before looking up outcomes"]
     Freeze --> Stats["Count rated sessions, distinct days and exact follow-up pairs"]
     Stats --> Local["Offline summary and Explore"]
+    Local --> Expand["Show both morning check-ins and workout feedback available before the reference date"]
     Stats --> Share{"Current AI consent and access?"}
     Share -->|No| Local
     Share -->|Yes| Recall["Optional verified note recall"]
@@ -635,10 +636,11 @@ flowchart TD
     Choice --> Sequence["Compare changes in energy across disjoint sequences"]
     Joint --> Enrich
     Sequence --> Enrich
-    Choice --> Enrich["Append eligible outcomes only after selecting the memory"]
+    Choice --> Enrich["After selecting a memory, summarize rated workouts and check the following morning once"]
     Enrich --> Display["Daily and encrypted local report history"]
     Split -->|Local enrichment times out or fails| Display
     Display --> Audit["Read the latest AI report for each of up to 14 dates"]
+    Audit --> Topics["Count distinct sport and comparison combinations among reports with a known Training topic"]
     Audit --> Timing["Count recorded local completions, timeouts and errors"]
     Audit --> Extra["When both sections have sources, count reports where Recovery adds a date beyond Training"]
   end

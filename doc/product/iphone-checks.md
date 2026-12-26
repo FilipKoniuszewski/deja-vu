@@ -24,6 +24,8 @@ Use an [iPhone development build](../guide.md#read-apple-health-data-on-an-iphon
 
 - Open the list during refinement. Confirm the dates and expanded card stay fixed, including after saving zones. Refresh after a failed or timed-out refinement to verify retry. Check latency with multiple sessions per day.
 - Switch between 1, 3 and 7 days. Keep matches and workout ratings fixed. Verify exact local follow-up dates, paired ratings and missing measurements. Check By count, By intensity and By load with and without charts.
+- Open Explore with no next-day HRV. Check the fallback to energy, then Feedback, then dates alone. With large text, check difficulty and satisfaction on multiple workouts and all four available ratings on each morning. Feedback edited on or after the reference date must stay hidden, even if the workout remains visible.
+- In a dated Daily memory with multiple rated sessions, verify the difficulty counts. The next morning appears at most once and only after all rated sessions ended.
 - Swipe through eligible personal memories and use View day. Verify the reference date after dismissal.
 - Select a previous day, open the top-right gear and confirm **Data sources** shows that date. Check larger text, back navigation, Done and swipe dismissal. Confirm Daily keeps the selected day. On a paired phone, check **Settings → Mac connection → AI privacy** without pairing again.
 - Compare overnight readings, sleep cutoffs and local dates against **Settings → Data sources** using the [recovery audit](../research/recovery-audit.md#remaining-checks).
@@ -39,12 +41,12 @@ Use an [iPhone development build](../guide.md#read-apple-health-data-on-an-iphon
 
 ## Report history
 
-In Recent reports check the newest AI version per day. Verify an older version without timing data stays unknown. Compare the Training and Recovery source dates manually, including overlap and missing groups.
+In Recent reports check the newest AI version per day. Count repeated combinations of sport and comparison once across reports with known Training topics. Verify an older version without timing data stays unknown. Compare the Training and Recovery source dates manually, including overlap and missing groups.
 
 Use a development build with SQLCipher. Test deletion on disposable fictional records. Personal generation requires explicit approval.
 
 1. Open Settings → Report history before generating anything. Verify the empty state.
-2. Save two versions for a single day. Confirm each has its own feedback controls. Mark one Useful. Check the Useful filter and the other version independently.
+2. After an upgrade, check that previously Useful reports remain visible. Save two versions for a single day. Confirm each has its own feedback controls. Mark one Useful. Check the Useful filter and the other version independently.
 3. Relaunch offline. Reopen the day from history and verify exact text and vote. No report request should occur when opening history.
 4. Check Not useful and Dismiss on separate versions. Dismiss should hide the question without adding a vote. Check large text and VoiceOver.
 5. Cancel a deletion. Confirm a single deletion, then delete all test reports. Relaunch and verify the reports stay gone. Check the original check-ins and workouts.
