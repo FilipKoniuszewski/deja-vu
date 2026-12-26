@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0001**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-13 | Filip Koniuszewski |
 
 > **Decision** · Use Bun 1.4.5 in both packages. Metro bundles the app and Hermes runs it on iOS.
@@ -14,12 +14,12 @@ We maintain two small TypeScript packages. Triathlon Coach already uses Bun to r
 
 ## Decision
 
-| Task | Tool |
-| --- | --- |
+| Task                                  | Tool      |
+| ------------------------------------- | --------- |
 | Install dependencies in both packages | Bun 1.4.5 |
-| Run and test the BFF | Bun |
-| Bundle the app | Metro |
-| Execute on iOS | Hermes |
+| Run and test the BFF                  | Bun       |
+| Bundle the app                        | Metro     |
+| Execute on iOS                        | Hermes    |
 
 ## Consequences
 

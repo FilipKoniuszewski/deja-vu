@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0015**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Use GPT-6.2 Sol with prompt C for supported examples. Keep a local fallback for insufficient evidence.
@@ -16,12 +16,12 @@ Production data transfer and automated publication remain outside this decision.
 
 ## Decision
 
-| Setting | Choice |
-| --- | --- |
-| Model | `gpt-6.2-sol` |
-| Reasoning | Low |
-| Prompt | C · Endurance coach with personal context |
-| Length | Two paragraphs, target 45–60 words |
+| Setting   | Choice                                    |
+| --------- | ----------------------------------------- |
+| Model     | `gpt-6.2-sol`                             |
+| Reasoning | Low                                       |
+| Prompt    | C · Endurance coach with personal context |
+| Length    | Two paragraphs, target 45–60 words        |
 
 The [original comparison](../experiments/ai/openai-prompts.md) composed prompt C from the coaching perspective, [shared brief](../../deja-vu-app/scripts/reportScenarios.ts) and personalization instructions. Reject empty or oversized responses.
 

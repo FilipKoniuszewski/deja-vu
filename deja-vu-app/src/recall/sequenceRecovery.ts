@@ -19,14 +19,12 @@ export function sequenceRecovery(
   for (const [date, workouts] of summaries) {
     if (date < first || date >= reference) continue;
     for (const w of workouts) {
-      if (
-        !(
-          w.start >= date &&
-          w.start < shiftDay(date, 1) &&
-          w.start < w.end &&
-          w.end <= shiftDay(date, 1)
-        )
-      ) {
+      if (!(
+        w.start >= date &&
+        w.start < shiftDay(date, 1) &&
+        w.start < w.end &&
+        w.end <= shiftDay(date, 1)
+      )) {
         invalid.add(date);
         invalid.add(shiftDay(date, 1));
         continue;

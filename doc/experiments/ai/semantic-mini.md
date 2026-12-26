@@ -14,10 +14,10 @@ Compare first place, target in five, correct selection, wrong selection, abstent
 
 [Recorded calls](semantic-mini-2026-12-19.jsonl) start with the embedding batch, then paired results in fixture order. Each list uses zero-based memory indices. The [shared prompt and selection code](../../../deja-vu-bff/src/trial/embeddings/verify.ts) use the original five-verdict instructions and candidate letters. OpenAI vectors used a 3072-dimensional temporary collection. The cluster had no remaining probes after cleanup.
 
-| Embeddings | First | First three | First five | Correct after mini | Wrong returns | Correctly declined controls | Precision of returns |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Instructed local Qwen3 4B | 3/16 | 9/16 | 12/16 | 12/16 | 0/24 | 8/8 | 12/12 |
-| OpenAI large | 2/16 | 15/16 | 16/16 | 16/16 | 0/24 | 8/8 | 16/16 |
+| Embeddings                | First | First three | First five | Correct after mini | Wrong returns | Correctly declined controls | Precision of returns |
+| ------------------------- | ----: | ----------: | ---------: | -----------------: | ------------: | --------------------------: | -------------------: |
+| Instructed local Qwen3 4B |  3/16 |        9/16 |      12/16 |              12/16 |          0/24 |                         8/8 |                12/12 |
+| OpenAI large              |  2/16 |       15/16 |      16/16 |              16/16 |          0/24 |                         8/8 |                16/16 |
 
 Both passed the trial criteria. Mini marked exactly the intended memory on all 12 shared hits in each arm. On local lists it abstained on four additional queries where the target was absent. The local chat verifier previously selected 2/16 with the same five-verdict task and returned three false controls. Mini recovered the resolved dizziness note and declined the opposite elbow symptom. The fresh OpenAI embedding batch recovered two more paraphrases and two more negations than the local lists.
 

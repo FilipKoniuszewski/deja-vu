@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0019**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-18 | Filip Koniuszewski |
 
 > **Decision** · Replace only the Daily narrative with a validated AI report and keep the local summary available on demand.

@@ -96,12 +96,10 @@ function useFeedback(sessions: readonly Session[] | null) {
     if (!sessions?.length) return;
     let active = true;
     Promise.all(
-      sessions.map(
-        async ({ id }): Promise<[string, Rating]> => [
-          id,
-          await readFeedback(id).catch(() => "unread" as const),
-        ],
-      ),
+      sessions.map(async ({ id }): Promise<[string, Rating]> => [
+        id,
+        await readFeedback(id).catch(() => "unread" as const),
+      ]),
     ).then((rows) => {
       if (active) setRatings(new Map(rows));
     });

@@ -30,7 +30,7 @@ You wake up after a short night and two sessions yesterday, open Deja Vu, finish
 >
 > Explore similar mornings →
 
-*A fictional example. Source: [morning-report.md](../product/morning-report.md).*
+_A fictional example. Source: [morning-report.md](../product/morning-report.md)._
 
 ### Visual concept
 
@@ -79,14 +79,14 @@ You wake up after a short night and two sessions yesterday, open Deja Vu, finish
 
 ### Building blocks
 
-| Part | What it answers | Source | Today |
-| --- | --- | --- | --- |
-| **Similar mornings found** | How much history matches | Physiological matching on the phone | ✅ On Daily |
-| **Context sentence** | Why these mornings are similar | Matching criteria | 🟡 Inside the AI prose only |
-| **Training** | What I did and how it felt | Workout feedback, count, intensity and load | ✅ Local row · 🟡 merged into AI prose |
-| **Recovery** | How it went the next morning | Check-in ratings, HRV and resting HR | ✅ “The next morning” row |
-| **Something familiar** | One concrete past experience | Notes, Qdrant and verified recall | 🟡 Cards in Explore, one recalled day inside the AI prose |
-| **Explore similar mornings** | Proof and details | Dates, comparisons and trends | ✅ |
+| Part                         | What it answers                | Source                                      | Today                                                     |
+| ---------------------------- | ------------------------------ | ------------------------------------------- | --------------------------------------------------------- |
+| **Similar mornings found**   | How much history matches       | Physiological matching on the phone         | ✅ On Daily                                               |
+| **Context sentence**         | Why these mornings are similar | Matching criteria                           | 🟡 Inside the AI prose only                               |
+| **Training**                 | What I did and how it felt     | Workout feedback, count, intensity and load | ✅ Local row · 🟡 merged into AI prose                    |
+| **Recovery**                 | How it went the next morning   | Check-in ratings, HRV and resting HR        | ✅ “The next morning” row                                 |
+| **Something familiar**       | One concrete past experience   | Notes, Qdrant and verified recall           | 🟡 Cards in Explore, one recalled day inside the AI prose |
+| **Explore similar mornings** | Proof and details              | Dates, comparisons and trends               | ✅                                                        |
 
 ### Who does what
 
@@ -99,17 +99,17 @@ You wake up after a short night and two sessions yesterday, open Deja Vu, finish
 
 ## Versions
 
-| Version | Theme | Status |
-| --- | --- | --- |
-| **v1–v2** | HealthKit foundation and similar mornings | ✅ |
-| **v3** | Automatic observations · the first Deja Vu report | ✅ |
-| **v4** | Recovery · how you felt and what your body did | ✅ |
-| **v5** | Morning report on Daily | ✅ |
-| **v6** | Private AI reports and semantic memory | ✅ Scope closed · device follow-up |
-| **v7** | The complete target report | ✅ Scope closed · device follow-up |
-| **v8** | Beyond the morning | Training comparisons in progress |
-| **v9** | Learning from feedback | 💡 Proposal |
-| **v10** | Reports anywhere | 💡 Proposal |
+| Version   | Theme                                             | Status                             |
+| --------- | ------------------------------------------------- | ---------------------------------- |
+| **v1–v2** | HealthKit foundation and similar mornings         | ✅                                 |
+| **v3**    | Automatic observations · the first Deja Vu report | ✅                                 |
+| **v4**    | Recovery · how you felt and what your body did    | ✅                                 |
+| **v5**    | Morning report on Daily                           | ✅                                 |
+| **v6**    | Private AI reports and semantic memory            | ✅ Scope closed · device follow-up |
+| **v7**    | The complete target report                        | ✅ Scope closed · device follow-up |
+| **v8**    | Beyond the morning                                | Training comparisons in progress   |
+| **v9**    | Learning from feedback                            | 💡 Proposal                        |
+| **v10**   | Reports anywhere                                  | 💡 Proposal                        |
 
 ✅ done · 🟡 in progress · 💡 not agreed yet, so scope and order can change
 
@@ -182,13 +182,13 @@ The [workout and week comparisons](../product/mvp-diagram.md#v8--training-compar
 
 ## Why it gets better with time
 
-| Time in use | What Deja Vu can remember |
-| --- | --- |
-| Day one | Physiological similarities and training history from HealthKit |
-| 1 month | First observations about how you felt |
-| 3 months | Repeated responses to different loads |
-| 6 months | Comparisons between training periods |
-| 12 months | Preparations, adaptation and recovery across a season |
+| Time in use | What Deja Vu can remember                                      |
+| ----------- | -------------------------------------------------------------- |
+| Day one     | Physiological similarities and training history from HealthKit |
+| 1 month     | First observations about how you felt                          |
+| 3 months    | Repeated responses to different loads                          |
+| 6 months    | Comparisons between training periods                           |
+| 12 months   | Preparations, adaptation and recovery across a season          |
 
 **It remembers what you will have forgotten after a few months.**
 

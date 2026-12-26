@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0004**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-14 | Filip Koniuszewski |
 
 > **Decision** · Estimate zone time from workout-linked samples. Show how much of the session the readings cover.
@@ -26,10 +26,10 @@ A parent record contributes no additional time. Preserve explicit continuous int
 
 For gaps between readings, assign time to the earlier reading, rounded to whole bpm. Never bridge a pause or resume.
 
-| Pass | Minimum coverage | Maximum gap |
-| --- | ---: | ---: |
-| Standard, all sports | 80% | 30 s |
-| Retry for HealthKit swimming below standard coverage | 50% | 90 s |
+| Pass                                                 | Minimum coverage | Maximum gap |
+| ---------------------------------------------------- | ---------------: | ----------: |
+| Standard, all sports                                 |              80% |        30 s |
+| Retry for HealthKit swimming below standard coverage |              50% |        90 s |
 
 Prefer the standard series whenever it qualifies. Explicitly measured spans are independent of the gap limit.
 

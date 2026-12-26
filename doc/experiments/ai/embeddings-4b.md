@@ -12,12 +12,12 @@ Run one batch per model on the new set. Also test 4B with the previous query ins
 
 [Individual scores](embeddings-4b-2026-12-19.json) follow the same order and conventions as the first trial. The first four arms use the fresh set. The last two use the original set. Each batch contains 52 strings. The four unmatched controls per set have no target and are excluded from hit counts.
 
-| Fresh set | First | First three | Paired distractor ahead or tied | Batch |
-| --- | ---: | ---: | ---: | ---: |
-| Qwen3 0.6B | 2/16 | 9/16 | 14/16 | 2185 ms |
-| Qwen3 4B | 1/16 | 14/16 | 15/16 | 6444 ms |
-| OpenAI large | 5/16 | 16/16 | 11/16 | 1570 ms |
-| Qwen3 4B with query instruction (secondary) | 6/16 | 15/16 | 9/16 | 5565 ms |
+| Fresh set                                   | First | First three | Paired distractor ahead or tied |   Batch |
+| ------------------------------------------- | ----: | ----------: | ------------------------------: | ------: |
+| Qwen3 0.6B                                  |  2/16 |        9/16 |                           14/16 | 2185 ms |
+| Qwen3 4B                                    |  1/16 |       14/16 |                           15/16 | 6444 ms |
+| OpenAI large                                |  5/16 |       16/16 |                           11/16 | 1570 ms |
+| Qwen3 4B with query instruction (secondary) |  6/16 |       15/16 |                            9/16 | 5565 ms |
 
 Raw 4B missed the preference rule. It found all eight paraphrase targets in the first three but ranked the paired distractor higher for seven. On the four negation queries it found three targets in the first three and none first. OpenAI found all four and ranked one first. Both raw models paired “Tej nocy nie było skurczy.” with “Tej nocy znowu były skurcze.” All models returned candidates even for “Hmm.”.
 

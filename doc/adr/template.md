@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR {NNNN}**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date         | Author(s)   |
+| -------- | ------------ | ----------- |
 | Accepted | {YYYY-MM-DD} | {Full name} |
 
 > **Decision** · {One sentence explaining the choice and scope.}

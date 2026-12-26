@@ -185,7 +185,7 @@ export async function workoutSummaries(
 ) {
   const days: WorkoutSummaries = new Map();
   // Native queries run to completion. Stop between local calendar batches.
-  for (let from = start; from < end; ) {
+  for (let from = start; from < end;) {
     if (signal.aborted) throw new Error("Workout summaries cancelled");
     const until = Math.min(end, shiftDay(from, 90));
     const batch = await uniqueWorkouts(from, new Date(until - 1));
@@ -319,7 +319,7 @@ export async function trainingIndex(
   signal: AbortSignal,
 ) {
   const samples = new Map<string, Workout>();
-  for (let from = start; from < end; ) {
+  for (let from = start; from < end;) {
     if (signal.aborted) throw Error("Cancelled");
     const until = Math.min(end, shiftDay(from, 90));
     for (const w of await uniqueWorkouts(from, new Date(until - 1)))

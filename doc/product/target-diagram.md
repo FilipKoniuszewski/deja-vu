@@ -79,24 +79,24 @@ flowchart TD
 
 ## What can the athlete explore?
 
-| Entry point | What makes two situations similar? | What happened next? |
-| --- | --- | --- |
-| Morning | Sleep, HRV and recent load | Compare training and rest days, then inspect recovery. |
-| Workout | Sport, duration, intensity and session order | Compare power or pace, including runs after cycling. |
-| Training block | Weekly volume, intensity distribution and recent changes | Inspect the next week of completed sessions. |
-| Race preparation | Event distance, time to race and taper load | Follow the taper and open the recorded race result. |
-| Comeback | Length of the break and training load before it | Trace the first week back. |
-| Similar feelings | Optional notes about fatigue or pre-race nerves | Read the original notes alongside later sessions. |
+| Entry point      | What makes two situations similar?                       | What happened next?                                    |
+| ---------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| Morning          | Sleep, HRV and recent load                               | Compare training and rest days, then inspect recovery. |
+| Workout          | Sport, duration, intensity and session order             | Compare power or pace, including runs after cycling.   |
+| Training block   | Weekly volume, intensity distribution and recent changes | Inspect the next week of completed sessions.           |
+| Race preparation | Event distance, time to race and taper load              | Follow the taper and open the recorded race result.    |
+| Comeback         | Length of the break and training load before it          | Trace the first week back.                             |
+| Similar feelings | Optional notes about fatigue or pre-race nerves          | Read the original notes alongside later sessions.      |
 
 ## Optional check-ins
 
 Morning and evening check-ins belong to the local day. Each workout has its own optional check-in linked by workout ID. Every prompt can be skipped independently. Skipping never blocks the report or the next check-in.
 
-| Recorded workouts | Post-workout prompts | Interpretation |
-| --- | --- | --- |
-| None | None | Morning and evening remain available. Only explicit confirmation establishes a rest day. |
-| One | One, labeled by sport and start time | Skipping leaves feedback unknown. |
-| Two or more | One per distinct workout | Feedback for one session never fills in another. Repeated syncs preserve responses and skips. |
+| Recorded workouts | Post-workout prompts                 | Interpretation                                                                                |
+| ----------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| None              | None                                 | Morning and evening remain available. Only explicit confirmation establishes a rest day.      |
+| One               | One, labeled by sport and start time | Skipping leaves feedback unknown.                                                             |
+| Two or more       | One per distinct workout             | Feedback for one session never fills in another. Repeated syncs preserve responses and skips. |
 
 For example, after a tired morning, the athlete rates a ride as satisfying and harder than expected and skips feedback after a swim. Count one morning, two sessions and one response. Show “Satisfied with 1 of 1 rated workouts · 1 harder than expected · 1 unrated.” Keep evening feedback separate. Use only information available that morning to find matches. Later workouts and responses are outcomes.
 

@@ -167,7 +167,7 @@ export async function readEarlierMornings(
 ) {
   const batches = [];
   const end = new Date(date);
-  for (let remaining = count; remaining > 0; ) {
+  for (let remaining = count; remaining > 0;) {
     if (signal?.aborted) throw new Error("Search cancelled");
     const size = Math.min(31, remaining);
     const batch = await readMorningBatch(+end, size, cutoff);

@@ -203,12 +203,12 @@ The private listener is separate from the fictional HTTP demo. It supports pairi
 
 From `deja-vu-bff`, set `TLS_CERT_FILE` and `TLS_KEY_FILE` in the ignored local environment to paths to a PEM certificate chain and its private key outside Git. The client must trust the certificate and the hostname must match. The default listener is `https://127.0.0.1:3443`. Use `PRIVATE_HOST` and `PRIVATE_PORT` for a different interface and port. Keep certificate verification enabled.
 
-| Command | Effect |
-| --- | --- |
-| `bun run private:bff serve` | Start the HTTPS listener. |
-| `bun run private:bff pair` | In a second interactive terminal, replace any pending code with a single-use code valid for five minutes. |
-| `bun run private:bff revoke` | Revoke all paired devices and cancel the pending code. |
-| `bun run private:bff stats` | Print 30-day calls, tokens, estimated cost, latency, unsettled reservations and the 20 latest validation findings. |
+| Command                      | Effect                                                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `bun run private:bff serve`  | Start the HTTPS listener.                                                                                          |
+| `bun run private:bff pair`   | In a second interactive terminal, replace any pending code with a single-use code valid for five minutes.          |
+| `bun run private:bff revoke` | Revoke all paired devices and cancel the pending code.                                                             |
+| `bun run private:bff stats`  | Print 30-day calls, tokens, estimated cost, latency, unsettled reservations and the 20 latest validation findings. |
 
 ### Verify pairing on an iPhone
 

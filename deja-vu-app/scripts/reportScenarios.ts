@@ -5,12 +5,7 @@ import { reportContext } from "../src/recall/reportContext";
 import { fictionalProfile } from "./fictionalProfiles";
 
 type Scenario =
-  | "doubles"
-  | "highHrv"
-  | "shortSleep"
-  | "motivation"
-  | "missing"
-  | "mixed";
+  "doubles" | "highHrv" | "shortSleep" | "motivation" | "missing" | "mixed";
 
 const scenarioInstructions = [
   "Write a natural English morning report for an endurance athlete. Use second person, two short paragraphs, at most 85 words. No headings or lists.",

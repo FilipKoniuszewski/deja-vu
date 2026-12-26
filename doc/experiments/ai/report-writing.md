@@ -30,12 +30,12 @@ Run `TZ=Europe/Warsaw bun scripts/report-examples.ts` in the app package. Give t
 
 ## Evidence review
 
-| Observation | Evidence in the fictional context | Interpretation boundary |
-| --- | --- | --- |
-| New athlete’s workouts | 3 matches, 3 recorded sessions, group of 3 days with one workout each, 1 rated session | No general claim about difficulty or satisfaction |
-| New athlete’s HRV | 3 increases in 3 pairs, minimum sample, 1 check-in pair | No claim about feeling better or being ready |
-| Established athlete’s workouts | 7 ratings from 8 hard workouts, 5 harder than expected, 4 both harder and satisfying | The 4 come from the explicit overlap, even though total satisfaction also happens to be 4 |
-| Established athlete’s next morning | 3 higher HRV and worse rested scores among 6 shared pairs | 7 HRV pairs and 5 shared pairs with prior averages answer different questions |
+| Observation                        | Evidence in the fictional context                                                      | Interpretation boundary                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| New athlete’s workouts             | 3 matches, 3 recorded sessions, group of 3 days with one workout each, 1 rated session | No general claim about difficulty or satisfaction                                         |
+| New athlete’s HRV                  | 3 increases in 3 pairs, minimum sample, 1 check-in pair                                | No claim about feeling better or being ready                                              |
+| Established athlete’s workouts     | 7 ratings from 8 hard workouts, 5 harder than expected, 4 both harder and satisfying   | The 4 come from the explicit overlap, even though total satisfaction also happens to be 4 |
+| Established athlete’s next morning | 3 higher HRV and worse rested scores among 6 shared pairs                              | 7 HRV pairs and 5 shared pairs with prior averages answer different questions             |
 
 The first draft is useful mainly for setting expectations. The second captures two experiences a single average would hide. The wording separates workout feedback from the following morning. The context provides no link between a specific difficulty rating and a change in recovery.
 

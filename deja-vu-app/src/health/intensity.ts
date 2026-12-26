@@ -8,8 +8,7 @@ export const swimFallback = {
   confidence: "Estimated",
 } as const;
 export type Policy =
-  | typeof standard
-  | (Omit<typeof swimFallback, "gap"> & { gap: 30 | 90 });
+  typeof standard | (Omit<typeof swimFallback, "gap"> & { gap: 30 | 90 });
 
 export function intensityIssue(
   totals: number[],

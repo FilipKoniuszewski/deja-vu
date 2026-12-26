@@ -2,11 +2,11 @@
 
 Evidence for [ADR 0015](../../adr/0015-report-writing.md). [All 18 live outputs](openai-prompts.json) used the same six [fictional scenarios](openai-scenarios.md) per arm, the same model, a 1,024-token output limit and rotated order. Each combination ran once. Review priorities were factual support and absence of advice, followed by relevance and brevity.
 
-| Arm | Instructions | Mean words | Estimated USD for six calls |
-| --- | --- | --- | --- |
-| A | Original brief | 78.5 | 0.0136901 |
-| B | A plus professional endurance coach | 80.0 | 0.0138725 |
-| C | B plus personal context, evidence limits and shorter target | 60.7 | 0.0167158 |
+| Arm | Instructions                                                | Mean words | Estimated USD for six calls |
+| --- | ----------------------------------------------------------- | ---------- | --------------------------- |
+| A   | Original brief                                              | 78.5       | 0.0136901                   |
+| B   | A plus professional endurance coach                         | 80.0       | 0.0138725                   |
+| C   | B plus personal context, evidence limits and shorter target | 60.7       | 0.0167158                   |
 
 All passed the length check. No prescription or prediction was observed. Costs use the trial's standard token rates. The role alone did not shorten the reports. C changed multiple instructions, so its advantage cannot be attributed to the role alone.
 

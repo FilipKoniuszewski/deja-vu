@@ -17,14 +17,14 @@ Start offline with the saved trials in `doc/experiments/ai/openai-*.json` and th
 
 Break the report into individual claims. For each disputed claim, quote the phrase, identify the input fields and explain the smallest correction. Distinguish contradictions, unsupported inferences and accurate but misleading wording.
 
-| Check | Failure to catch |
-| --- | --- |
-| Time | Treating matched workouts as today's sessions or a historical change as today's score |
-| Population | Confusing workouts, rated workouts, training days and paired mornings |
-| Overlap | Claiming two outcomes occurred together from separate totals |
-| Physiology | Equating rising HRV with recovery or interpreting lower soreness as worse |
-| Missing data | Treating an unmeasured load as no workout, or a missing score as zero |
-| Scope | Inferring causes, predicting readiness, prescribing training or explaining why dates matched without evidence |
+| Check        | Failure to catch                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Time         | Treating matched workouts as today's sessions or a historical change as today's score                         |
+| Population   | Confusing workouts, rated workouts, training days and paired mornings                                         |
+| Overlap      | Claiming two outcomes occurred together from separate totals                                                  |
+| Physiology   | Equating rising HRV with recovery or interpreting lower soreness as worse                                     |
+| Missing data | Treating an unmeasured load as no workout, or a missing score as zero                                         |
+| Scope        | Inferring causes, predicting readiness, prescribing training or explaining why dates matched without evidence |
 
 ### Calibration case
 

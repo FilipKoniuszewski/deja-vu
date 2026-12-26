@@ -12,10 +12,10 @@ The embedding batch and three GPT-5.4 mini checks cost $0.00291036. Search and v
 
 The four reports alternate conditions using the same two-session base, reference note within each pair, GPT-6.2 Sol writer, C-prose-3 instructions and GPT-5.4 mini sentence verifier. Only the optional experience changes. Times below exclude search.
 
-| Case | Base ms / USD | With recall ms / USD | Factual support and usefulness |
-| --- | --- | --- | --- |
-| Ferry | 4281 / 0.00499875 | 3015 / 0.00553800 | Both supported. Recall connected swaying after the ferry to a satisfying walk rated easier than expected and energy 4/5 the next morning. Base described unrelated cycling. |
-| Lake | 3363 / 0.00512000 | 3513 / 0.00536075 | Both supported. Recall connected fear of dark water to energy 1/5 the next morning without assuming a swim. Base discussed intervals and unrested sleep. |
+| Case  | Base ms / USD     | With recall ms / USD | Factual support and usefulness                                                                                                                                              |
+| ----- | ----------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ferry | 4281 / 0.00499875 | 3015 / 0.00553800    | Both supported. Recall connected swaying after the ferry to a satisfying walk rated easier than expected and energy 4/5 the next morning. Base described unrelated cycling. |
+| Lake  | 3363 / 0.00512000 | 3513 / 0.00536075    | Both supported. Recall connected fear of dark water to energy 1/5 the next morning without assuming a swim. Base discussed intervals and unrested sleep.                    |
 
 Both enriched histories traded the original cycling observation for a more relevant single day. Neither established a pattern. Eight report calls cost $0.02101750. Verification adds latency. The two positive cases share a base and each arm ran once. This is a functional check, not an accuracy estimate.
 

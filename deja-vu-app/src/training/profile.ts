@@ -31,14 +31,12 @@ export function powerSpread(
     readings = new Map<number, number>();
   for (const sample of samples) {
     const t = +sample.startDate;
-    if (
-      !(
-        t >= start &&
-        t < end &&
-        sample.quantity >= 0 &&
-        Number.isFinite(sample.quantity)
-      )
-    )
+    if (!(
+      t >= start &&
+      t < end &&
+      sample.quantity >= 0 &&
+      Number.isFinite(sample.quantity)
+    ))
       continue;
     blocks.add(Math.floor((10 * (t - start)) / (end - start)));
     readings.set(t, sample.quantity);

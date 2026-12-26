@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0008**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Compare each training day with its preceding 42 local days. Require at least 12 fully scored days.
@@ -26,11 +26,11 @@ For each matched training date, collect complete training totals from the 42 pre
 
 Sort the totals and interpolate between adjacent values at zero-based position (n − 1) × p for p = 0.25 and 0.75.
 
-| Day total | Label |
-| --- | --- |
-| Below the lower quartile | Low load |
+| Day total                         | Label        |
+| --------------------------------- | ------------ |
+| Below the lower quartile          | Low load     |
 | Between quartiles, including ties | Typical load |
-| Above the upper quartile | High load |
+| Above the upper quartile          | High load    |
 
 Keep accepted swim estimates and indicate their presence in the day or its baseline. Exclude incomplete days and insufficient histories from the comparison with separate counts.
 

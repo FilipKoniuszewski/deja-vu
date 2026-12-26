@@ -14,14 +14,14 @@
 - **Releases** · Push runs CI only. Backend Deploy (`railway-prod`) and Frontend Deploy are manual. The iOS release finishes on the paired Mac with `bun run ios:deploy <run ID>` at the requested commit. Keep answers and tool output short.
 - After changing the report contract, deploy the backend before releasing the app. In Dev the backend restarts on file changes. An old process returns valid reports that the phone rejects with “Couldn’t verify an update.”
 
-| Step | Scope | Status |
-| --- | --- | --- |
-| **v7.0** | Sol drafts context, Recovery and Something familiar and selects a Training fact. Each sentence is verified within its own section. | Done · reports generated on iPhone |
-| **v7.1** | Up to five mornings chosen by Explore join the Qdrant recall as candidates. | Done |
-| **v7.2** | The phone adds the local date to the chosen morning. | Done · Filip confirmed an update after the service restart |
-| **v7.3** | Training and Recovery open grouped dates. Something familiar opens the selected day. | Implemented |
-| **v7.4** | Optional 3- and 7-day comparisons with separate pair counts. | Implemented · compact layout checked in Storybook |
-| **v7.5** | Automatic refinement before report generation. | Implemented · measure on iPhone |
+| Step     | Scope                                                                                                                              | Status                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **v7.0** | Sol drafts context, Recovery and Something familiar and selects a Training fact. Each sentence is verified within its own section. | Done · reports generated on iPhone                         |
+| **v7.1** | Up to five mornings chosen by Explore join the Qdrant recall as candidates.                                                        | Done                                                       |
+| **v7.2** | The phone adds the local date to the chosen morning.                                                                               | Done · Filip confirmed an update after the service restart |
+| **v7.3** | Training and Recovery open grouped dates. Something familiar opens the selected day.                                               | Implemented                                                |
+| **v7.4** | Optional 3- and 7-day comparisons with separate pair counts.                                                                       | Implemented · compact layout checked in Storybook          |
+| **v7.5** | Automatic refinement before report generation.                                                                                     | Implemented · measure on iPhone                            |
 
 ## December 26 · v8 milestone review
 

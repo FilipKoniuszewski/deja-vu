@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0002**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-13 | Filip Koniuszewski |
 
 > **Decision** · The demo backend serves fictional data. Personal HealthKit reads and reports stay on the phone.

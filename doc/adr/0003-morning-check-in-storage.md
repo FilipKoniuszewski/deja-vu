@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0003**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-13 | Filip Koniuszewski |
 
 > **Decision** · Keep one check-in per local date in the iOS Keychain, independent of workout feedback.
@@ -16,11 +16,11 @@ Morning notes can contain personal details. We need a small, persistent record p
 
 Use Expo SecureStore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. Key each entry by version and local calendar date.
 
-| Action | Keychain record |
-| --- | --- |
-| Save | Four ratings, a short note, first save and latest edit times |
-| Skip | Entry without scores |
-| Delete today’s entry | Remove the key |
+| Action               | Keychain record                                              |
+| -------------------- | ------------------------------------------------------------ |
+| Save                 | Four ratings, a short note, first save and latest edit times |
+| Skip                 | Entry without scores                                         |
+| Delete today’s entry | Remove the key                                               |
 
 ### Rating eligibility
 

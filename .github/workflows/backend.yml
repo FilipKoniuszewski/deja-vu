@@ -3,9 +3,9 @@ name: Backend CI
 on:
   push:
     branches: [main]
-    paths: ['deja-vu-bff/**', '.github/workflows/backend.yml']
+    paths: ["deja-vu-bff/**", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ['deja-vu-bff/**', '.github/workflows/backend.yml']
+    paths: ["deja-vu-bff/**", ".github/workflows/backend.yml"]
   workflow_dispatch:
 
 permissions:

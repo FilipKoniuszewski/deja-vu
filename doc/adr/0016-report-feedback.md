@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0016**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Let the athlete rate a specific AI report once. Keep useful examples available for review on the phone.
@@ -20,11 +20,11 @@ An athlete may find a report useful, disagree with it or prefer to skip feedback
 
 Place a single quiet row below a generated daily report. Use native accessible controls with the labels below. Keep the report readable without answering.
 
-| Was this useful? | Result for this report |
-| --- | --- |
-| 👍 Useful | Save the report in **Useful** for review. |
-| 👎 Not useful | Record negative feedback separately. No follow-up is required. |
-| Dismiss | Hide the row. Leave the report unrated and exclude it from rating totals. |
+| Was this useful? | Result for this report                                                    |
+| ---------------- | ------------------------------------------------------------------------- |
+| 👍 Useful        | Save the report in **Useful** for review.                                 |
+| 👎 Not useful    | Record negative feedback separately. No follow-up is required.            |
+| Dismiss          | Hide the row. Leave the report unrated and exclude it from rating totals. |
 
 Leaving the screen unanswered records no choice. A dismissal applies to that report version only. The local fallback has no model feedback row.
 

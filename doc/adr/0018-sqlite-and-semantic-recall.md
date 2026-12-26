@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0018**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-18 | Filip Koniuszewski |
 
 > **Decision** · Use separate SQLite databases on the Mac and iPhone for structured records and reserve Qdrant for semantic search.

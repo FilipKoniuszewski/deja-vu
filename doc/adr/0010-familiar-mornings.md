@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0010**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Show up to five documented experiences separately from group statistics.

@@ -91,9 +91,8 @@ test("two workouts on the same day and the morning check-in are independent", as
   expect(await readMorning(day)).toEqual(morning);
 });
 test("editing keeps the original response time and updates the modification time", async () => {
-  const { makeFeedback, decodeFeedback, workoutNoteLimit } = await import(
-    "../workout"
-  );
+  const { makeFeedback, decodeFeedback, workoutNoteLimit } =
+    await import("../workout");
   const first = makeFeedback("Neutral", "Easier than expected", "", null, now);
   const later = new Date(+now + 60000);
   const edited = makeFeedback("Disappointed", "As expected", "", first, later);

@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0022**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-22 | Filip Koniuszewski |
 
 > **Decision** · Run the production private backend on Railway and the Dev backend on the Mac. Stop waiting for an Oracle Cloud Always Free instance.
@@ -22,13 +22,13 @@ A trial service on Railway ran in Amsterdam. It answered in 100–200 ms while a
 
 ### Environments
 
-| | Production | Dev |
-| --- | --- | --- |
-| iPhone app | Déjà Vu | Déjà Vu Dev |
-| Backend | Railway `production`, one service | Mac, port 3444, restarts on change |
-| SQLite | Railway volume at `/data` | `~/Library/Application Support/DejaVuBFF-Dev` |
-| Keys | Sealed Railway Variables | Ignored `deja-vu-bff/.env` |
-| Qdrant collection | `deja_vu_morning_notes_v1` | `deja_vu_morning_notes_dev_v1` |
+|                   | Production                        | Dev                                           |
+| ----------------- | --------------------------------- | --------------------------------------------- |
+| iPhone app        | Déjà Vu                           | Déjà Vu Dev                                   |
+| Backend           | Railway `production`, one service | Mac, port 3444, restarts on change            |
+| SQLite            | Railway volume at `/data`         | `~/Library/Application Support/DejaVuBFF-Dev` |
+| Keys              | Sealed Railway Variables          | Ignored `deja-vu-bff/.env`                    |
+| Qdrant collection | `deja_vu_morning_notes_v1`        | `deja_vu_morning_notes_dev_v1`                |
 
 - OpenAI and Qdrant use separate keys for each environment. Each Qdrant key reads and writes only its own collection in one cluster. [`morningIndex`](../../deja-vu-bff/src/qdrant/morningIndex.ts) selects the collection from `RAILWAY_ENVIRONMENT_NAME`.
 - Railway terminates HTTPS on its `up.railway.app` domain and puts the service to sleep when idle. The first request wakes it.

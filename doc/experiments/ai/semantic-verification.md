@@ -16,11 +16,11 @@ Run `bun src/trial/embeddings/verify.ts` in the BFF with [cloud probe access](..
 
 [Primary results](semantic-verification-2026-12-19.jsonl) include all five verdicts. After observing errors, we ran an [exploratory replay](semantic-single-2026-12-19.jsonl) with the same model and ordered texts. The Polish prompt chose one letter or none. Both language and task changed, so the improvement cannot be attributed to language alone. Reproduce from the BFF with `bun src/trial/embeddings/verify.ts --replay < ../doc/experiments/ai/semantic-verification-2026-12-19.jsonl`. Replay uses the saved indices only and never contacts Qdrant.
 
-| Selection | Correct when present | Wrong when present | Abstained when present | False returns when absent | Precision of returns |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Nearest | 3/16 | 13/16 | 0/16 | 8/8 | 3/24 |
-| Five verdicts | 2/16 | 11/16 | 3/16 | 3/8 | 2/16 |
-| Single choice (exploratory) | 8/16 | 7/16 | 1/16 | 7/8 | 8/22 |
+| Selection                   | Correct when present | Wrong when present | Abstained when present | False returns when absent | Precision of returns |
+| --------------------------- | -------------------: | -----------------: | ---------------------: | ------------------------: | -------------------: |
+| Nearest                     |                 3/16 |              13/16 |                   0/16 |                       8/8 |                 3/24 |
+| Five verdicts               |                 2/16 |              11/16 |                   3/16 |                       3/8 |                 2/16 |
+| Single choice (exploratory) |                 8/16 |               7/16 |                   1/16 |                       7/8 |                 8/22 |
 
 Only 12/16 intended memories reached the shortlist. Allergy, hill, ankle and sweat were missing. Re-embedding and computing exact cosine locally reproduced all 24 ordered shortlists. Both verifiers selected a resolved elbow symptom for a current complaint despite no eligible match. The five-verdict model replaced the correct dizziness match with the opposite. Single choice recovered the intended rain example but paired a query about waiting for the postman with an unrelated note about a dog sleeping through the night and a phone waking the writer. Across six negations nearest, five verdicts and single choice selected 1, 0 and 3 correct memories respectively.
 

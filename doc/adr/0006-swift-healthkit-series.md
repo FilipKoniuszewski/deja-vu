@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0006**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Expand HealthKit series in Swift. Keep scoring and zone calculations in TypeScript.

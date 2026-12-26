@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0017**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Document presentational components in a web Storybook rendered through react-native-web, using fictional data only.

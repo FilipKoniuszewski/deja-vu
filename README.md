@@ -90,7 +90,7 @@ We [closed the local sentence verification trials](doc/experiments/ai/sentence-v
 - **GitHub Actions** — continuous integration and manually triggered deployments to Railway and the iPhone.
 - **Docker · Docker Compose · GitHub Container Registry** — CI builds the backend image and tests it in a container. Railway builds production from the same Dockerfile.
 
-## Storybook 
+## Storybook
 
 With Bun 1.4.5 and Node.js installed, run the following from the repository root.
 

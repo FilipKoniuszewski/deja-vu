@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0005**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Rank up to 20 mornings from the last 365 days. Only information available by the morning cutoff can influence similarity.
@@ -43,23 +43,23 @@ A baseline-relative feature is `100 × (value / personal mean − 1)` per date, 
 
 Each shared feature scores `1 / (1 + (difference / scale)^2)`, so a gap of one scale earns half credit. Average features within a group, then take the weighted mean of available groups. Missing features and empty groups redistribute their weight.
 
-| Group | Weight | Half-credit differences |
-| --- | ---: | --- |
-| Body | 35 | HRV deviation 15 points, or 8 ms without both baselines (triple weight). Resting HR deviation 10 points. Refined sleeping HR 5 bpm. Three-day HRV trend 20 points. |
-| Sleep | 20 | Duration 60 minutes and deviation 15 points (both double weight). Three-night shortfall 90 minutes. |
-| Training | 25 | See below. |
-| Check-in | 20 | Two steps per rating for energy, soreness, motivation and feeling rested. |
+| Group    | Weight | Half-credit differences                                                                                                                                            |
+| -------- | -----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Body     |     35 | HRV deviation 15 points, or 8 ms without both baselines (triple weight). Resting HR deviation 10 points. Refined sleeping HR 5 bpm. Three-day HRV trend 20 points. |
+| Sleep    |     20 | Duration 60 minutes and deviation 15 points (both double weight). Three-night shortfall 90 minutes.                                                                |
+| Training |     25 | See below.                                                                                                                                                         |
+| Check-in |     20 | Two steps per rating for energy, soreness, motivation and feeling rested.                                                                                          |
 
 The HRV trend needs all three preceding mornings. The sleep shortfall needs all three nights and equals `max(0, 3 × baseline sleep minutes − total minutes slept)`.
 
-| Training feature | Weight within group | Half credit |
-| --- | ---: | ---: |
-| Prior three-day load | 2 | 250 points |
-| Prior seven-day load | 2 | 500 points |
-| Weekly change against the mean of the four preceding complete weeks | 1 | 50 percentage points |
-| Previous day’s minutes | 1 | 60 minutes |
-| Previous day’s duration-weighted intensity | 1 | One zone |
-| Seven-day recorded session count | 1 | Four sessions |
+| Training feature                                                    | Weight within group |          Half credit |
+| ------------------------------------------------------------------- | ------------------: | -------------------: |
+| Prior three-day load                                                |                   2 |           250 points |
+| Prior seven-day load                                                |                   2 |           500 points |
+| Weekly change against the mean of the four preceding complete weeks |                   1 | 50 percentage points |
+| Previous day’s minutes                                              |                   1 |           60 minutes |
+| Previous day’s duration-weighted intensity                          |                   1 |             One zone |
+| Seven-day recorded session count                                    |                   1 |        Four sessions |
 
 ### Sleeping HR in the refined ranking
 
@@ -95,9 +95,9 @@ The possible weight is the paired weight of the reference compared with itself. 
 
 In the [missing ratings test](../../deja-vu-app/src/recall/__tests__/compare.test.js) the reference has four ratings of 1. Two earlier mornings have identical HRV and sleep, no training window and no baseline.
 
-| Earlier morning | Calculation | Score |
-| --- | --- | ---: |
-| 10 days ago, no ratings | 75 + (100 − 75) × 55 / 75 | 93.33 |
+| Earlier morning              | Calculation                | Score |
+| ---------------------------- | -------------------------- | ----: |
+| 10 days ago, no ratings      | 75 + (100 − 75) × 55 / 75  | 93.33 |
 | Yesterday, four ratings of 3 | 100 × (55 + 20 × 0.5) / 75 | 86.67 |
 
 The older match ranks first because everything observed agrees. If yesterday differed only by one step on energy it would score 98.67 and rank first. Verify this trade-off with real check-ins before changing the cutoff.

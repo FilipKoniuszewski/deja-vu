@@ -2,14 +2,14 @@
 
 On 18 December 2026 we used [the six fictional cases](note-trial.md) at `ebdddc3` with ReportContextV2, C-sources-1, gpt-6.2-sol, low reasoning, 1,024 maximum output tokens and response storage disabled. [Raw drafts and usage](cited-trial-2026-12-18.jsonl) record the original verdict. Each request ran once, without the phone or personal database. All six completed. The original validator would have shown six local fallbacks.
 
-| Scenario | Notes | Words | Seconds | Est. USD | Offline replay |
-| --- | --- | ---: | ---: | ---: | --- |
-| twoSessions | Off | 47 | 4.525 | 0.003498 | Accepted |
-| twoSessions | On | 55 | 4.378 | 0.004264 | Accepted |
-| lateEdit | Off | 48 | 2.272 | 0.003456 | Accepted |
-| lateEdit | On | 61 | 2.752 | 0.004086 | Local fallback |
-| oneMemory | Off | 37 | 2.065 | 0.002440 | Accepted |
-| oneMemory | On | 51 | 2.196 | 0.002814 | Accepted |
+| Scenario    | Notes | Words | Seconds | Est. USD | Offline replay |
+| ----------- | ----- | ----: | ------: | -------: | -------------- |
+| twoSessions | Off   |    47 |   4.525 | 0.003498 | Accepted       |
+| twoSessions | On    |    55 |   4.378 | 0.004264 | Accepted       |
+| lateEdit    | Off   |    48 |   2.272 | 0.003456 | Accepted       |
+| lateEdit    | On    |    61 |   2.752 | 0.004086 | Local fallback |
+| oneMemory   | Off   |    37 |   2.065 | 0.002440 | Accepted       |
+| oneMemory   | On    |    51 |   2.196 | 0.002814 | Accepted       |
 
 Mean latency was 3.031 seconds. Total estimated cost was USD 0.020558, or USD 0.004112 per usable draft after [offline replay](../../../deja-vu-bff/src/private/__tests__/report.test.ts), including the held attempt. Counts include the match sentence removed for display.
 

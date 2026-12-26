@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0013**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Save feedback per workout. Only explicit version 2 responses qualify for intensity highlights.

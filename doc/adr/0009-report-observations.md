@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0009**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Choose up to three observations by evidence coverage. Keep the matched dates fixed.
@@ -58,12 +58,12 @@ These counts describe co-occurrence. [Daily](0011-daily-report.md#training-and-t
 
 [Assess each observation](../../deja-vu-app/src/recall/reportQuality.ts) on demand before generating report copy. These provisional editorial rules do not measure statistical significance. Apply the first matching rule and keep reasons internal.
 
-| Placement | Condition |
-| --- | --- |
-| Omit | No observations |
-| Details | Fewer than three pairs or less than half of possible comparisons |
-| Caveat | Minimum sample, exactly two rated days, partial or unknown coverage, estimated contributing load or intensity, or an incomplete relevant read |
-| Eligible for headline | All remaining observations. Selection is optional. |
+| Placement             | Condition                                                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Omit                  | No observations                                                                                                                               |
+| Details               | Fewer than three pairs or less than half of possible comparisons                                                                              |
+| Caveat                | Minimum sample, exactly two rated days, partial or unknown coverage, estimated contributing load or intensity, or an incomplete relevant read |
+| Eligible for headline | All remaining observations. Selection is optional.                                                                                            |
 
 Coverage is paired days over in-range days in the group at the same horizon. Check shared dates and baseline subsets separately. For workouts use rated over classified sessions, which stays unknown in Daily. Never select by effect size or direction.
 

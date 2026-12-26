@@ -518,9 +518,8 @@ test("repeat load searches reuse scores until zones change or data refreshes", a
 });
 
 test("training outcomes read only matched sessions and use only current saved ratings", async () => {
-  const { readTrainingOutcomes } = await import(
-    "../../recall/readTrainingOutcomes"
-  );
+  const { readTrainingOutcomes } =
+    await import("../../recall/readTrainingOutcomes");
   const { writeFeedback } = await import("../../checkin/store");
   const { makeFeedback } = await import("../../checkin/workout");
   const { saveZones } = await import("../zoneStore");
@@ -609,9 +608,8 @@ test("workout diagnostics distinguish missing zones, read failures, sample gaps 
 });
 
 test("only swimming can recover a 90-second gap at exactly 50% coverage, including in outcomes", async () => {
-  const { readTrainingOutcomes } = await import(
-    "../../recall/readTrainingOutcomes"
-  );
+  const { readTrainingOutcomes } =
+    await import("../../recall/readTrainingOutcomes");
   const { saveZones } = await import("../zoneStore");
   await saveZones(46, [110, 130, 150, 170]);
   await saveZones(35, [110, 130, 150, 170]);
@@ -697,9 +695,8 @@ test("failed native series expansion cannot become a workout average masqueradin
 });
 
 test("Daily, Trends and Recall agree on overnight HRV across midnight and a wake gap", async () => {
-  const { readHealth, readEarlierMornings, readTrendHistory } = await import(
-    "../readHealth"
-  );
+  const { readHealth, readEarlierMornings, readTrendHistory } =
+    await import("../readHealth");
   const at = (h) => new Date(2025, 0, 15, h);
   const segments = [
     [-2, 2],
@@ -919,9 +916,8 @@ test("later check-ins can extend ratings through local noon without moving Healt
 });
 
 test("feedback reads run in bounded batches and stop after cancellation", async () => {
-  const { readTrainingOutcomes } = await import(
-    "../../recall/readTrainingOutcomes"
-  );
+  const { readTrainingOutcomes } =
+    await import("../../recall/readTrainingOutcomes");
   const workouts = Array.from({ length: 17 }, (_, i) =>
     session("batch-" + i, i, 500),
   );
@@ -965,9 +961,8 @@ test("Daily restricts intensity scoring to rated UUIDs even on a multi-session d
 });
 
 test("Daily rejects a changed session list before loading six weeks of baselines", async () => {
-  const { readRecoveryLoads } = await import(
-    "../../recall/readTrainingOutcomes"
-  );
+  const { readRecoveryLoads } =
+    await import("../../recall/readTrainingOutcomes");
   const before = queryWorkoutSamples.mock.calls.length;
   const dates = new Set([+yesterday]);
   const summaries = new Map([
@@ -981,9 +976,8 @@ test("Daily rejects a changed session list before loading six weeks of baselines
 });
 
 test("Daily skips baseline reads when too few workouts can be scored", async () => {
-  const { readRecoveryLoads } = await import(
-    "../../recall/readTrainingOutcomes"
-  );
+  const { readRecoveryLoads } =
+    await import("../../recall/readTrainingOutcomes");
   const before = queryWorkoutSamples.mock.calls.length;
   const dates = new Set([+yesterday]);
   const summaries = new Map([[+yesterday, [{ id: "missing-zones" }]]]);
@@ -1022,9 +1016,8 @@ test("historical sleep reaching the local cutoff is partial even in the middle o
 });
 
 test("the same workout IDs cannot silently swap local dates between metadata and load queries", async () => {
-  const { readRecoveryLoads } = await import(
-    "../../recall/readTrainingOutcomes"
-  );
+  const { readRecoveryLoads } =
+    await import("../../recall/readTrainingOutcomes");
   const { shiftDay } = await import("../dayNavigation");
   const earlier = shiftDay(+yesterday, -1);
   const first = session("one", 7, 500);

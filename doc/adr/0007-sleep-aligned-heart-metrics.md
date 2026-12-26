@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0007**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-15 | Filip Koniuszewski |
 
 > **Decision** · Use recorded sleep intervals for HRV and sleeping heart rate. Keep resting heart rate separate.

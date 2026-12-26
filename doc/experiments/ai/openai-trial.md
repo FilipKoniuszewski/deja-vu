@@ -2,11 +2,11 @@
 
 The [six original responses and measurements](openai-trial.json) use only the [two fictional prompts](report-writing.md#second-trial--today-in-context). Each model received each prompt once, sequentially, with low reasoning effort and a 1,024-token output cap. The new profile used 399 input tokens and the established profile used 1,609. No input tokens were cached. All responses fit the 85-word limit.
 
-| Model | New / established output tokens | Mean elapsed | Estimated USD for both | USD for 30 reports at this mix |
-| --- | --- | --- | --- | --- |
-| GPT-6 Luna | 357 / 291 | 4.36 s | 0.0005248 | 0.007872 |
-| GPT-6.1 Terra | 240 / 190 | 4.99 s | 0.004158 | 0.06237 |
-| GPT-6.2 Sol | 115 / 98 | 2.87 s | 0.006146 | 0.09219 |
+| Model         | New / established output tokens | Mean elapsed | Estimated USD for both | USD for 30 reports at this mix |
+| ------------- | ------------------------------- | ------------ | ---------------------- | ------------------------------ |
+| GPT-6 Luna    | 357 / 291                       | 4.36 s       | 0.0005248              | 0.007872                       |
+| GPT-6.1 Terra | 240 / 190                       | 4.99 s       | 0.004158               | 0.06237                        |
+| GPT-6.2 Sol   | 115 / 98                        | 2.87 s       | 0.006146               | 0.09219                        |
 
 Total estimated token cost was USD 0.0108288 using [standard rates](https://developers.openai.com/api/docs/pricing/) on the trial date. Output includes reasoning tokens. Elapsed time includes the network. The projection assumes 15 reports per profile with no retries. Neither latency nor reliability can be established from two calls.
 

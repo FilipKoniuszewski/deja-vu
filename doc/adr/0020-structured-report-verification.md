@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0020**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-18 | Filip Koniuszewski |
 
 > **Decision** · Verify sections independently. Render the selected Training statistic in code.

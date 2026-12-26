@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0021**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-19 | Filip Koniuszewski |
 
 > **Decision** · Use OpenAI embeddings, Qdrant Cloud and GPT-5.4 mini to retrieve and verify approved morning notes.

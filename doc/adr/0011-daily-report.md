@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0011**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Ask for a check-in or skip before showing today’s report. Start historical searches on request and reuse completed work.
@@ -14,13 +14,13 @@ The athlete needs a useful first summary before workout metadata and longer comp
 
 ## Decision
 
-| What appears | When |
-| --- | --- |
-| Similar mornings | As soon as today’s initial ranking is ready |
-| Workouts and days with workouts | Once session metadata is available |
-| Training | At least 3 rated sessions across 2 or more dates in one intensity |
-| The next morning | At least 3 eligible pairs per observation |
-| HRV by load | At least 2 groups with 3 HRV pairs each |
+| What appears                    | When                                                              |
+| ------------------------------- | ----------------------------------------------------------------- |
+| Similar mornings                | As soon as today’s initial ranking is ready                       |
+| Workouts and days with workouts | Once session metadata is available                                |
+| Training                        | At least 3 rated sessions across 2 or more dates in one intensity |
+| The next morning                | At least 3 eligible pairs per observation                         |
+| HRV by load                     | At least 2 groups with 3 HRV pairs each                           |
 
 ### Startup
 
@@ -51,15 +51,15 @@ Show day counts and use one [HRV display unit](0012-hrv-recovery-context.md#disp
 
 ### Cache and invalidation
 
-| Event | Behavior |
-| --- | --- |
-| Tab switch | Reuse the day’s health snapshot, ranking and workout metadata in memory. |
-| Metadata arrives | Reuse eligible morning scores from the current ranking. |
-| Feedback edit | Invalidate the [training summary](0013-workout-feedback.md) by feedback revision independently of ranking. |
-| Saved morning entry or zone edit | Invalidate the ranking. Keep the summary visible during check-in updates. |
-| Refresh | Replace the health snapshot. |
-| Exploration opens | Freeze the ranking until dismissal. Then apply completed changes and use the latest version for the next search. |
-| Partial read | Keep usable check-ins. Retry incomplete check-ins on a later visit. Refresh the snapshot to retry a timed-out ranking. |
+| Event                            | Behavior                                                                                                               |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Tab switch                       | Reuse the day’s health snapshot, ranking and workout metadata in memory.                                               |
+| Metadata arrives                 | Reuse eligible morning scores from the current ranking.                                                                |
+| Feedback edit                    | Invalidate the [training summary](0013-workout-feedback.md) by feedback revision independently of ranking.             |
+| Saved morning entry or zone edit | Invalidate the ranking. Keep the summary visible during check-in updates.                                              |
+| Refresh                          | Replace the health snapshot.                                                                                           |
+| Exploration opens                | Freeze the ranking until dismissal. Then apply completed changes and use the latest version for the next search.       |
+| Partial read                     | Keep usable check-ins. Retry incomplete check-ins on a later visit. Refresh the snapshot to retry a timed-out ranking. |
 
 Use the [two cutoffs](0005-personalized-morning-similarity.md#eligibility-and-time-boundaries) from morning similarity. Cancel pending batches when leaving the active page and discard in-flight results.
 

@@ -15,12 +15,12 @@ Keep the audit read-only. Exclude secrets, personal records, generated builds an
 
 Build a map from entry points to consumers before flagging anything as unused.
 
-| Surface | Trace |
-| --- | --- |
-| Mobile | Expo entry, screens, event handlers, hooks, lazy imports, assets and config plugins |
-| Native iOS | Expo module registration, Swift module names, podspecs, optional native lookups and fallbacks |
-| Backend | Server startup, routes, package scripts, CLI entry points and imports across package boundaries |
-| Development | Tests, fixtures, type-only imports, manual commands in documentation and build tools |
+| Surface     | Trace                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Mobile      | Expo entry, screens, event handlers, hooks, lazy imports, assets and config plugins             |
+| Native iOS  | Expo module registration, Swift module names, podspecs, optional native lookups and fallbacks   |
+| Backend     | Server startup, routes, package scripts, CLI entry points and imports across package boundaries |
+| Development | Tests, fixtures, type-only imports, manual commands in documentation and build tools            |
 
 Check a production path end to end in each area under review. Follow a value from its source through transformations and caches to the rendered result. Compare actual behavior with the relevant ADR.
 

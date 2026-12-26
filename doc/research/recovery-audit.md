@@ -14,10 +14,10 @@ Traced sleep windows, sample aggregation, eligibility, ranking, session identity
 Run `TZ=Europe/Warsaw bun run scripts/audit-recovery.ts` in deja-vu-app. The [script](../../deja-vu-app/scripts/audit-recovery.ts) reuses 100 synthetic histories across three references, with constant sleep, random HRV from 80 to 120 ms and no training effect. It runs initial matching and exact next-day pairing. Each reference yields 2,000 matches. The last historical date has no eligible follow-up.
 
 | Reference (ms) | Pairs | Start (ms) | Next (ms) | Change (ms) | Lower | Next vs prior mean |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 80 | 1,991 | 81.90 | 100.28 | +18.38 | 3.8% | −0.73% |
-| 100 | 1,992 | 100.10 | 100.30 | +0.20 | 49.0% | +0.18% |
-| 120 | 1,990 | 117.31 | 99.90 | −17.41 | 91.4% | +1.00% |
+| -------------- | ----: | ---------: | --------: | ----------: | ----: | -----------------: |
+| 80             | 1,991 |      81.90 |    100.28 |      +18.38 |  3.8% |             −0.73% |
+| 100            | 1,992 |     100.10 |    100.30 |       +0.20 | 49.0% |             +0.18% |
+| 120            | 1,990 |     117.31 |     99.90 |      −17.41 | 91.4% |             +1.00% |
 
 Selection alone can create a strong directional pattern. These overlapping observations are illustrative. They do not measure an individual effect, compare load bands or validate the refined model. There is no basis here for tuning the ranking to force a particular ordering of load groups.
 
@@ -29,11 +29,11 @@ One recorded HRV sample still qualifies. Missing sleep segments can evade detect
 
 ## ADR inventory
 
-| Decisions | Result |
-| --- | --- |
-| 0001, 0006, 0010 | Retain Bun, native linked series and the familiar mornings experience. |
-| 0002–0004 | Clarify local reports, rating eligibility and retrospective use of zones. |
-| 0005, 0007 | Document refinement timing and per-date cutoff handling. |
-| 0008, 0009, 0011 | Distinguish load details, count-based preview, Daily selection and retry behavior. |
-| [0012](../adr/0012-hrv-recovery-context.md) | Record frozen HRV baselines and coverage requirements. |
-| [0013](../adr/0013-workout-feedback.md) | Record the previously implicit feedback migration and session denominator. |
+| Decisions                                   | Result                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 0001, 0006, 0010                            | Retain Bun, native linked series and the familiar mornings experience.             |
+| 0002–0004                                   | Clarify local reports, rating eligibility and retrospective use of zones.          |
+| 0005, 0007                                  | Document refinement timing and per-date cutoff handling.                           |
+| 0008, 0009, 0011                            | Distinguish load details, count-based preview, Daily selection and retry behavior. |
+| [0012](../adr/0012-hrv-recovery-context.md) | Record frozen HRV baselines and coverage requirements.                             |
+| [0013](../adr/0013-workout-feedback.md)     | Record the previously implicit feedback migration and session denominator.         |

@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0012**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status      | Date       | Author(s)          |
+| ----------- | ---------- | ------------------ |
 | Provisional | 2026-12-16 | Filip Koniuszewski |
 
 > **Decision** · Compare both readings against the same earlier average. Keep the number of eligible pairs visible.

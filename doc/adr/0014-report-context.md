@@ -2,8 +2,8 @@
 
 [All decisions](README.md) · **ADR 0014**
 
-| Status | Date | Author(s) |
-| --- | --- | --- |
+| Status   | Date       | Author(s)          |
+| -------- | ---------- | ------------------ |
 | Accepted | 2026-12-17 | Filip Koniuszewski |
 
 > **Decision** · Give the writer eligible observations and source tokens. Resolve dates locally.
