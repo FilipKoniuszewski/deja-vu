@@ -189,7 +189,11 @@ export async function measuredTraining(
   }
   // Freeze the pairs before reading feedback. Both members need a rating
   // recorded after their session and last edited before this morning.
-  if (ratings && hr && heart.length >= 3) {
+  if (!hr && heart.length >= 3) explain?.("smallHeart");
+  // Only a joint HR claim requires HR coverage. Otherwise every pair
+  // with comparable output belongs in the rating coverage denominator.
+  const eligible = hr ? heart.map((r) => r.pair) : comparable;
+  if (ratings && eligible.length >= 3) {
     const difficulty = async (w: Row) => {
       const f = await ratings(w.id).catch(() => null);
       if (f?.status !== "saved" || !("version" in f) || f.version !== 2) return;
@@ -199,35 +203,41 @@ export async function measuredTraining(
         return f.difficulty;
     };
     const rated = [];
-    for (const row of heart) {
+    for (const pair of eligible) {
       if (signal.aborted) return;
       const [a, b] = await Promise.all([
-        difficulty(row.pair.a),
-        difficulty(row.pair.b),
+        difficulty(pair.a),
+        difficulty(pair.b),
       ]);
-      if (a && b) rated.push({ ...row, first: a, second: b });
+      if (a && b) rated.push({ pair, first: a, second: b });
     }
     const count = rated.length;
-    if (count >= 3 && count * 2 >= heart.length && !signal.aborted) {
+    if (count >= 3 && count * 2 >= eligible.length && !signal.aborted) {
       const harder = "Harder than expected";
       const left = rated.filter((r) => r.first === harder).length;
       const right = rated.filter((r) => r.second === harder).length;
-      const first = median(rated.map((r) => r.a)),
-        second = median(rated.map((r) => r.b));
-      // A rated subset cannot reverse the broader HR comparison.
-      const overall =
-        median(heart.map((r) => r.a)) - median(heart.map((r) => r.b));
-      if (
-        left !== right &&
-        Math.abs(first - second) >= 3 &&
-        (first - second) * overall > 0
-      ) {
+      const sample = `${count} pairs of ${name} with similar duration and average ${metric}`;
+      let context = `You rated ${sample}.`;
+      if (hr) {
+        const selected = new Set(rated.map((r) => r.pair));
+        const subset = heart.filter((r) => selected.has(r.pair));
+        const first = median(subset.map((r) => r.a)),
+          second = median(subset.map((r) => r.b));
+        // A rated subset cannot reverse the broader HR comparison.
+        const overall =
+          median(heart.map((r) => r.a)) - median(heart.map((r) => r.b));
+        context =
+          Math.abs(first - second) >= 3 && (first - second) * overall > 0
+            ? `Across ${sample}, median workout HR was ${first} bpm after similar mornings vs ${second} bpm on other days.`
+            : "";
+      }
+      if (left !== right && context) {
         const felt = (hard: number) =>
           hard
             ? `${hard} of ${count} felt harder than expected`
             : `all ${count} felt as expected or easier`;
         return {
-          body: `Across ${count} pairs of ${name} with similar duration and average ${metric}, median workout HR was ${first} bpm after similar mornings vs ${second} bpm on other days. After similar mornings, ${felt(left)}. On other days, ${felt(right)}.`,
+          body: `${context} After similar mornings, ${felt(left)}. On other days, ${felt(right)}.`,
           distribution: false,
           pairedRatings: true,
           sources: [
@@ -244,7 +254,6 @@ export async function measuredTraining(
       }
     }
   }
-  if (!hr && heart.length >= 3) explain?.("smallHeart");
   const distribution = !hr && Math.abs(x - y) < 0.03 * y;
   let body: string;
   if (distribution) {

@@ -541,8 +541,8 @@ test("five ratings from three dates do not outweigh four independent pairs", asy
   expect((await get("experience")).text).toContain("200 W vs 195 W");
 });
 
-test("joint HR and difficulty use the same pairs and prior edits, never a partial rating", async () => {
-  const { records, index, controller, snapshot, draft } = measured();
+function ratedPairs(activity = "Cycling") {
+  const { records, index, controller, snapshot, draft } = measured(activity);
   const feedback = new Map(
     records.map((w, i) => [
       w.id,
@@ -561,12 +561,70 @@ test("joint HR and difficulty use the same pairs and prior edits, never a partia
       draft,
       false,
       [],
-      hint,
+      { ...hint, sport: activity },
       index,
       controller.signal,
       undefined,
       async (id) => feedback.get(id),
     );
+  return { records, feedback, show, snapshot };
+}
+
+test("paired difficulty survives a small HR gap and missing HR without implying a heart rate", async () => {
+  const { records, feedback, show } = ratedPairs();
+  for (const w of records) w.hr = 140;
+  for (const w of records.slice(0, 4)) w.hr = 141;
+  feedback.get(records[0].id).difficulty = "As expected";
+  const report = await show();
+  expect(report.text).toContain("4 pairs of rides");
+  expect(report.text).toContain("3 of 4 felt harder than expected");
+  expect(report.text).toContain("all 4 felt as expected or easier");
+  expect(report.text).not.toContain("bpm");
+  expect(report.sources.Training.map((g) => [g.metric, g.days.length])).toEqual([
+    ["ratedMatch", 4],
+    ["ratedOther", 4],
+  ]);
+  for (const w of records) w.hr = null;
+  expect(await show()).toEqual(report);
+  records[0].watts = 300;
+  const subset = await show();
+  expect(subset.text).toContain("3 of 3 felt harder than expected");
+  expect(subset.sources.Training[0].days).not.toContain(
+    localDay(new Date(day(1))),
+  );
+  feedback.get(records[1].id).updatedAt = new Date(ref).toISOString();
+  expect((await show()).text).not.toContain("harder than expected");
+});
+
+test("paired difficulty needs both ratings on at least half the comparable pairs, even without HR", async () => {
+  const { records, feedback, show, snapshot } = ratedPairs();
+  for (const w of records) w.hr = null;
+  feedback.delete(records[0].id);
+  for (const offset of [11, 12, 13, 14, 15, 16]) {
+    const w = { ...records[0], ...session(offset, 40) };
+    records.push(w);
+    snapshot.entry.summaries.set(day(offset), [w]);
+    if (offset % 2 === 1)
+      snapshot.result.matches = [...snapshot.result.matches, { date: day(offset) }];
+    if (offset === 14)
+      expect((await show()).text).toContain("3 of 3 felt harder than expected");
+  }
+  expect((await show()).text).not.toContain("harder than expected");
+});
+
+test("pace comparisons omit tied difficulty counts and exclude incomplete ratings", async () => {
+  const { records, feedback, show } = ratedPairs("Running");
+  for (const w of records) w.hr = null;
+  feedback.delete(records[0].id);
+  const report = await show();
+  expect(report.text).toContain("average pace");
+  expect(report.sources.Training.map((g) => g.days.length)).toEqual([3, 3]);
+  for (const f of feedback.values()) f.difficulty = "Harder than expected";
+  expect((await show()).text).not.toContain("harder than expected");
+});
+
+test("joint HR and difficulty use the same pairs and prior edits, never a partial rating", async () => {
+  const { records, feedback, show } = ratedPairs();
   const first = await show();
   expect(first.text).toContain(
     "4 of 4 felt harder than expected. On other days, all 4 felt as expected or easier",
