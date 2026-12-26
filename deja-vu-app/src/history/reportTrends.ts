@@ -81,32 +81,23 @@ export function reportTrends(rows: Row[]) {
 export function trendText(t: NonNullable<Trends>) {
   const { completed, deadline, failed } = t.comparison;
   const attempts = completed + deadline + failed;
-  return (
-    "Latest AI report on each of " +
-    t.days +
-    " days. Training appeared on " +
-    t.training +
-    ", Recovery on " +
-    t.recovery +
-    " and Something familiar on " +
-    t.memories +
-    ". " +
-    t.repeats +
-    " of " +
-    t.days +
-    " reports reused a section or memory date from the previous 5 days." +
-    (t.checked
-      ? " Verification removed content in " +
-        t.filtered +
-        " of " +
-        t.checked +
-        " reports with diagnostics."
-      : "") +
-    (attempts
-      ? ` Local comparisons finished in ${completed} of ${attempts} tracked reports. 3 s limit reached in ${deadline}. Errors in ${failed}.`
-      : "") +
-    (t.bothSourced
-      ? ` Recovery included a source date outside Training in ${t.additionalDates} of ${t.bothSourced} reports with dates for both sections.`
-      : "")
-  );
+  const sentences = [
+    `Latest AI report on each of ${t.days} days.`,
+    `Training appeared on ${t.training}, Recovery on ${t.recovery} and Something familiar on ${t.memories}.`,
+    `${t.repeats} of ${t.days} reports reused a section or memory date from the previous 5 days.`,
+  ];
+  if (t.checked)
+    sentences.push(
+      `Verification removed content in ${t.filtered} of ${t.checked} reports with diagnostics.`,
+    );
+  if (attempts)
+    sentences.push(
+      `Local comparisons finished in ${completed} of ${attempts} tracked reports.`,
+      `3 s limit reached in ${deadline}. Errors in ${failed}.`,
+    );
+  if (t.bothSourced)
+    sentences.push(
+      `Recovery included a source date outside Training in ${t.additionalDates} of ${t.bothSourced} reports with dates for both sections.`,
+    );
+  return sentences.join(" ");
 }

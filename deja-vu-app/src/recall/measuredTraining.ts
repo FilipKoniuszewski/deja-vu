@@ -24,6 +24,15 @@ function median(values: number[]) {
   );
 }
 
+// Editorial cutoffs for the short report, not physiological thresholds.
+function heartContrast(pairs: { a: number; b: number }[]) {
+  if (pairs.length < 3) return;
+  const first = median(pairs.map((r) => r.a));
+  const second = median(pairs.map((r) => r.b));
+  const delta = first - second;
+  if (Math.abs(delta) >= 3) return { first, second, delta };
+}
+
 // Pair once, before reading outputs. Missing measurements never trigger a
 // search for a different partner. One workout per local day on either side.
 export async function measuredTraining(
@@ -177,23 +186,14 @@ export async function measuredTraining(
   explain?.("heart", heart.length);
   const n = readings.length;
   const metric = bike ? "power" : "pace";
-  // Editorial cutoffs for the short report, not physiological thresholds.
-  let hr = "";
-  if (heart.length >= 3) {
-    const first = median(heart.map((r) => r.a)),
-      second = median(heart.map((r) => r.b));
-    if (Math.abs(first - second) >= 3) {
-      const count = heart.length === n ? "all " + n : heart.length + " of " + n;
-      hr = ` In ${count} pairs at similar average ${metric}, median heart rate across workout averages was ${first} vs ${second} bpm.`;
-    }
-  }
-  // Freeze the pairs before reading feedback. Both members need a rating
-  // recorded after their session and last edited before this morning.
+  const hr = heartContrast(heart);
   if (!hr && heart.length >= 3) explain?.("smallHeart");
   // Only a joint HR claim requires HR coverage. Otherwise every pair
   // with comparable output belongs in the rating coverage denominator.
   const eligible = hr ? heart.map((r) => r.pair) : comparable;
   if (ratings && eligible.length >= 3) {
+    // Read feedback only for the frozen pairs. Both answers must have
+    // been recorded after the workout and last edited before this morning.
     let incompleteRatings = false;
     const difficulty = async (w: Row) => {
       const f = await ratings(w.id).catch(() => {
@@ -225,15 +225,11 @@ export async function measuredTraining(
       let context = `You rated ${sample}.`;
       if (hr) {
         const selected = new Set(rated.map((r) => r.pair));
-        const subset = heart.filter((r) => selected.has(r.pair));
-        const first = median(subset.map((r) => r.a)),
-          second = median(subset.map((r) => r.b));
+        const subset = heartContrast(heart.filter((r) => selected.has(r.pair)));
         // A rated subset cannot reverse the broader HR comparison.
-        const overall =
-          median(heart.map((r) => r.a)) - median(heart.map((r) => r.b));
         context =
-          Math.abs(first - second) >= 3 && (first - second) * overall > 0
-            ? `Across ${sample}, median workout HR was ${first} bpm after similar mornings vs ${second} bpm on other days.`
+          subset && subset.delta * hr.delta > 0
+            ? `Across ${sample}, median workout HR was ${subset.first} bpm after similar mornings vs ${subset.second} bpm on other days.`
             : "";
       }
       if (left !== right && context) {
@@ -285,9 +281,11 @@ export async function measuredTraining(
       typical +
       ` In ${pairs} pairs of ${name} matched by duration, ${metric} differed by ${difference}.`;
   } else {
-    body =
-      `After similar mornings, your ${n} ${name} had a median ${metric} of ${value(x)} vs ${value(y)} for ${n} ${name} of similar duration on other days.` +
-      hr;
+    body = `After similar mornings, your ${n} ${name} had a median ${metric} of ${value(x)} vs ${value(y)} for ${n} ${name} of similar duration on other days.`;
+    if (hr) {
+      const count = heart.length === n ? "all " + n : heart.length + " of " + n;
+      body += ` In ${count} pairs at similar average ${metric}, median heart rate across workout averages was ${hr.first} vs ${hr.second} bpm.`;
+    }
   }
   // Describe both directions, including near ties. Keep the denominator
   // and source dates confined to the same pairs. No new HealthKit reads.

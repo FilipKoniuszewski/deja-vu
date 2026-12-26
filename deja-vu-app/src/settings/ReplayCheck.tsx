@@ -16,36 +16,24 @@ export function ReplayCheck() {
     setMessage("");
     try {
       const r = await readReplay(controller.signal);
-      if (!controller.signal.aborted)
-        setMessage(
-          "Eligible mornings " +
-            r.eligible +
-            " of 30 · With matches " +
-            r.matched +
-            "\nLocal checks · 3 s limit reached " +
-            r.deadlines +
-            " · Failed checks " +
-            r.failures +
-            "\nTraining observations " +
-            r.observations +
-            " · Power or pace " +
-            r.measured +
-            "\nPaired difficulty comparisons " +
-            r.pairedRatings +
-            (r.incompleteRatings
-              ? "\nMornings with rating read errors " + r.incompleteRatings
-              : "") +
-            "\nPaired HR alternatives " +
-            r.heartSpread +
-            "\nMornings with an exact repeat skipped " +
-            r.repeats +
-            (r.observations
-              ? "\nSame sport and comparison type as in the previous 5 days " +
-                r.recurring +
-                " of " +
-                r.observations
-              : ""),
+      if (controller.signal.aborted) return;
+      const lines = [
+        `Eligible mornings ${r.eligible} of 30 · With matches ${r.matched}`,
+        `Local checks · 3 s limit reached ${r.deadlines} · Failed checks ${r.failures}`,
+        `Training observations ${r.observations} · Power or pace ${r.measured}`,
+        `Paired difficulty comparisons ${r.pairedRatings}`,
+      ];
+      if (r.incompleteRatings)
+        lines.push(`Mornings with rating read errors ${r.incompleteRatings}`);
+      lines.push(
+        `Paired HR alternatives ${r.heartSpread}`,
+        `Mornings with an exact repeat skipped ${r.repeats}`,
+      );
+      if (r.observations)
+        lines.push(
+          `Same sport and comparison type as in the previous 5 days ${r.recurring} of ${r.observations}`,
         );
+      setMessage(lines.join("\n"));
     } catch {
       if (!controller.signal.aborted)
         setMessage("Couldn’t read training history. Try again.");

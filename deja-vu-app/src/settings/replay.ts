@@ -59,7 +59,7 @@ export async function replay(
     summary.matched++;
     const checks = new Set<Check["code"]>();
     const history = recent.filter((r) => r.date >= shiftDay(date, -5));
-    const resultForDay = await localComparison(
+    const comparison = await localComparison(
       signal,
       (child) =>
         withRecordedTraining(
@@ -75,28 +75,28 @@ export async function replay(
         ),
       limitMs,
     );
-    if (signal.aborted || resultForDay.status === "cancelled")
+    if (signal.aborted || comparison.status === "cancelled")
       throw Error("Cancelled");
-    if (resultForDay.status !== "completed") {
-      if (resultForDay.status === "deadline") summary.deadlines++;
+    if (comparison.status !== "completed") {
+      if (comparison.status === "deadline") summary.deadlines++;
       else summary.failures++;
       continue;
     }
-    const draft = resultForDay.value;
     if (checks.has("ratingRead")) summary.incompleteRatings++;
-    if (draft.sources?.Training?.some((g) => g.metric === "ratedMatch"))
-      summary.pairedRatings++;
     if (checks.has("recent") || checks.has("repeat")) summary.repeats++;
     if (checks.has("measured")) summary.measured++;
-    if (draft.sources?.Training?.length) {
-      summary.observations++;
-      // A repeated topic is not necessarily a repeated finding. Measure
-      // recurrence separately from rejected duplicates.
-      const topic = trainingTopic(checks);
-      if (checks.has("heartSpread")) summary.heartSpread++;
-      if (topic && history.some((r) => r.topic === topic)) summary.recurring++;
-      recent.push({ date, text: draft.text, topic });
-    }
+
+    const { sources, text } = comparison.value;
+    const training = sources?.Training;
+    if (!training?.length) continue;
+    summary.observations++;
+    if (training.some((g) => g.metric === "ratedMatch")) summary.pairedRatings++;
+    if (checks.has("heartSpread")) summary.heartSpread++;
+    // A repeated topic is not necessarily a repeated finding. Measure
+    // recurrence separately from rejected duplicates.
+    const topic = trainingTopic(checks);
+    if (topic && history.some((r) => r.topic === topic)) summary.recurring++;
+    recent.push({ date, text, topic });
   }
   return summary;
 }

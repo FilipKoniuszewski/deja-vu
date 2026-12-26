@@ -31,6 +31,18 @@ export function basis(w: Measured) {
   return positive(w.meters) ? "distance" : "duration";
 }
 
+function workoutsByDay(rows: PastWorkout[], before = Infinity) {
+  const byDay = new Map<number, PastWorkout[]>();
+  for (const x of rows) {
+    if (x.start >= before) continue;
+    const date = day(x.start);
+    const group = byDay.get(date) ?? [];
+    group.push(x);
+    byDay.set(date, group);
+  }
+  return byDay;
+}
+
 function preceding(w: Workout, workouts: Workout[]) {
   return workouts
     .filter((x) => x.start < w.start && day(x.start) === day(w.start))
@@ -44,22 +56,22 @@ export function workoutCandidates(
   today: Workout[],
   past: PastWorkout[],
 ) {
+  if (!positive(target.seconds)) return [];
   const cutoff = day(target.start);
   const from = shiftDay(cutoff, -historyDays);
   const method = basis(target);
+  const reference =
+    method === "pace"
+      ? pace(target)
+      : method === "distance"
+        ? target.meters
+        : null;
   const previous = preceding(target, today);
   const rows = past.filter(
     (x) =>
       x.start >= from && x.start < cutoff && x.end <= cutoff && x.end > x.start,
   );
-  if (!positive(target.seconds)) return [];
-  const byDay = new Map<number, PastWorkout[]>();
-  for (const x of rows) {
-    const date = day(x.start);
-    const group = byDay.get(date) ?? [];
-    group.push(x);
-    byDay.set(date, group);
-  }
+  const byDay = workoutsByDay(rows);
   return rows.flatMap((x) => {
     if (x.sport !== target.sport || x.id === target.id || !positive(x.seconds))
       return [];
@@ -74,19 +86,13 @@ export function workoutCandidates(
       return [];
     const duration = Math.abs(x.seconds - target.seconds) / target.seconds;
     if (duration > 0.2) return [];
-    const a =
-      method === "pace"
-        ? pace(target)
-        : method === "distance"
-          ? target.meters
-          : null;
-    const b = method === "pace" ? pace(x) : x.meters;
-    const difference = positive(a)
-      ? positive(b)
-        ? Math.abs(b - a) / a
-        : Infinity
-      : 0;
-    if (difference > (method === "pace" ? 0.1 : 0.2)) return [];
+    let difference = 0;
+    if (positive(reference)) {
+      const value = method === "pace" ? pace(x) : x.meters;
+      if (!positive(value)) return [];
+      difference = Math.abs(value - reference) / reference;
+      if (difference > (method === "pace" ? 0.1 : 0.2)) return [];
+    }
     const before = preceding(x, byDay.get(day(x.start))!);
     return [
       {
@@ -102,12 +108,13 @@ export function rankWorkouts(
   candidates: ReturnType<typeof workoutCandidates>,
   power: Map<string, number | null>,
 ) {
+  const targetWatts = basis(target) === "power" ? target.watts : null;
   return candidates
     .flatMap(({ workout, score }) => {
-      if (basis(target) === "power" && positive(target.watts)) {
+      if (positive(targetWatts)) {
         const watts = power.get(workout.id) ?? null;
         if (!positive(watts)) return [];
-        const difference = Math.abs(watts - target.watts) / target.watts;
+        const difference = Math.abs(watts - targetWatts) / targetWatts;
         if (difference > 0.12) return [];
         score += difference;
       }
@@ -193,14 +200,7 @@ export function similarWeeks(date: number, past: PastWorkout[]) {
   const monday = shiftDay(date, -((new Date(date).getDay() + 6) % 7));
   // Keep the same complete set even on Sunday, six days into the index window.
   const weekCount = Math.floor((historyDays - 6) / 7);
-  const byDay = new Map<number, PastWorkout[]>();
-  for (const w of past) {
-    if (w.start >= monday) continue;
-    const d = day(w.start);
-    const group = byDay.get(d) ?? [];
-    group.push(w);
-    byDay.set(d, group);
-  }
+  const byDay = workoutsByDay(past, monday);
   const weeks = Array.from({ length: weekCount }, (_, i) => {
     const start = shiftDay(monday, -7 * (i + 1));
     return makeWeek(
