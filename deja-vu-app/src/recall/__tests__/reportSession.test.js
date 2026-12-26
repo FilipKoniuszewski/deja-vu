@@ -755,6 +755,33 @@ test("the no-note path only enriches verified reports, with no history in the ne
   ).toBe(shown);
 });
 
+test("replacing a report cancels its pending comparison and saves only the new version", async () => {
+  const saved = [];
+  const { run, config } = await setup(async () => ({
+    save: async (row) => saved.push(row),
+  }));
+  config.reply = (id) => ({
+    ...answer(id),
+    writer: { model: "fictional", promptVersion: "V2" },
+  });
+  const started = Promise.withResolvers();
+  const first = run({
+    mode: "manual",
+    recorded: (draft, limited, signal) => {
+      started.resolve(signal);
+      return new Promise((resolve) =>
+        signal.addEventListener("abort", () => resolve({ text: "Stale" })),
+      );
+    },
+  });
+  const child = await started.promise;
+  const latest = await run({ mode: "manual" });
+  expect(await first).toBeUndefined();
+  expect(child.aborted).toBe(true);
+  expect(latest.text).toBe(shown);
+  expect(saved.map((row) => row.id)).toEqual([latest.versionId]);
+});
+
 test("local comparison diagnostics stay with the saved version and discard unfinished selections", async () => {
   const saved = [];
   const { run, config, calls } = await setup(async () => ({

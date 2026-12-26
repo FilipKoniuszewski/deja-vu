@@ -623,6 +623,19 @@ test("pace comparisons omit tied difficulty counts and exclude incomplete rating
   expect((await show()).text).not.toContain("harder than expected");
 });
 
+test("a rated subset cannot reverse the heart rate contrast of the full sample", async () => {
+  const { records, feedback, show } = ratedPairs();
+  // Four matched rides have a median of 145 bpm. Among the three with
+  // ratings the median is 130 bpm, below the other rides' 138 bpm.
+  records[0].hr = records[1].hr = 130;
+  records[2].hr = records[3].hr = 160;
+  feedback.delete(records[3].id);
+  const report = await show();
+  expect(report.text).toContain("145 vs 138 bpm");
+  expect(report.text).not.toContain("harder than expected");
+  expect(report.sources.Training.map((g) => g.days.length)).toEqual([4, 4]);
+});
+
 test("joint HR and difficulty use the same pairs and prior edits, never a partial rating", async () => {
   const { records, feedback, show } = ratedPairs();
   const first = await show();
