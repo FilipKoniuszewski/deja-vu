@@ -23,6 +23,7 @@ Delegate autonomously when relevant. Use fictional examples and omit personal re
 
 ## Finishing a stage
 
+- Before closing a substantial code stage or major milestone, launch `simplifier` to clean up changed code and `test-engineer` to fill test gaps. Give them separate edit scopes. Then launch `reviewer` for a read-only review of the integrated diff. Resolve findings and rerun affected checks. At milestones cover the accumulated changes. Project skills complement these agents.
 - Commit and push only after the whole agreed stage is complete and verified. Keep intermediate edits local. Treat a standalone task as one stage.
 - Review the scoped diff including new files. Stage only completed work, inspect `git diff --cached` and run `git diff --cached --check`. Use focused English Conventional Commits. Review outgoing commits before pushing to the current upstream. Keep deployments and releases manual.
 
