@@ -5,7 +5,12 @@ const host = "https://example.cloud.qdrant.io";
 const ok = (result: unknown) => Response.json({ status: "ok", result });
 
 test("require a Cloud HTTPS endpoint and a key before dispatch", () => {
-  for (const url of [undefined, "http://example.cloud.qdrant.io", host + ".example.org", host + "/dashboard"]) {
+  for (const url of [
+    undefined,
+    "http://example.cloud.qdrant.io",
+    host + ".example.org",
+    host + "/dashboard",
+  ]) {
     expect(() => cloudClient(url, "test")).toThrow();
   }
   expect(() => cloudClient(host, "")).toThrow();
@@ -32,7 +37,12 @@ test("remove only the new probe even when the nearest match is wrong", async () 
     return ok(true);
   });
   await expect(checkCloud(client)).rejects.toThrow("Unexpected Qdrant match");
-  expect(urls).toEqual([urls[0], urls[0] + "/points?wait=true", urls[0] + "/points/query", urls[0]]);
+  expect(urls).toEqual([
+    urls[0],
+    urls[0] + "/points?wait=true",
+    urls[0] + "/points/query",
+    urls[0],
+  ]);
 });
 
 test("hide transport errors and clean up after a failed write", async () => {
@@ -42,6 +52,8 @@ test("hide transport errors and clean up after a failed write", async () => {
     if (methods.length === 2) throw new Error("sensitive");
     return ok(true);
   });
-  await expect(checkCloud(client)).rejects.toThrow(/^Qdrant connection failed$/);
+  await expect(checkCloud(client)).rejects.toThrow(
+    /^Qdrant connection failed$/,
+  );
   expect(methods).toEqual(["PUT", "PUT", "DELETE"]);
 });

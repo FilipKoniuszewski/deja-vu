@@ -5,18 +5,12 @@ import type { Match } from "./morningDifferences";
 import { OutcomePanel, type RatesState } from "./OutcomePanel";
 import { ReportPreview } from "./ReportPreview";
 import { reportObservations } from "./reportObservations";
-import {
-  RecoveryPanel,
-  RecoveryByLoad,
-  useRecovery,
-  type Recovery,
-} from "./RecoveryPanel";
+import { RecoveryPanel, RecoveryByLoad, type Recovery } from "./RecoveryPanel";
 import { dailyLoadSummary, type classifyDailyLoads } from "./dailyLoad";
 import { Skeleton } from "../Skeleton";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c, loadColors } from "../colors";
-import { subscribeZones, zoneRevision } from "../health/zoneStore";
 import {
   averageZoneLabel,
   trainingHrvComparison,
@@ -39,83 +33,6 @@ const comparisonColors = {
 
 function count(n: number, noun: string) {
   return n + " " + noun + (n === 1 ? "" : "s");
-}
-
-export function TrainingOutcomes({
-  nextDay,
-  renderDay,
-  reference,
-  matches,
-  report,
-  rates,
-  onRetry,
-}: {
-  reference: number;
-  matches: readonly Match[];
-  nextDay: Outcomes;
-  renderDay: (match: Match) => React.ReactNode;
-  report: Outcomes;
-  rates: RatesState;
-  onRetry: () => void;
-}) {
-  const [analysis, setAnalysis] = useState(false);
-  const [mode, setMode] = useState<Mode>("By count");
-  const revision = useSyncExternalStore(subscribeZones, zoneRevision);
-  const [attempt, retry] = useState(0);
-  const [sessions, setSessions] = useState<SessionOutcome[] | null>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setSessions(undefined);
-    import("./readTrainingOutcomes")
-      .then(({ readTrainingOutcomes }) => readTrainingOutcomes(matches, signal))
-      .then((data) => {
-        if (!signal.aborted) setSessions(data);
-      })
-      .catch(() => {
-        if (!signal.aborted) setSessions(null);
-      });
-    return () => controller.abort();
-  }, [matches, revision, attempt]);
-  const byLoad = analysis && mode === "By load";
-  const [loadResult, setLoadResult] = useState<{
-    sessions: SessionOutcome[];
-    data: ReturnType<typeof classifyDailyLoads> | null;
-  }>();
-  const loads =
-    loadResult && loadResult.sessions === sessions
-      ? loadResult.data
-      : undefined;
-  useEffect(() => {
-    if (!byLoad || !sessions || loads !== undefined) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    import("./readTrainingOutcomes")
-      .then(({ readDailyLoads }) => readDailyLoads(matches, sessions, signal))
-      .then((data) => {
-        if (!signal.aborted) setLoadResult({ sessions, data });
-      })
-      .catch(() => {
-        if (!signal.aborted) setLoadResult({ sessions, data: null });
-      });
-    return () => controller.abort();
-  }, [byLoad, sessions, matches, loads]);
-  const recovery = useRecovery({
-    matches,
-    reference,
-    report,
-    loads: byLoad ? (loads ?? undefined) : undefined,
-  });
-  return (
-    <TrainingOutcomesView
-      {...{ nextDay, renderDay, matches, report, rates, onRetry }}
-      {...{ sessions, loads, recovery, analysis, mode }}
-      onAnalysis={setAnalysis}
-      onMode={setMode}
-      onRetrySessions={() => retry((v) => v + 1)}
-      onRetryLoads={() => setLoadResult(undefined)}
-    />
-  );
 }
 
 type Mode = "By count" | "By intensity" | "By load";

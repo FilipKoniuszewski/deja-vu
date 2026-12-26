@@ -110,7 +110,9 @@ test("Dev uses the local watch server and only release builds select Railway", a
   expect(backendAddress(false, host, railway)).toBe(railway);
   expect(backendAddress(false, host)).toBe(host);
   expect(backendAddress(true, host)).toBe("https://training-mac.local:3444");
-  expect(backendAddress(true, host, railway)).toBe("https://training-mac.local:3444");
+  expect(backendAddress(true, host, railway)).toBe(
+    "https://training-mac.local:3444",
+  );
   expect(backendAddress(true, railway)).toBeUndefined();
   for (const invalid of [
     "http://fictional.up.railway.app",

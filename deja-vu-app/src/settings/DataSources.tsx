@@ -23,8 +23,7 @@ function samples(count: number) {
 }
 
 export function DataSources({ day }: { day?: SourceDay }) {
-  const rows: { title: string; source?: string; details?: string[] }[] =
-    [];
+  const rows: { title: string; source?: string; details?: string[] }[] = [];
   if (day) {
     if (day.source || day.intervals.length)
       rows.push({

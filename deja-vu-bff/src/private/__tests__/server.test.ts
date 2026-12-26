@@ -247,7 +247,11 @@ subjectAltName=IP:127.0.0.1
         cloud: async (_, path, body: any) => {
           const hit = (id: string) => ({ id, payload: { revision: 1 } });
           return path.endsWith("/query")
-            ? { points: [{ ...hit(body.filter.must[0].has_id[0]), score: 0.64 }] }
+            ? {
+                points: [
+                  { ...hit(body.filter.must[0].has_id[0]), score: 0.64 },
+                ],
+              }
             : [hit(body.ids[0])];
         },
         send: async (_, init) =>
@@ -262,7 +266,10 @@ subjectAltName=IP:127.0.0.1
                   {
                     type: "output_text",
                     text: JSON.stringify({
-                      A: { verdict: "match", reason: "Both describe a hard start after work." },
+                      A: {
+                        verdict: "match",
+                        reason: "Both describe a hard start after work.",
+                      },
                     }),
                   },
                 ],
@@ -294,7 +301,13 @@ subjectAltName=IP:127.0.0.1
                     text: JSON.stringify(
                       calls === 1
                         ? {
-                            search: { sport: "none", previous: "none", metric: "energy", question: "experience", terms: [] },
+                            search: {
+                              sport: "none",
+                              previous: "none",
+                              metric: "energy",
+                              question: "experience",
+                              terms: [],
+                            },
                             familiarSource: "memory",
                             familiar: [
                               "On one earlier morning you described difficulty getting started after work.",
@@ -302,7 +315,12 @@ subjectAltName=IP:127.0.0.1
                             ],
                             context: ["You logged 6 h 5 min of sleep."],
                             training: [{ id: "difficulty" }],
-                            recovery: [{ id: "rise", text: "Your HRV rose on 3 of 6 paired mornings after single-workout days." }],
+                            recovery: [
+                              {
+                                id: "rise",
+                                text: "Your HRV rose on 3 of 6 paired mornings after single-workout days.",
+                              },
+                            ],
                           }
                         : {
                             sentences: {
@@ -310,7 +328,10 @@ subjectAltName=IP:127.0.0.1
                               s2: { verdict: "supported", reason: "none" },
                               s3: { verdict: "supported", reason: "none" },
                               s4: { verdict: "supported", reason: "none" },
-                              s5: { verdict: "contradicted", reason: "incorrect_number" },
+                              s5: {
+                                verdict: "contradicted",
+                                reason: "incorrect_number",
+                              },
                             },
                           },
                     ),
@@ -376,7 +397,13 @@ subjectAltName=IP:127.0.0.1
           loading: () => {},
           local: async (body, draft) => {
             expect(body).toHaveProperty("search");
-            expect(body).toMatchObject({ trace: { training: "verified", recovery: "verified", familiar: "partial" } });
+            expect(body).toMatchObject({
+              trace: {
+                training: "verified",
+                recovery: "verified",
+                familiar: "partial",
+              },
+            });
             return draft;
           },
           recall: async (note, exchange) => {
@@ -392,7 +419,10 @@ subjectAltName=IP:127.0.0.1
             ).toEqual({ candidates: [{ ...candidate, score: 0.64 }] });
             const previous = "Znów trudno było zacząć po pracy.";
             const verdicts = [
-              { verdict: "match", reason: "Both describe a hard start after work." },
+              {
+                verdict: "match",
+                reason: "Both describe a hard start after work.",
+              },
             ] as const;
             expect(
               await exchange({
@@ -404,7 +434,9 @@ subjectAltName=IP:127.0.0.1
             return {
               check: {
                 outcome: "verified",
-                candidates: [{ day: "2025-03-30", score: 0.64, ...verdicts[0] }],
+                candidates: [
+                  { day: "2025-03-30", score: 0.64, ...verdicts[0] },
+                ],
               },
               recalled: {
                 localDate: +new Date(2025, 2, 30),
@@ -507,17 +539,19 @@ test("Railway accepts pairing only through its configured HTTPS edge", async () 
       { host: "other.up.railway.app" },
       { "x-forwarded-proto": "http" },
       { "x-railway-request-id": "" },
-    ]) expect((await get("/v1/device", invalid)).status).toBe(400);
+    ])
+      expect((await get("/v1/device", invalid)).status).toBe(400);
     expect((await get("/v1/device")).status).toBe(401);
     const code = store.issueCode();
-    const pair = () => fetch(new URL("/v1/pair", server.url), {
-      method: "POST",
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ code }),
-    });
+    const pair = () =>
+      fetch(new URL("/v1/pair", server.url), {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
     const paired = await pair();
     expect(paired.status).toBe(201);
-    const { token } = await paired.json() as { token: string };
+    const { token } = (await paired.json()) as { token: string };
     expect((await pair()).status).toBe(401);
     const auth = { authorization: "Bearer " + token };
     expect((await get("/v1/device", auth)).status).toBe(204);

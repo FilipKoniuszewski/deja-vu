@@ -55,9 +55,9 @@ export function ReplayCheck() {
         </Text>
       </Pressable>
       <Text style={{ color: c.muted, fontSize: 15 }}>
-        Local simulation with sleep, HRV, workouts and difficulty ratings.
-        Uses current records and a 3 s limit per matched morning. Excludes
-        today, AI and morning notes. No reports are saved.
+        Local simulation with sleep, HRV, workouts and difficulty ratings. Uses
+        current records and a 3 s limit per matched morning. Excludes today, AI
+        and morning notes. No reports are saved.
       </Text>
       {!!message && (
         <Text style={{ color: c.text, fontSize: 16 }}>{message}</Text>

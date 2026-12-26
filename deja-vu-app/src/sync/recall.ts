@@ -17,7 +17,7 @@ type Ref = Pick<Row, "id" | "revision">;
 const ref = ({ id, revision }: Row): Ref => ({ id, revision });
 export type Exchange = (body: object) => Promise<unknown>;
 type Saved = Extract<Entry, { status: "saved" }>;
-export type Found = {
+type Found = {
   check: MemoryCheck;
   source?: { date: number; note: string; scores: Saved["scores"] };
 };

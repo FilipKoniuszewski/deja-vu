@@ -24,7 +24,13 @@ const reports: SavedReport[] = [
     text: "You felt less rested on 4 of 6 paired mornings after high-load days.",
   },
 ];
-function Preview({ empty = false, trends }: { empty?: boolean; trends?: Trends }) {
+function Preview({
+  empty = false,
+  trends,
+}: {
+  empty?: boolean;
+  trends?: Trends;
+}) {
   const [list, set] = useState(empty ? [] : reports);
   const [useful, filter] = useState(false);
   return (

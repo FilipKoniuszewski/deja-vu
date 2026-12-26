@@ -147,7 +147,11 @@ test("v4 migration keeps each version's memory check until the report is deleted
     ]);
     await reopened.remove("one");
     expect(
-      db.query("SELECT count(*) AS n FROM reports WHERE memory LIKE '%soreness%'").get().n,
+      db
+        .query(
+          "SELECT count(*) AS n FROM reports WHERE memory LIKE '%soreness%'",
+        )
+        .get().n,
     ).toBe(0);
   } finally {
     db.close();
@@ -204,17 +208,33 @@ test("recent uses five prior calendar days without vote or same-day bias", async
   try {
     const history = await openHistory(adapter(db));
     const audit = {
-      training: { reason: "verified", checks: [{ code: "swimming" }, { code: "spread" }, { code: "measured" }] },
+      training: {
+        reason: "verified",
+        checks: [
+          { code: "swimming" },
+          { code: "spread" },
+          { code: "measured" },
+        ],
+      },
       recovery: { reason: "omitted" },
       familiar: { reason: "omitted" },
     };
     for (const day of ["2026-03-24", "2026-03-25", "2026-03-29", "2026-03-30"])
       await history.save(
-        { ...report, day, id: day, text: day, audit: day === "2026-03-29" ? audit : undefined },
+        {
+          ...report,
+          day,
+          id: day,
+          text: day,
+          audit: day === "2026-03-29" ? audit : undefined,
+        },
         noteTrialContext("twoSessions", true),
       );
     const read = () => history.recent(+new Date("2026-03-30T00:00:00"));
-    expect(await read()).toEqual([{ text: "2026-03-29", topic: "swimming/spread" }, { text: "2026-03-25" }]);
+    expect(await read()).toEqual([
+      { text: "2026-03-29", topic: "swimming/spread" },
+      { text: "2026-03-25" },
+    ]);
     await history.remove("2026-03-29");
     expect(await read()).toEqual([{ text: "2026-03-25" }]);
   } finally {
@@ -222,43 +242,97 @@ test("recent uses five prior calendar days without vote or same-day bias", async
   }
 });
 
-test("section decisions survive feedback with their version and contain no discarded text",async()=>{
- const {auditReport,readAudit}=await import("../reportAudit");
- const db=new Database(":memory:");
- try{
- const history=await openHistory(adapter(db));
- const context=noteTrialContext("twoSessions",true);
- context.coverage.ratedSessions=2;
- const raw={trace:{training:"unavailable",recovery:"rejected",familiar:"omitted",note:"private"}};
- const audit=auditReport(raw,context,"Today","Today\n\nSomething familiar\nDate\nOne day.");
- expect(audit).toEqual({training:{reason:"insufficient"},recovery:{reason:"rejected"},familiar:{reason:"omitted",local:"added"}});
- expect(readAudit('{"audit":{"training":{"reason":"private"}}}')).toBeUndefined();
- await history.save({...report,audit},context);
- await history.rate(report.id,"Dismiss");
- expect((await history.list())[0].audit).toEqual(audit);
- expect(db.query("SELECT sourceDays FROM reports").get().sourceDays).not.toContain("private");
- await history.remove(report.id);
- expect(await history.list()).toEqual([]);
- }finally{db.close()}
+test("section decisions survive feedback with their version and contain no discarded text", async () => {
+  const { auditReport, readAudit } = await import("../reportAudit");
+  const db = new Database(":memory:");
+  try {
+    const history = await openHistory(adapter(db));
+    const context = noteTrialContext("twoSessions", true);
+    context.coverage.ratedSessions = 2;
+    const raw = {
+      trace: {
+        training: "unavailable",
+        recovery: "rejected",
+        familiar: "omitted",
+        note: "private",
+      },
+    };
+    const audit = auditReport(
+      raw,
+      context,
+      "Today",
+      "Today\n\nSomething familiar\nDate\nOne day.",
+    );
+    expect(audit).toEqual({
+      training: { reason: "insufficient" },
+      recovery: { reason: "rejected" },
+      familiar: { reason: "omitted", local: "added" },
+    });
+    expect(
+      readAudit('{"audit":{"training":{"reason":"private"}}}'),
+    ).toBeUndefined();
+    await history.save({ ...report, audit }, context);
+    await history.rate(report.id, "Dismiss");
+    expect((await history.list())[0].audit).toEqual(audit);
+    expect(
+      db.query("SELECT sourceDays FROM reports").get().sourceDays,
+    ).not.toContain("private");
+    await history.remove(report.id);
+    expect(await history.list()).toEqual([]);
+  } finally {
+    db.close();
+  }
 });
 
-test("report trends count the latest AI version per day, ignore votes and recompute after deletion",async()=>{
- const db=new Database(":memory:");
- try{
- const history=await openHistory(adapter(db));
- const context=noteTrialContext("twoSessions",true);
- const training="Today\n\nTraining\nRated rides.";
- const audit={training:{reason:"verified"},recovery:{reason:"rejected"},familiar:{reason:"unavailable"}};
- await history.save({...report,text:training},context);
- await history.save({...report,id:"newer",text:"Today\n\nRecovery\nPaired readings.",savedAt:5},context);
- expect(await history.trends()).toBeUndefined();
- await history.save({...report,id:"next",day:"2026-03-22",text:training,audit},context);
- await history.rate("one","Useful");
- await history.saveLocal({id:"local",day:"2026-03-23",text:training,savedAt:10},5);
- expect(await history.trends()).toEqual({id:"next",days:2,training:1,recovery:1,memories:0,repeats:0,checked:1,filtered:1,comparison:{completed:0,deadline:0,failed:0},bothSourced:0,additionalDates:0});
- await history.remove("newer");
- expect((await history.trends()).repeats).toBe(1);
- await history.clear();
- expect(await history.trends()).toBeUndefined();
- }finally{db.close()}
+test("report trends count the latest AI version per day, ignore votes and recompute after deletion", async () => {
+  const db = new Database(":memory:");
+  try {
+    const history = await openHistory(adapter(db));
+    const context = noteTrialContext("twoSessions", true);
+    const training = "Today\n\nTraining\nRated rides.";
+    const audit = {
+      training: { reason: "verified" },
+      recovery: { reason: "rejected" },
+      familiar: { reason: "unavailable" },
+    };
+    await history.save({ ...report, text: training }, context);
+    await history.save(
+      {
+        ...report,
+        id: "newer",
+        text: "Today\n\nRecovery\nPaired readings.",
+        savedAt: 5,
+      },
+      context,
+    );
+    expect(await history.trends()).toBeUndefined();
+    await history.save(
+      { ...report, id: "next", day: "2026-03-22", text: training, audit },
+      context,
+    );
+    await history.rate("one", "Useful");
+    await history.saveLocal(
+      { id: "local", day: "2026-03-23", text: training, savedAt: 10 },
+      5,
+    );
+    expect(await history.trends()).toEqual({
+      id: "next",
+      days: 2,
+      training: 1,
+      recovery: 1,
+      memories: 0,
+      repeats: 0,
+      checked: 1,
+      filtered: 1,
+      comparison: { completed: 0, deadline: 0, failed: 0 },
+      bothSourced: 0,
+      additionalDates: 0,
+    });
+    await history.remove("newer");
+    expect((await history.trends()).repeats).toBe(1);
+    await history.clear();
+    expect(await history.trends()).toBeUndefined();
+  } finally {
+    db.close();
+  }
 });

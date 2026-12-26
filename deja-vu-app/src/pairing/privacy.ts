@@ -47,7 +47,12 @@ export async function saveConsent(
     // in place, including a pending removal. The Dev listener has its own
     // collection, so it indexes every note again under the same scope.
     const origin = privateOrigin(address)!;
-    if (value.notes && value.reports && previousMac && privateOrigin(previousMac)) {
+    if (
+      value.notes &&
+      value.reports &&
+      previousMac &&
+      privateOrigin(previousMac)
+    ) {
       const current = await memoryChoice(vault);
       const owner = tokenKey(origin);
       if (current && current.owner !== owner) {

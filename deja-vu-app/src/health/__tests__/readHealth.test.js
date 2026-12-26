@@ -11,7 +11,7 @@ const sourceRevision = {
   source: { name: "AutoSleep", bundleIdentifier: "test.autosleep" },
 };
 const requestAuthorization = mock(async () => true);
-const queryQuantitySamples = mock(async (type, { unit }) => {
+const queryQuantitySamples = mock(async (type, { unit: _unit }) => {
   if (type.endsWith("SDNN")) throw new Error("Unavailable");
   return [{ startDate, sourceRevision, quantity: 52 }];
 });
@@ -457,7 +457,7 @@ test("initial morning ranking and collapsed summaries never read individual work
   expect(summaries.get(+yesterday)).toEqual([
     {
       id: "summary",
-      seconds:3601,
+      seconds: 3601,
       start: +ride.startDate,
       end: +ride.endDate,
       activity: "Cycling",
@@ -465,7 +465,7 @@ test("initial morning ranking and collapsed summaries never read individual work
     },
     {
       id: "summary-run",
-      seconds:3601,
+      seconds: 3601,
       start: +session("summary-run", 10, 37).startDate,
       end: +session("summary-run", 10, 37).endDate,
       activity: "Running",
@@ -1080,7 +1080,10 @@ test("workout comparisons show both eligible check-ins across DST without notes 
   const before = { energy: 5, soreness: 1, motivation: 4, rested: 3 };
   const after = { energy: 2, soreness: 5, motivation: 3, rested: 1 };
   try {
-    await writeMorning(day(0), makeEntry(day(0), before, "Private", null, at(0, 7)));
+    await writeMorning(
+      day(0),
+      makeEntry(day(0), before, "Private", null, at(0, 7)),
+    );
     const next = makeEntry(day(1), after, "", null, at(1, 7));
     await writeMorning(day(1), next);
     expect((await read(1)).after).toBeUndefined();

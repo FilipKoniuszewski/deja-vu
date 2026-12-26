@@ -152,6 +152,7 @@ export function auditLines(audit: Audit) {
       .filter(Boolean)
       .join(" · ");
   });
-  if (audit.training.comparison) lines.push(outcomes[audit.training.comparison]);
+  if (audit.training.comparison)
+    lines.push(outcomes[audit.training.comparison]);
   return lines.concat((audit.training.checks ?? []).map(checkLine));
 }

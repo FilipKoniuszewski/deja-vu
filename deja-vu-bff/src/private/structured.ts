@@ -29,7 +29,7 @@ const prose = z
     familiar: sentences,
   })
   .strict();
-export type Sentence = { id: string; section: Section; text: string };
+type Sentence = { id: string; section: Section; text: string };
 
 function object(properties: Record<string, unknown>) {
   return {
@@ -397,7 +397,7 @@ const decision = z
   .object({ verdict: z.enum(verdicts), reason: z.enum(reasons) })
   .strict()
   .refine((v) => (v.verdict === "supported") === (v.reason === "none"));
-export type Decision = z.infer<typeof decision>;
+type Decision = z.infer<typeof decision>;
 
 export function verifyPrompt(
   facts: Facts,

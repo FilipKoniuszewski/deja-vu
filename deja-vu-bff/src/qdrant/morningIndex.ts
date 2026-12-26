@@ -9,8 +9,10 @@ export const morningIndex = {
   distance: "Cosine",
 } as const;
 
-
-export function morningCollection(environment: string | undefined, railway: boolean) {
+export function morningCollection(
+  environment: string | undefined,
+  railway: boolean,
+) {
   if (environment === "development") return "deja_vu_morning_notes_dev_v1";
   if (environment === "production" || (!railway && environment === undefined))
     return "deja_vu_morning_notes_v1";

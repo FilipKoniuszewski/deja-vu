@@ -61,10 +61,6 @@ function criteria(w: Measured) {
         method;
 }
 
-export function countText(w: Workout, count: number) {
-  return count + " " + noun(w) + (count === 1 ? "" : "s") + " like this";
-}
-
 const tick = new Intl.DateTimeFormat("en-GB", { month: "short" });
 // Across a year boundary two points can share a month, so name the year.
 const yearTick = new Intl.DateTimeFormat("en-GB", {

@@ -14,7 +14,7 @@ export type Workout = Pick<
   | "cycling"
 >;
 export type Measured = Workout & Pick<Session, "averageHR" | "watts">;
-export type PastWorkout = Workout & { end: number };
+type PastWorkout = Workout & { end: number };
 export const historyDays = 365;
 export const positive = (v: number | null): v is number =>
   v !== null && Number.isFinite(v) && v > 0;
@@ -125,7 +125,7 @@ export function rankWorkouts(
     .map((x) => x.workout);
 }
 
-export type WeekDay = {
+type WeekDay = {
   date: number;
   sessions: PastWorkout[];
   seconds: number;

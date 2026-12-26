@@ -90,7 +90,8 @@ export async function replay(
     const training = sources?.Training;
     if (!training?.length) continue;
     summary.observations++;
-    if (training.some((g) => g.metric === "ratedMatch")) summary.pairedRatings++;
+    if (training.some((g) => g.metric === "ratedMatch"))
+      summary.pairedRatings++;
     if (checks.has("heartSpread")) summary.heartSpread++;
     // A repeated topic is not necessarily a repeated finding. Measure
     // recurrence separately from rejected duplicates.

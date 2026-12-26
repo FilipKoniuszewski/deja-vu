@@ -69,15 +69,59 @@ function VoteIcon({ value }: { value: Vote }) {
   );
 }
 
-function VoteRow({
-  vote,
-  choose,
-}: {
+type VoteProps = {
   vote: Vote | null;
   choose: (value: Vote) => Promise<void>;
-}) {
+};
+
+function useVoteSubmission(
+  choose: VoteProps["choose"],
+  onSaved?: (vote: Vote) => void,
+) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  async function submit(value: Vote) {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await choose(value);
+      onSaved?.(value);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, failed, submit };
+}
+
+function VoteButtons({
+  busy,
+  submit,
+}: {
+  busy: boolean;
+  submit: VoteProps["choose"];
+}) {
+  return (["Useful", "Not useful", "Dismiss"] as const).map((value) => (
+    <Pressable
+      key={value}
+      accessibilityRole="button"
+      accessibilityLabel={value}
+      accessibilityHint={
+        value === "Dismiss" ? "Hide without rating this report" : undefined
+      }
+      disabled={busy}
+      onPress={() => void submit(value)}
+      style={({ pressed }) => [s.voteButton, (pressed || busy) && s.dim]}
+    >
+      <VoteIcon value={value} />
+    </Pressable>
+  ));
+}
+
+function VoteRow({ vote, choose }: VoteProps) {
+  const { busy, failed, submit } = useVoteSubmission(choose);
   if (vote === "Dismiss") return null;
   if (vote)
     return (
@@ -85,43 +129,12 @@ function VoteRow({
         {vote === "Useful" ? "Saved to Useful" : "Marked not useful"}
       </Text>
     );
-  async function submit(value: Vote) {
-    if (busy) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      await choose(value);
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <View style={{ gap: 3 }}>
       <View style={s.voteRow}>
         <Text style={s.voteLabel}>Was this useful?</Text>
         <View style={s.icons}>
-          {(["Useful", "Not useful", "Dismiss"] as const).map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="button"
-              accessibilityLabel={value}
-              accessibilityHint={
-                value === "Dismiss"
-                  ? "Hide without rating this report"
-                  : undefined
-              }
-              disabled={busy}
-              onPress={() => void submit(value)}
-              style={({ pressed }) => [
-                s.voteButton,
-                (pressed || busy) && s.dim,
-              ]}
-            >
-              <VoteIcon value={value} />
-            </Pressable>
-          ))}
+          <VoteButtons busy={busy} submit={submit} />
         </View>
       </View>
       {failed && (
@@ -142,15 +155,7 @@ async function rate(id: string, value: Vote) {
 }
 
 /** Asks once below today's report. A vote is final, so a short thank-you replaces the question and then leaves. */
-export function QuickVote({
-  vote,
-  choose,
-}: {
-  vote: Vote | null;
-  choose: (value: Vote) => Promise<void>;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+export function QuickVote({ vote, choose }: VoteProps) {
   const [thanked, setThanked] = useState(false);
   const animate = useRef(() => {});
   animate.current = useReportMotion();
@@ -163,21 +168,11 @@ export function QuickVote({
     }, 2200);
     return () => clearTimeout(timer);
   }, [thanked]);
-  async function submit(value: Vote) {
-    if (busy) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      await choose(value);
-      // A dismissal is not feedback, so the row leaves without a thank-you.
-      if (value === "Dismiss") animate.current();
-      else setThanked(true);
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, failed, submit } = useVoteSubmission(choose, (value) => {
+    // A dismissal is not feedback, so the row leaves without a thank-you.
+    if (value === "Dismiss") animate.current();
+    else setThanked(true);
+  });
   if (vote && !busy && !thanked) return null;
   return (
     <View>
@@ -185,27 +180,7 @@ export function QuickVote({
         <Text style={s.voteLabel}>
           {thanked ? "Thanks, noted" : "Was this useful?"}
         </Text>
-        {!thanked &&
-          (["Useful", "Not useful", "Dismiss"] as const).map((value) => (
-            <Pressable
-              key={value}
-              accessibilityRole="button"
-              accessibilityLabel={value}
-              accessibilityHint={
-                value === "Dismiss"
-                  ? "Hide without rating this report"
-                  : undefined
-              }
-              disabled={busy}
-              onPress={() => void submit(value)}
-              style={({ pressed }) => [
-                s.voteButton,
-                (pressed || busy) && s.dim,
-              ]}
-            >
-              <VoteIcon value={value} />
-            </Pressable>
-          ))}
+        {!thanked && <VoteButtons busy={busy} submit={submit} />}
       </View>
       {failed && (
         <Text

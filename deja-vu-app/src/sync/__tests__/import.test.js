@@ -87,7 +87,7 @@ test("scan every possible local day through both clock changes without an annual
 });
 
 test("preview and report consent never allow imports or create mappings", async () => {
-  const { db, sync, options, run, read, calls } = await fixture();
+  const { db, sync, options, run, calls } = await fixture();
   try {
     await options.vault.save("reportConsent.live.v2." + owner, "notes");
 
@@ -223,7 +223,10 @@ test("a Dev listener on another port indexes every note again in its own collect
     expect(calls.every((c) => c.url === dev + "/v1/memory")).toBe(true);
     expect(calls.every((c) => c.body.operation === "upsert")).toBe(true);
     expect(calls.every((c) => c.body.scope === before.scope)).toBe(true);
-    expect(await memoryChoice(vault)).toEqual({ ...before, owner: tokenKey(dev) });
+    expect(await memoryChoice(vault)).toEqual({
+      ...before,
+      owner: tokenKey(dev),
+    });
     calls.length = 0;
     expect(await run("resume")).toBe(0);
     expect(calls).toHaveLength(0);
@@ -257,7 +260,7 @@ test("revoked pairing stops upload and only permits cleanup after pairing again"
 });
 
 test("historical morning edits survive retry without changing future mornings or matching", async () => {
-  const { db, options, run, read, notes, calls, sync } = await fixture();
+  const { db, options, run, notes, calls, sync } = await fixture();
   try {
     notes.clear();
     for (const day of ["2026-12-18", "2026-12-19"]) {

@@ -1,3 +1,4 @@
+import { jsonPostError } from "./jsonPostError";
 import { z } from "zod";
 import {
   metrics,
@@ -112,9 +113,8 @@ export async function recall(
       headers: { "Cache-Control": "no-store" },
     });
   if (!current()) return reply(401);
-  if (request.method !== "POST") return reply(405);
-  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
-    return reply(415);
+  const status = jsonPostError(request);
+  if (status) return reply(status);
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return reply(400);
   const d = parsed.data;
@@ -143,17 +143,15 @@ export async function recall(
       )
         return reply(409);
       if (!current()) return reply(401);
-      const { points } = z
-        .object({ points: z.array(scored).max(5) })
-        .parse(
-          await provider.cloud("POST", path + "/query", {
-            query,
-            filter: { must: [{ has_id: [...allowed.keys()] }] },
-            limit: 5,
-            with_payload: ["revision"],
-            with_vector: false,
-          }),
-        );
+      const { points } = z.object({ points: z.array(scored).max(5) }).parse(
+        await provider.cloud("POST", path + "/query", {
+          query,
+          filter: { must: [{ has_id: [...allowed.keys()] }] },
+          limit: 5,
+          with_payload: ["revision"],
+          with_vector: false,
+        }),
+      );
       const candidates = points.flatMap((p) => {
         const c = allowed.get(p.id);
         if (!c || p.payload.revision !== c.revision) return [];

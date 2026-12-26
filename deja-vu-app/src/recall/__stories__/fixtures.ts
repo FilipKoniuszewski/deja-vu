@@ -32,8 +32,7 @@ const history = mornings.map(({ date, hrv, partial, count }, i) => ({
   resting: 50 + ((i * 3) % 5),
 }));
 
-export const search = compareMornings(mornings.at(-1)!, mornings)!;
-export const matches = search.matches;
+export const matches = compareMornings(mornings.at(-1)!, mornings)!.matches;
 
 const base: Scores = { energy: 3, motivation: 4, soreness: 2, rested: 3 };
 export const scores = new Map<number, Scores>([[reference, base]]);

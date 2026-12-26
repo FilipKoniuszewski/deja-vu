@@ -199,4 +199,3 @@ export function assembleReportContext(input: Evidence) {
     localDates: new Map([...sources].map(([date, id]) => [id, date])),
   };
 }
-export type ReportContextV1 = ReturnType<typeof reportContext>["context"];

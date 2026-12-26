@@ -9,7 +9,7 @@ import type { ReportContextV2 } from "../recall/reportContextV2";
 import { readMemory, type MemoryCheck } from "../sync/memoryCheck";
 
 export type Vote = "Useful" | "Not useful" | "Dismiss";
-export type Version = {
+type Version = {
   id: string;
   day: string;
   text: string;

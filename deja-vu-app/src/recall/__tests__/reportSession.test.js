@@ -651,7 +651,7 @@ test("limited responses cannot contain historical claims, mixed formats or an em
 test("local search is opt-in, runs after validation and never expands the POST body", async () => {
   const { run, vault, calls, config } = await setup();
   let hits = 0;
-  const local = async (raw, draft) => {
+  const local = async (_raw, draft) => {
     hits++;
     return { text: draft.text + " LOCAL_ONLY" };
   };
@@ -767,7 +767,7 @@ test("replacing a report cancels its pending comparison and saves only the new v
   const started = Promise.withResolvers();
   const first = run({
     mode: "manual",
-    recorded: (draft, limited, signal) => {
+    recorded: (_draft, _limited, signal) => {
       started.resolve(signal);
       return new Promise((resolve) =>
         signal.addEventListener("abort", () => resolve({ text: "Stale" })),
@@ -799,7 +799,7 @@ test("local comparison diagnostics stay with the saved version and discard unfin
   });
   await run({
     mode: "manual",
-    recorded: async (draft, limited, signal, explain) => {
+    recorded: async (draft, _limited, _signal, explain) => {
       explain("pairs", 0);
       return draft;
     },
@@ -807,7 +807,7 @@ test("local comparison diagnostics stay with the saved version and discard unfin
   expect(saved[0].audit.training.checks).toEqual([{ code: "pairs", count: 0 }]);
   await run({
     mode: "manual",
-    recorded: async (draft, limited, signal, explain) => {
+    recorded: async (_draft, _limited, _signal, explain) => {
       explain("duration");
       throw Error("private");
     },

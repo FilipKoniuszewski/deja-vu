@@ -1,3 +1,4 @@
+import { jsonPostError } from "./jsonPostError";
 import { requestSchema } from "./context";
 import { generate, type Provider } from "./generate";
 import type { PrivateStore } from "./store";
@@ -15,9 +16,8 @@ export async function report(
   provider: Provider,
   token: string,
 ) {
-  if (request.method !== "POST") return fallback(405);
-  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
-    return fallback(415);
+  const status = jsonPostError(request);
+  if (status) return fallback(status);
   const body = await request.json().catch(() => null);
   if (!body) return fallback(400);
   try {
@@ -65,7 +65,7 @@ export async function report(
         similarMornings: context.similarMornings,
         writer: result.writer,
         ...result.kept,
-        ...(result.trace && {trace: result.trace}),
+        ...(result.trace && { trace: result.trace }),
         ...(result.search && { search: result.search }),
         ...(result.limited && { limited: true }),
         // A single eligible day needs no model selection. Resolve its date only on the phone.

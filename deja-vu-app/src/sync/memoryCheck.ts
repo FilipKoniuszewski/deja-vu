@@ -6,7 +6,7 @@ const skipped = [
   "no candidates",
   "failed",
 ] as const;
-export type Verdict = (typeof verdicts)[number];
+type Verdict = (typeof verdicts)[number];
 /** One earlier note the search returned, in search order. */
 export type CheckedNote = {
   day: string;
@@ -22,8 +22,7 @@ export type MemoryCheck =
   | { outcome: (typeof skipped)[number] }
   | { outcome: "verified"; candidates: CheckedNote[] };
 
-const isVerdict = (v: unknown): v is Verdict =>
-  verdicts.includes(v as Verdict);
+const isVerdict = (v: unknown): v is Verdict => verdicts.includes(v as Verdict);
 const reason = (v: unknown) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, 240) : undefined;
 const day = (v: unknown): v is string =>

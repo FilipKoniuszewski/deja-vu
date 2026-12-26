@@ -580,10 +580,12 @@ test("paired difficulty survives a small HR gap and missing HR without implying 
   expect(report.text).toContain("3 of 4 felt harder than expected");
   expect(report.text).toContain("all 4 felt as expected or easier");
   expect(report.text).not.toContain("bpm");
-  expect(report.sources.Training.map((g) => [g.metric, g.days.length])).toEqual([
-    ["ratedMatch", 4],
-    ["ratedOther", 4],
-  ]);
+  expect(report.sources.Training.map((g) => [g.metric, g.days.length])).toEqual(
+    [
+      ["ratedMatch", 4],
+      ["ratedOther", 4],
+    ],
+  );
   for (const w of records) w.hr = null;
   expect(await show()).toEqual(report);
   records[0].watts = 300;
@@ -605,7 +607,10 @@ test("paired difficulty needs both ratings on at least half the comparable pairs
     records.push(w);
     snapshot.entry.summaries.set(day(offset), [w]);
     if (offset % 2 === 1)
-      snapshot.result.matches = [...snapshot.result.matches, { date: day(offset) }];
+      snapshot.result.matches = [
+        ...snapshot.result.matches,
+        { date: day(offset) },
+      ];
     if (offset === 14)
       expect((await show()).text).toContain("3 of 3 felt harder than expected");
   }

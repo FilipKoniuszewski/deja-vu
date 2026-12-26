@@ -14,13 +14,18 @@ const config = z.object({
   }),
 });
 
-export async function prepareMorningIndex(request: ReturnType<typeof cloudClient>) {
+export async function prepareMorningIndex(
+  request: ReturnType<typeof cloudClient>,
+) {
   const { collection, size, distance } = morningIndex;
   const state = exists.safeParse(await request("GET", collection + "/exists"));
   if (!state.success) throw Error("Cannot determine morning collection state");
   if (!state.data.exists) {
-    const created = await request("PUT", collection, { vectors: { size, distance } });
-    if (created !== true) throw Error("Morning collection creation unconfirmed");
+    const created = await request("PUT", collection, {
+      vectors: { size, distance },
+    });
+    if (created !== true)
+      throw Error("Morning collection creation unconfirmed");
   }
   if (!config.safeParse(await request("GET", collection)).success)
     throw Error("Unexpected morning collection configuration");
@@ -29,11 +34,18 @@ export async function prepareMorningIndex(request: ReturnType<typeof cloudClient
 
 if (import.meta.main) {
   try {
-    const request = cloudClient(process.env.QDRANT_URL, process.env.QDRANT_API_KEY);
+    const request = cloudClient(
+      process.env.QDRANT_URL,
+      process.env.QDRANT_API_KEY,
+    );
     const status = await prepareMorningIndex(request);
-    console.log(`${morningIndex.collection} ${status} for ${morningIndex.model}`);
+    console.log(
+      `${morningIndex.collection} ${status} for ${morningIndex.model}`,
+    );
   } catch (error) {
-    console.error(error instanceof Error ? error.message : "Qdrant setup failed");
+    console.error(
+      error instanceof Error ? error.message : "Qdrant setup failed",
+    );
     process.exitCode = 1;
   }
 }

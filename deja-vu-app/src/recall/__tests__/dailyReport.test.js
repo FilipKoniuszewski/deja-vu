@@ -72,7 +72,7 @@ test("Daily and details reuse one snapshot, ratings invalidate ranking and refre
   expect(workouts).toHaveBeenCalledTimes(2);
 });
 test("cancellation cannot populate the next view's cache", async () => {
-  const { run, controller, day, find, workouts } = sample();
+  const { run, controller, day, find } = sample();
   const old = run();
   controller.abort();
   await expect(old).rejects.toThrow("cancelled");
@@ -157,7 +157,7 @@ async function trainingSample() {
           difficulty: id === "a" ? "As expected" : "Harder than expected",
         },
   );
-  const score = mock(async (dates, ids) =>
+  const score = mock(async (_dates, ids) =>
     [...ids].map((id) => {
       const start = date(id === "c" ? 2 : 0) + 3600000;
       return { id, start, end: start + 1000, mean: 4 };
@@ -264,10 +264,14 @@ test("one unreadable workout preserves the other ratings and retries on revisit"
   entry.summaries.get(date(0)).unshift({ id: "locked" });
   read.mockRejectedValueOnce(new Error("locked"));
   await load();
-  expect(text().training).toContain("2 of the 3 rated workouts with a high average HR zone");
+  expect(text().training).toContain(
+    "2 of the 3 rated workouts with a high average HR zone",
+  );
   expect(text().training).not.toContain("satisfied");
   await load();
-  expect(text().training).toContain("3 of the 4 rated workouts with a high average HR zone");
+  expect(text().training).toContain(
+    "3 of the 4 rated workouts with a high average HR zone",
+  );
   expect(text().training).toEndWith("You were satisfied with all 3.");
 });
 

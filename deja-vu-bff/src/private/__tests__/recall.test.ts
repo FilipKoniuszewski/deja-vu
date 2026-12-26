@@ -42,7 +42,11 @@ test("query by scoped point ID filters stale and foreign hits and charges only t
             expect(body.query).toBe(hit(current).id);
             expect(body.filter.must[0].has_id).toEqual([hit(a).id, hit(b).id]);
             return {
-              points: [hit({ ...b, revision: 2 }, 0.7), hit(row()), hit(a, 0.6)],
+              points: [
+                hit({ ...b, revision: 2 }, 0.7),
+                hit(row()),
+                hit(a, 0.6),
+              ],
             };
           },
           send: async (_, init) => {
@@ -50,9 +54,10 @@ test("query by scoped point ID filters stale and foreign hits and charges only t
             expect(body.store).toBe(false);
             expect(body.input).not.toContain(scope);
             expect(body.instructions).toContain("without quoting the notes");
-            expect(
-              body.text.format.schema.properties.A.required,
-            ).toEqual(["verdict", "reason"]);
+            expect(body.text.format.schema.properties.A.required).toEqual([
+              "verdict",
+              "reason",
+            ]);
             return Response.json({
               status: "completed",
               model: verifier,
@@ -64,7 +69,10 @@ test("query by scoped point ID filters stale and foreign hits and charges only t
                     {
                       type: "output_text",
                       text: JSON.stringify({
-                        A: { verdict: "match", reason: " Both describe\n poor sleep. " },
+                        A: {
+                          verdict: "match",
+                          reason: " Both describe\n poor sleep. ",
+                        },
                       }),
                     },
                   ],

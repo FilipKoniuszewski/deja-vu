@@ -20,10 +20,21 @@ if (command === "serve" || command === "railway") {
     process.env;
   function transport() {
     if (command === "railway") {
-      const { RAILWAY_PUBLIC_DOMAIN, RAILWAY_VOLUME_MOUNT_PATH, PORT } = process.env;
-      if (!RAILWAY_PUBLIC_DOMAIN || RAILWAY_VOLUME_MOUNT_PATH !== directory || !PORT)
-        throw Error("Railway requires a public domain, port and mounted database");
-      return { railwayDomain: RAILWAY_PUBLIC_DOMAIN, hostname: "0.0.0.0", port: Number(PORT) };
+      const { RAILWAY_PUBLIC_DOMAIN, RAILWAY_VOLUME_MOUNT_PATH, PORT } =
+        process.env;
+      if (
+        !RAILWAY_PUBLIC_DOMAIN ||
+        RAILWAY_VOLUME_MOUNT_PATH !== directory ||
+        !PORT
+      )
+        throw Error(
+          "Railway requires a public domain, port and mounted database",
+        );
+      return {
+        railwayDomain: RAILWAY_PUBLIC_DOMAIN,
+        hostname: "0.0.0.0",
+        port: Number(PORT),
+      };
     }
     if (!TLS_CERT_FILE || !TLS_KEY_FILE)
       throw new Error("Set TLS_CERT_FILE and TLS_KEY_FILE");

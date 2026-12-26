@@ -1,3 +1,4 @@
+import { jsonPostError } from "./jsonPostError";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { cloudClient } from "../qdrant/cloud";
@@ -70,11 +71,8 @@ export function memoryHandler(store: PrivateStore, provider: MemoryProvider) {
   return async (request: Request, token: string) => {
     const allowed = () => !request.signal.aborted && store.accepts(token);
     if (!allowed()) return 401;
-    if (request.method !== "POST") return 405;
-    if (
-      request.headers.get("content-type")?.split(";")[0] !== "application/json"
-    )
-      return 415;
+    const status = jsonPostError(request);
+    if (status) return status;
     const parsed = batch.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return 400;
     const data = parsed.data;

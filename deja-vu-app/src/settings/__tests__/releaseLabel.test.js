@@ -7,7 +7,11 @@ for (const [mode, label] of [
   ["ota", "Deja Vu · OTA · abcdef0"],
 ]) {
   test(`iOS settings label on ${mode} launch`, () => {
-    const result = Bun.spawnSync([process.execPath, "-e", `
+    const result = Bun.spawnSync(
+      [
+        process.execPath,
+        "-e",
+        `
       import { mock } from "bun:test";
       globalThis.__DEV__ = ${mode === "dev"};
       mock.module("expo-updates", () => {
@@ -15,7 +19,10 @@ for (const [mode, label] of [
         return { isEmbeddedLaunch: ${mode === "embedded"}, updateId: "abcdef0123" };
       });
       console.log(require("./releaseLabel.ios.ts").releaseLabel);
-    `], { cwd: import.meta.dir + "/.." });
+    `,
+      ],
+      { cwd: import.meta.dir + "/.." },
+    );
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString().trim()).toBe(label);
   });

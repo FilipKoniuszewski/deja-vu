@@ -1,64 +1,25 @@
 import { Chevron } from "../Chevron";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 
 import { Skeleton } from "../Skeleton";
-import type { Outcomes, Horizon } from "./outcomes";
+import type { Horizon } from "./outcomes";
 import {
-  readReportMornings,
-  recoverySummary,
   restedText,
-  type Loads,
+  type readReportMornings,
+  type recoverySummary,
 } from "./recovery";
 
-type Props = {
-  matches: readonly { date: number }[];
-  reference: number;
-  report: Outcomes;
-  loads?: Loads;
+type Mornings = Awaited<ReturnType<typeof readReportMornings>>;
+export type Recovery = {
+  scores: Mornings["scores"] | null | undefined;
+  notes: Mornings["notes"] | undefined;
+  summary: ReturnType<typeof recoverySummary> | null;
+  loading: boolean;
+  onRetry: () => void;
 };
 
-export function useRecovery({ matches, reference, report, loads }: Props) {
-  const [attempt, retry] = useState(0);
-  const [result, setResult] = useState<{
-    matches: Props["matches"];
-    reference: number;
-    data: Awaited<ReturnType<typeof readReportMornings>> | null;
-  }>();
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    readReportMornings(matches, reference, signal)
-      .then((data) => {
-        if (!signal.aborted) setResult({ matches, reference, data });
-      })
-      .catch(() => {
-        if (!signal.aborted) setResult({ matches, reference, data: null });
-      });
-    return () => controller.abort();
-  }, [matches, reference, attempt]);
-  const data =
-    result?.matches === matches && result.reference === reference
-      ? result.data
-      : undefined;
-  const scores = data && data.scores;
-  const summary = useMemo(
-    () => (scores ? recoverySummary(report, scores, loads) : null),
-    [report, scores, loads],
-  );
-  return {
-    scores,
-    notes: data?.notes,
-    summary,
-    loading: scores === undefined,
-    onRetry: () => {
-      setResult(undefined);
-      retry((v) => v + 1);
-    },
-  };
-}
-export type Recovery = ReturnType<typeof useRecovery>;
 /** How rested the athlete felt after matched mornings. Leads with a sentence from three pairs and expands to all four ratings. */
 export function RecoveryPanel({
   recovery: { summary, loading, onRetry },

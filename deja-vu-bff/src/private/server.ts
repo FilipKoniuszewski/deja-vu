@@ -1,3 +1,4 @@
+import { jsonPostError } from "./jsonPostError";
 import { recall } from "./recall";
 import { memoryHandler, type MemoryProvider } from "./memory";
 import { report } from "./report";
@@ -46,15 +47,12 @@ export function servePrivate(
           url.host !== options.railwayDomain ||
           request.headers.get("x-forwarded-proto") !== "https" ||
           !request.headers.get("x-railway-request-id")
-        ) return reply(400);
+        )
+          return reply(400);
       } else if (url.protocol !== "https:") return reply(400);
       if (url.pathname === "/v1/pair") {
-        if (request.method !== "POST") return reply(405);
-        if (
-          request.headers.get("content-type")?.split(";")[0] !==
-          "application/json"
-        )
-          return reply(415);
+        const status = jsonPostError(request);
+        if (status) return reply(status);
         const bytes = await request.arrayBuffer();
         if (bytes.byteLength > 1024) return reply(413);
         const body = await new Response(bytes).json().catch(() => null);

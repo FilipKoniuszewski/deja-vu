@@ -12,16 +12,25 @@ test("select the highest ranked accepted memory, including index zero, or abstai
   const verdict = { ...none, D: "match", E: "match" };
   expect(select(indices, JSON.stringify(verdict)).selected).toBe(0);
   expect(() => select(indices, '{"A":"match"}')).toThrow();
-  expect(() => select(indices, JSON.stringify({ ...none, F: "match" }))).toThrow();
-  expect(() => select(indices, JSON.stringify({ ...none, A: "maybe" }))).toThrow();
+  expect(() =>
+    select(indices, JSON.stringify({ ...none, F: "match" })),
+  ).toThrow();
+  expect(() =>
+    select(indices, JSON.stringify({ ...none, A: "maybe" })),
+  ).toThrow();
 });
 
 test("verification uses distinct texts unseen in either embedding trial", () => {
-  const prior = new Set<string>([...original.queries, ...original.pool, ...fresh.queries, ...fresh.pool]);
-  const texts = [...memories, ...trials.map(row => row.query)];
+  const prior = new Set<string>([
+    ...original.queries,
+    ...original.pool,
+    ...fresh.queries,
+    ...fresh.pool,
+  ]);
+  const texts = [...memories, ...trials.map((row) => row.query)];
   expect(new Set(texts).size).toBe(texts.length);
-  expect(texts.some(text => prior.has(text))).toBe(false);
-  expect(trials.filter(row => row.target === null)).toHaveLength(8);
+  expect(texts.some((text) => prior.has(text))).toBe(false);
+  expect(trials.filter((row) => row.target === null)).toHaveLength(8);
 });
 
 test("only IDs and vectors are persisted and unexpected IDs trigger cleanup", async () => {
@@ -29,7 +38,10 @@ test("only IDs and vectors are persisted and unexpected IDs trigger cleanup", as
   const vectors = [...memories, ...trials].map(() => Array(3072).fill(1));
   const run = shortlist(async (method, path, body) => {
     calls.push(method + " " + path);
-    if (method === "POST") return trials.map(() => ({ points: indices.map(id => ({ id: String(id) })) }));
+    if (method === "POST")
+      return trials.map(() => ({
+        points: indices.map((id) => ({ id: String(id) })),
+      }));
     if (path.includes("/points")) {
       const points = (body as { points: object[] }).points;
       expect(points.length).toBe(memories.length);
@@ -45,7 +57,13 @@ test("mini sees only the current note and ordered candidate texts", () => {
   const prompt = miniPrompt(0, indices);
   expect(JSON.parse(prompt.input)).toEqual({
     current: trials[0].query,
-    past: { A: memories[4], B: memories[3], C: memories[10], D: memories[0], E: memories[9] },
+    past: {
+      A: memories[4],
+      B: memories[3],
+      C: memories[10],
+      D: memories[0],
+      E: memories[9],
+    },
   });
   expect(prompt.format.strict).toBe(true);
   expect(prompt.format.schema.required).toEqual(["A", "B", "C", "D", "E"]);
@@ -54,7 +72,10 @@ test("mini sees only the current note and ordered candidate texts", () => {
 test("reject incompatible embedding dimensions before any cloud write", async () => {
   const vectors = [...memories, ...trials].map(() => [1, 0]);
   let called = false;
-  await expect(shortlist(async () => { called = true; }, vectors))
-    .rejects.toThrow("Invalid morning embedding batch");
+  await expect(
+    shortlist(async () => {
+      called = true;
+    }, vectors),
+  ).rejects.toThrow("Invalid morning embedding batch");
   expect(called).toBe(false);
 });

@@ -105,8 +105,9 @@ test("preview and live permissions never cross pairing boundaries", async () => 
 
 test("Railway needs fresh consent and keeps the existing Dev note IDs without reimport", async () => {
   const { tokenKey } = await import("../origin");
-  const { memoryChoice, saveMemoryChoice } =
-    await import("../../sync/permission");
+  const { memoryChoice, saveMemoryChoice } = await import(
+    "../../sync/permission"
+  );
   const { vault } = setup();
   const railway = "https://fictional.up.railway.app";
   const original = {
@@ -130,8 +131,9 @@ test("Railway needs fresh consent and keeps the existing Dev note IDs without re
 
 test("Railway adopts notes indexed through an earlier Mac address and its pending removal", async () => {
   const { tokenKey } = await import("../origin");
-  const { memoryChoice, saveMemoryChoice } =
-    await import("../../sync/permission");
+  const { memoryChoice, saveMemoryChoice } = await import(
+    "../../sync/permission"
+  );
   const { vault } = setup();
   const railway = "https://fictional.up.railway.app";
   const earlier = {
@@ -157,7 +159,10 @@ test("Railway adopts notes indexed through an earlier Mac address and its pendin
   });
 
   const foreign = setup().vault;
-  const elsewhere = { ...earlier, owner: tokenKey("https://other.up.railway.app") };
+  const elsewhere = {
+    ...earlier,
+    owner: tokenKey("https://other.up.railway.app"),
+  };
   await saveMemoryChoice(foreign, elsewhere);
   await expect(saveConsent(railway, foreign, notes, address)).rejects.toThrow();
   expect(await memoryChoice(foreign)).toEqual(elsewhere);

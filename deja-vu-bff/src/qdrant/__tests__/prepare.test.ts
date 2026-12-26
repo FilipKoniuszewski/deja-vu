@@ -9,7 +9,8 @@ test("create once and check dimensions on each run", async () => {
   let writes = 0;
   let reads = 0;
   const request = async (method: string, path: string, body?: unknown) => {
-    if (path === name + "/exists" && method === "GET") return { exists: writes > 0 };
+    if (path === name + "/exists" && method === "GET")
+      return { exists: writes > 0 };
     expect(path).toBe(name);
     if (method === "PUT") {
       writes++;
@@ -28,17 +29,23 @@ test("create once and check dimensions on each run", async () => {
 test("unknown state and incompatible collections never trigger a write", async () => {
   for (const state of [null, { exists: true }]) {
     const methods: string[] = [];
-    await expect(prepareMorningIndex(async (method, path) => {
-      methods.push(method);
-      if (path.endsWith("/exists")) return state;
-      return { config: { params: { vectors: { size: 3072, distance: "Dot" } } } };
-    })).rejects.toThrow();
-    expect(methods.every(method => method === "GET")).toBe(true);
+    await expect(
+      prepareMorningIndex(async (method, path) => {
+        methods.push(method);
+        if (path.endsWith("/exists")) return state;
+        return {
+          config: { params: { vectors: { size: 3072, distance: "Dot" } } },
+        };
+      }),
+    ).rejects.toThrow();
+    expect(methods.every((method) => method === "GET")).toBe(true);
   }
 });
 
 test("only known Railway environments can select a note collection", () => {
-  expect(morningCollection("development", true)).toBe("deja_vu_morning_notes_dev_v1");
+  expect(morningCollection("development", true)).toBe(
+    "deja_vu_morning_notes_dev_v1",
+  );
   expect(morningCollection("production", true)).toBe(name);
   expect(morningCollection(undefined, false)).toBe(name);
   expect(() => morningCollection(undefined, true)).toThrow();

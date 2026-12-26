@@ -1,11 +1,10 @@
-// The same per-morning budget applies in a live report and in local replay.
-export const comparisonLimitMs = 3000;
 export type ComparisonStatus = "completed" | "deadline" | "failed";
 
+// The same per-morning budget applies in a live report and in local replay.
 export async function localComparison<T>(
   parent: AbortSignal,
   run: (signal: AbortSignal) => Promise<T>,
-  limitMs = comparisonLimitMs,
+  limitMs = 3000,
 ) {
   if (parent.aborted) return { status: "cancelled" } as const;
   const expires = performance.now() + limitMs;

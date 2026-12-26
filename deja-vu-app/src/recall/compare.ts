@@ -54,7 +54,7 @@ function profiles(reference: Morning, history: Morning[], context: Context) {
         date,
         hrv: day?.count ? day.hrv : null,
         partial: day?.partial ?? false,
-        minutes: day?.partial ? null : day?.minutes ?? null,
+        minutes: day?.partial ? null : (day?.minutes ?? null),
         resting: context.rates?.get(date) ?? null,
       };
     },
@@ -213,7 +213,10 @@ function score(a: Profile, b: Profile) {
     weights,
     personalized,
     parts: { physiology, sleep, training, checkIn },
-    restingDelta:a.morningRate!==null && b.morningRate!==null ? b.morningRate-a.morningRate : null,
+    restingDelta:
+      a.morningRate !== null && b.morningRate !== null
+        ? b.morningRate - a.morningRate
+        : null,
     sleepingDelta:
       a.sleeping !== null && b.sleeping !== null
         ? b.sleeping - a.sleeping
