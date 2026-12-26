@@ -16,6 +16,7 @@ Delegate autonomously when relevant. Use fictional examples and omit personal re
 
 ## Always
 
+- Prefer Dev for unreleased changes. The owner authorizes local, read-only checks on the paired iPhone’s Stable app when real check-ins are needed. Keep records on the device. This permission does not include deployments, edits or new data transfers.
 - Preserve unrelated work. Keep secrets, local environments, screenshots and personal records out of Git. Inspect only screenshots the owner identifies. Use sealed Railway Variables for production keys and ignored `deja-vu-bff/.env` for Dev ([ADR 0022](doc/adr/0022-railway-production-backend.md)).
 - Require explicit approval for personal data transfers, expanded scope and paid trials, including fictional trials. Reuse existing approvals within scope. Follow [report privacy](doc/adr/0019-private-ai-reports.md) and [AI consent](doc/adr/0021-morning-note-embeddings.md). Approved reports may include aggregate HRV and rating changes after 3 and 7 days under existing consent. Keep paired dates local.
 - Keep Daily compact, accessible and useful offline. Reuse the palette and typography. Preserve local dates and distinguish missing values from zero. Count days, workouts and paired readings separately. Exclude later outcomes from matching. Avoid causal claims, predictions and training advice.

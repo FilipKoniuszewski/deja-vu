@@ -28,6 +28,8 @@ On the first explicit v2 answer, preserve any saved legacy response inside the r
 
 Only saved v2 responses count toward the [workout observation](0009-report-observations.md#shared-workout-observation). Refresh feedback-dependent summaries after edits. Keep feedback and notes out of morning ranking.
 
+For [paired difficulty](../product/morning-report.md#paired-evidence-and-personal-comparisons), freeze workout pairs before reading feedback. Both v2 answers must fall between session completion and the start of the reference day, including edits. A comparison without a heart rate claim uses all pairs with similar output as its coverage denominator. This keeps missing HR from excluding otherwise comparable ratings.
+
 ## Consequences
 
 ### Easier

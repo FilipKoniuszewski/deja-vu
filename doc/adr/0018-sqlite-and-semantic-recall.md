@@ -26,6 +26,8 @@ Use [SQLCipher on iPhone](../../deja-vu-app/src/history/device.ts) with a random
 
 Schema 3 adds nullable `sourceDays` to each report version. The phone keeps supporting dates grouped by metric and horizon. Repeated training dates preserve distinct sessions. Restore the newest saved version for the local day. Older reports without a date index remain readable. A link opens the current record for that date, which can change after the report was saved.
 
+Keep local comparison outcomes in the optional per-version audit alongside source dates. Distinguish completion, timeout and failure. Leave missing outcomes unknown for older reports. Compute [coverage](../guide.md#local-report-history) on device from the newest AI report per day. Count an additional Recovery source date only when both sections have dated evidence. Keep these diagnostics separate from the athlete’s usefulness vote.
+
 ### Identity and revisions
 
 Use the random request UUID of a successful report as its immutable local version ID. Replaying a response cannot create a second version. Regeneration gets a new ID even when the words match. Group versions by the original local reference day. Link each vote and evidence snapshot to exactly one version. Delete linked records with their version.

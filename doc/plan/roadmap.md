@@ -8,11 +8,17 @@ Make the most useful historical observation easy to read on Daily. Keep workout 
 
 Use the [fictional target report](../product/morning-report.md) to review what each section adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
 
-## v8 progress · 25 December 2026
+## v8 milestone review
+
+26 December 2026 · Implementation complete. Stable release pending.
+
+- 471 app tests and 103 backend tests passed with both typechecks, Storybook and offline iOS export. At 320 px, fictional stories covered load gaps, calendar dates, morning ratings, replay and report history.
+- In one fictional replay, all 30 mornings matched, 28 showed a training observation and 17 of those repeated a topic within five days. No checks failed or timed out. No paired difficulty contrast appeared in this fixture. Separate tests verified the low and missing HR cases.
+- XCUITest on the Dev iPhone opened the previous full week and duplicate diagnostics and completed replay. Personal values, a live note and paired difficulty in a real report remain unverified.
 
 The [current report flow](../product/mvp-diagram.md#current-daily-reports) separates selected statistics from generated prose. The phone compares recorded sessions, preserves the distinct days behind each sample, and can link a rated memory to a following check-in. Similar weeks add measured zone coverage, sport totals, consecutive training days and separately paired resting HR. See [evidence rules](../product/morning-report.md#current-evidence-rules).
 
-Keep v8 open for [device checks](../product/iphone-checks.md#training-comparisons), especially sparse data, latency and large text. The next evaluation should measure how often a useful comparison survives the local time limit and whether a second section adds independent information.
+Use [local replay](../product/mvp-diagram.md#local-comparison-coverage) to check which comparisons fit the three-second budget. Use [saved reports](../guide.md#local-report-history) to check how often Recovery adds a source date beyond Training. Review examples with the athlete before inferring usefulness. [Device checks](../product/iphone-checks.md#training-comparisons) remain open for sparse data, latency and large text.
 
 ## v7 milestone review
 
@@ -47,6 +53,11 @@ This table is the agreed sequence for Deja Vu. Keep the version numbers and scop
 | **v7.0–7.2** | Verified sections, local candidates and one dated experience | Generated on iPhone |
 | **v7.3–7.5** | Linked dates, longer follow-ups and automatic ranking | [Offline checks passed](#v7-milestone-review) · device checks open |
 | **v8.0** | Local training comparisons: similar workouts and similar calendar weeks | Implemented · [flow](../product/mvp-diagram.md#v8--training-comparisons) · device checks open |
+| **v8.1** | Distinct load windows, closest workouts and possible duplicate groups | Dev week and coverage screens verified |
+| **v8.2** | [Paired difficulty](../product/morning-report.md#paired-evidence-and-personal-comparisons) with sparse or similar HR | Fictional tests passed |
+| **v8.3** | All four morning ratings around earlier workouts | Verified in Storybook |
+| **v8.4** | Local replay and saved report diagnostics | Dev replay and fictional history verified |
+| **v8.5** | Milestone review and handoff | [Complete](#v8-milestone-review) |
 
 ### v6.0 · Private reports
 

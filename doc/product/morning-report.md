@@ -39,7 +39,10 @@ This illustrates the tone and hierarchy. The date, numbers and narrative are inv
 
 ### Paired evidence and personal comparisons
 
-For equally close durations prefer a comparable preceding sport on the same day. Freeze pairs before reading average HR or ratings. A joint observation needs at least three pairs with ratings on both sides, covering at least half the HR pairs. Check that the HR contrast stays at least 3 bpm in the same direction. Both ratings must be saved after the workout and last edited before the reference date. Each source group lists only the retained dates. Equal rating proportions can still answer a direct question.
+For equally close durations prefer a comparable preceding sport on the same day. Freeze pairs before reading average HR or ratings. Both [difficulty ratings](../adr/0013-workout-feedback.md#report-eligibility) must be saved at or after workout completion and last edited before the reference date. Compare “harder than expected” counts only when they differ and at least three pairs have both ratings. Each source group lists only the retained dates. Equal proportions can still answer a direct question.
+
+- With a qualifying HR contrast, require ratings on at least half the HR pairs. The rated subset must preserve the direction and at least 3 bpm of difference.
+- With fewer than three HR pairs or a smaller HR difference, require ratings on at least half of **all** pairs within 5% on average watts or pace. Omit HR from the observation.
 
 After two consecutive recorded workout days, a local Recovery fallback can compare the next morning’s energy rating with the previous morning’s rating. It uses disjoint three-day windows and requires at least three comparisons in each group. A day without a recorded workout cannot confirm rest. This observation is descriptive and has no causal interpretation.
 

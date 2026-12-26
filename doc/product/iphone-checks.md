@@ -31,11 +31,15 @@ Use an [iPhone development build](../guide.md#read-apple-health-data-on-an-iphon
 ## Training comparisons
 
 - Open a workout and inspect earlier sessions. Verify average pace or watts, unknown settings and conflicting settings. Confirm daily resting HR is separate from overnight HRV. A missing pair must leave no invented zero.
-- Open Load · 7 days. Compare the previous Monday–Sunday with the dates shown. Check the full count versus the five displayed results. Verify consecutive days, load by sport and Z4–5 as a share of recorded time. For a partial week verify the scored count, no weekly points total and a zone share based only on measured time in scored sessions. Look for clipping with large text.
+- Expand the closest workout matches. Verify each available check-in against that morning’s energy, soreness, motivation and rested scores. Check missing mornings and large text.
+- Open Load · 7 days midweek. Check rolling points separately from the Monday–Sunday dates on the link. Check the full count versus the five displayed results. Verify consecutive days, load by sport and Z4–5 as a share of recorded time. For a partial week verify the scored count, no weekly points total and a zone share based only on measured time in scored sessions. Look for clipping with large text.
 - Check each following-week change against its own weekday pairs. Try sparse readings, a blank following week and a week spanning a daylight saving transition.
+- Open Report coverage. Check that possible duplicate groups leave workout counts unchanged. Replay 30 mornings and check paired difficulty coverage, timeouts and errors separately.
 - Compare a report generated with a plan against the logged activity and the actual rating. Verify source dates, recovery horizon and next-day check-in. Inspect the local diagnostics for repeats, incomplete measurements and timeouts.
 
 ## Report history
+
+In Recent reports check the newest AI version per day. Verify an older version without timing data stays unknown. Compare the Training and Recovery source dates manually, including overlap and missing groups.
 
 Use a development build with SQLCipher. Test deletion on disposable fictional records. Personal generation requires explicit approval.
 

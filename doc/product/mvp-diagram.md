@@ -631,13 +631,16 @@ flowchart TD
     Choice -->|Explicit load and HRV question| Response["Use the requested day 3 or 7 and check paired readings locally"]
     Response --> Enrich
     Sessions["Workout summaries, paired outputs and eligible feedback"] --> Choice
-    Choice --> Joint["Compare HR and ratings on the same eligible workout pairs"]
+    Choice --> Joint["Compare difficulty at similar output. Include HR only for a qualifying contrast on the same pairs"]
     Choice --> Sequence["Compare changes in energy across disjoint sequences"]
     Joint --> Enrich
     Sequence --> Enrich
     Choice --> Enrich["Append eligible outcomes only after selecting the memory"]
     Enrich --> Display["Daily and encrypted local report history"]
-    Split -->|Local enrichment times out| Display
+    Split -->|Local enrichment times out or fails| Display
+    Display --> Audit["Read the latest AI report for each of up to 14 dates"]
+    Audit --> Timing["Count recorded local completions, timeouts and errors"]
+    Audit --> Extra["When both sections have sources, count reports where Recovery adds a date beyond Training"]
   end
   Verify -->|Rejected update| Fallback["Keep available saved report or local summary"]
 ```
@@ -651,7 +654,8 @@ The [local pass](../../deja-vu-app/src/recall/reportSession.ts) has three second
 ```mermaid
 flowchart TD
   Daily[Daily page] --> Index[Read a year of workout metadata once per page]
-  Index --> Week[Last complete Monday–Sunday week]
+  Daily --> Rolling[Load points for the preceding seven days]
+  Index --> Week[Last complete Monday–Sunday week with explicit dates]
   Week --> WeekGate{Every workout finished inside, two or more training days?}
   WeekGate -->|No| LoadRow[Load row with the 4-week average]
   WeekGate -->|Yes| Earlier[Compare with 50 earlier weeks]
@@ -676,7 +680,7 @@ flowchart TD
   Rank --> Expanded[On expansion only, read linked HR and cycling power samples]
   Expanded --> Distribution[HR by thirds, recorded Z4–5 share and power sample spread]
   Rank --> Sheet[Workout sheet: HR trail among the shown matches]
-  Sheet --> Context[After opening, read feedback, HRV, daily resting HR and energy recorded before the selected day]
+  Sheet --> Context[Read feedback, HRV, daily resting HR and four morning ratings before the selected date]
 ```
 
 Ranking uses only the workouts themselves. Average HR, check-ins and later mornings appear after selection and never change the order. An empty following week is unknown, not rest. [Matching](../../deja-vu-app/src/training/match.ts) and [context](../../deja-vu-app/src/training/readTraining.ts) are covered by [tests](../../deja-vu-app/src/training/__tests__/match.test.js) with fictional workouts.
@@ -690,8 +694,10 @@ flowchart TD
   Health --> Day[Replay each prior local date from oldest to newest]
   Day --> Earlier[Match on earlier sleep and HRV only]
   Earlier --> Pool[Keep only workouts completed before that date]
-  Pool --> Compare[Compare earlier sessions and check the preceding five days]
-  Compare --> Totals[Show aggregate coverage, paired HR alternatives, repeated topics and skipped duplicates]
+  Pool --> Compare[Allow three seconds per matched morning for local comparison]
+  Ratings[Eligible workout ratings] --> Compare
+  Compare -->|Completed| Totals[Count observations, paired ratings, HR alternatives, recurring topics and skipped repeats]
+  Compare -->|Incomplete| Miss[Count timeouts and errors separately]
 ```
 
-[Replay](../../deja-vu-app/src/settings/replay.ts) keeps counters in memory. It does not create reports or upload the history. [Fictional tests](../../deja-vu-app/src/settings/__tests__/replay.test.js) cover missing days, local dates across daylight saving, late sessions, cancellation and topic repetition.
+[Replay](../../deja-vu-app/src/settings/replay.ts) keeps counters in memory. It skips morning check-ins, notes and AI. It neither saves reports nor uploads history. [Fictional tests](../../deja-vu-app/src/settings/__tests__/replay.test.js) cover missing days, local dates across daylight saving, late sessions, cancellation and topic repetition.
