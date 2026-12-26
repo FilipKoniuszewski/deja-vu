@@ -11,6 +11,7 @@ import { dailyCard } from "../dailyCard";
 import { StoryStep, StoryText } from "../StoryStep";
 import { Chevron } from "../Chevron";
 import { RecentLoadRow } from "../health/RecentLoadRow";
+import { weeklyLoadText as loadSummary } from "../health/overview";
 import type { DailyLoad } from "../health/recentLoad";
 import { shiftDay } from "../health/dayNavigation";
 import { workoutDuration } from "../health/formatWorkout";
@@ -280,7 +281,7 @@ function WeekStory({ weeks }: { weeks: Weeks }) {
       </View>
       <View>
         <StoryStep
-          label="Last full week"
+          label="Training time · Mon–Sun"
           detail={span(current)}
           color={c.unchanged}
           last={!best}
@@ -365,28 +366,32 @@ export function WeekEntry({
     daily === undefined
   )
     return <RecentLoadRow load={daily === null ? null : daily?.load} />;
-  const week = daily?.load.week;
-  const link = weeks.total
-    ? "Last week · " + weekLabel(weeks.total)
-    : "Explore last week";
+  const { current, total } = weeks;
+  const end = current.days[6].date;
+  const start = new Date(current.start);
+  const first =
+    start.getMonth() === new Date(end).getMonth()
+      ? start.getDate()
+      : short.format(start);
+  const dates = first + "–" + short.format(end);
+  const link = total ? dates + " · " + weekLabel(total) : "Explore " + dates;
   const score = daily?.score ?? "—";
-  const coverage =
-    week?.sessions && week.measured < week.sessions
-      ? `${week.measured} of ${week.sessions} scored`
-      : null;
-  const chart = daily?.chart && (width - 84) / fontScale >= 285;
+  const week = daily?.load.week;
+  const detail = !week?.complete
+    ? loadSummary(daily?.load ?? null).detail
+    : week.estimated
+      ? "Estimated load"
+      : "";
+  const chart = daily?.load.week.sessions && (width - 84) / fontScale >= 285;
   return (
     <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
           "Training load, previous 7 days",
-          score === "—"
-            ? "no score"
-            : (week?.estimated ? "estimated " : "") + score + " points",
-          coverage &&
-            `based on ${week!.measured} of ${week!.sessions} workouts`,
-          link,
+          score === "—" ? "no score" : score + " points",
+          detail,
+          "Last full week, " + link,
         ]
           .filter(Boolean)
           .join(", ")}
@@ -401,21 +406,14 @@ export function WeekEntry({
               {score}
               <Text style={styles.unit}> pts</Text>
             </Text>
-            {!chart && !!coverage && (
-              <Text style={styles.unit}>{coverage}</Text>
-            )}
           </View>
+          {!!detail && <Text style={styles.unit}>{detail}</Text>}
           <View style={styles.inline}>
             <Text style={styles.link}>{link}</Text>
             <Chevron direction="right" color={c.fitness} />
           </View>
         </View>
-        {chart && (
-          <View style={styles.chart}>
-            <LoadBars chart={daily.chart} />
-            {!!coverage && <Text style={styles.coverage}>{coverage}</Text>}
-          </View>
-        )}
+        {!!chart && <LoadBars chart={daily.chart} />}
       </Pressable>
       {open && (
         <Sheet title="Similar weeks" close={() => setOpen(false)}>
@@ -451,14 +449,6 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   unit: { color: c.muted, fontSize: 12, fontWeight: "600" },
-  chart: { alignItems: "flex-end", gap: 4 },
-  coverage: {
-    color: c.muted,
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
-  },
   bars: { width: 84, height: chartHeight, flexDirection: "row", gap: 4 },
   column: { flex: 1, justifyContent: "flex-end", gap: 1 },
   slot: {

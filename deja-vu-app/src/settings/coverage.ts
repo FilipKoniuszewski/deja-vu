@@ -28,6 +28,23 @@ type Reads = {
 
 type Pair = { date: number; scores: Scores };
 
+// Flag exact matches only. Three IDs in one time slot are one suspect group.
+function possibleDuplicateGroups(workouts: WorkoutSummaries) {
+  let groups = 0;
+  for (const day of workouts.values()) {
+    const slots = new Map<string, Set<string>>();
+    for (const { id, activity, start, end } of day) {
+      if (!activity || activity === "Other workout" || !(end > start)) continue;
+      const key = `${activity}:${start}:${end}`;
+      const ids = slots.get(key) ?? new Set<string>();
+      ids.add(id);
+      slots.set(key, ids);
+    }
+    for (const ids of slots.values()) if (ids.size > 1) groups++;
+  }
+  return groups;
+}
+
 function count(rows: Pair[]) {
   const days = new Set(rows.map((row) => row.date)).size;
   return {
@@ -133,6 +150,12 @@ export async function readCoverage(
     );
   return {
     ...summary,
-    training: { total, rated, paired: count(pairs), activities },
+    training: {
+      total,
+      rated,
+      paired: count(pairs),
+      activities,
+      possibleDuplicateGroups: possibleDuplicateGroups(workouts),
+    },
   };
 }

@@ -1,4 +1,4 @@
-import {ReplayCheck} from "./ReplayCheck";
+import { ReplayCheck } from "./ReplayCheck";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -84,6 +84,11 @@ function results({ start, last, saved, notes, eligible, training }: Result) {
         <>
           <View style={s.card}>
             {row("Recorded workouts", training.total)}
+            {row("Possible duplicate groups", training.possibleDuplicateGroups)}
+            <Text style={s.hint}>
+              Each group has separate records for the same sport with identical
+              start and end times. All records still count.
+            </Text>
             {row("Difficulty and satisfaction rated", training.rated)}
             {row("Complete workouts", training.paired.sessions)}
             {row("Distinct days", training.paired.days)}

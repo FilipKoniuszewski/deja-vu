@@ -139,3 +139,33 @@ test("read failures and cancellation cannot produce partial coverage", async () 
     "cancelled",
   );
 });
+
+test("possible duplicates count exact sport and time groups without merging records", async () => {
+  const { reads, run } = fixture();
+  const runAt = (
+    id,
+    activity = "Running",
+    start = time(29, 8),
+    end = time(29, 9),
+  ) => ({ id, activity, start, end });
+  const rows = [
+    runAt("a"),
+    runAt("b"),
+    runAt("c"),
+    runAt("bike", "Cycling"),
+    runAt("bike", "Cycling"),
+    runAt("d", "Running", time(29, 8) + 1),
+    runAt("e", "Running", time(29, 8), time(29, 9) - 1),
+    runAt("f", "Other workout"),
+    runAt("g", "Other workout"),
+    runAt("h", "Swimming", time(29, 9)),
+    runAt("i", "Swimming", time(29, 9)),
+  ];
+  reads.workouts = async () => new Map([[time(29), rows]]);
+  expect((await run()).training).toMatchObject({
+    total: rows.length,
+    possibleDuplicateGroups: 1,
+  });
+  rows.push(runAt("second-bike", "Cycling"));
+  expect((await run()).training.possibleDuplicateGroups).toBe(2);
+});

@@ -400,7 +400,7 @@ export function SimilarSection({
                 ? "Hide " + plural
                 : matches.length === 1
                   ? "See the earlier " + plural
-                  : `See all ${matches.length} ${plural}`}
+                  : `See ${matches.length} closest ${plural}`}
             </Text>
             <Chevron expanded={all} color={c.background} />
           </Pressable>

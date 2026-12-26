@@ -88,7 +88,7 @@ export function RecentLoadRow({
             {null}
           </Skeleton>
         </View>
-      ) : summary.score && summary.detail ? (
+      ) : summary.detail ? (
         <Text style={s.detail}>{summary.detail}</Text>
       ) : null}
     </View>
@@ -105,7 +105,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 4,
     minHeight: 28,
   },
-  heading: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  heading: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: 8,
+  },
   detail: { color: c.muted, fontSize: 13, lineHeight: 18, flexShrink: 1 },
   label: { color: c.muted, fontSize: 13, fontWeight: "600" },
   value: {
