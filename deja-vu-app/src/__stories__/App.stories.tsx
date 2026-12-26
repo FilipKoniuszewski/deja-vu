@@ -95,6 +95,7 @@ export const Trends: Story = {
   },
 };
 
+/** Settings pushes over Daily, a section pushes over Settings and both go back. */
 export const SettingsNavigation: Story = {
   beforeEach: () => resetStore(),
   play: async () => {
@@ -107,7 +108,9 @@ export const SettingsNavigation: Story = {
     await userEvent.click(
       await screen.findByRole("button", { name: "Back to settings" }),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Back to Daily" }),
+    );
     await screen.findByRole("button", { name: "Settings" });
   },
 };

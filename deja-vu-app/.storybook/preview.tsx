@@ -20,12 +20,17 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 // Match the app's dark panels at iPhone width. Reduced motion renders final
-// animation states and a fixed clock keeps "today" stable, so visual
+// animation states and a fixed date keeps "today" stable, so visual
 // snapshots do not change between runs.
 const preview: Preview = {
   tags: ["autodocs"],
   beforeEach() {
     MockDate.set(new Date(2026, 5, 12, 8));
+    // Animated times frames with Date.now, so let it run from the fixed
+    // morning. `new Date()` keeps returning 08:00 on 12 June.
+    const start = Date.now();
+    const real = performance.now();
+    Date.now = () => start + (performance.now() - real);
     return () => MockDate.reset();
   },
   parameters: {

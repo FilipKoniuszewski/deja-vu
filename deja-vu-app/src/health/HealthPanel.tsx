@@ -834,13 +834,23 @@ const DayRow = memo(function DayRow({
     </View>
   );
 });
+export type HealthMode = "Daily" | "Trends";
+/** What the app lays out around Apple Health: header pieces and the panel. */
+export type HealthLayout = {
+  /** The selected Daily day, for Data sources in Settings. */
+  day: Day | undefined;
+  /** Whether Daily and Trends can be shown, once Apple Health has loaded. */
+  ready: boolean;
+  mode: HealthMode;
+  switchMode: (tab: HealthMode) => void;
+  panel: React.ReactNode;
+};
 export function HealthPanel({
   onTabChange,
-  header,
+  children,
 }: {
   onTabChange: () => void;
-  /** Renders the app header; `tabs` is the Daily and Trends switch, or null. */
-  header: (day: Day | undefined, tabs: React.ReactNode) => React.ReactNode;
+  children: (layout: HealthLayout) => React.ReactNode;
 }) {
   const [revision, setRevision] = useState(0);
   const [data, setData] =
@@ -849,7 +859,7 @@ export function HealthPanel({
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
-  const [mode, setMode] = useState<"Daily" | "Trends">("Daily");
+  const [mode, setMode] = useState<HealthMode>("Daily");
   const dailyRow = rows.find((row) => row.date === selected) ?? rows[0];
   const [starting, setStarting] = useState(supported);
   const started = useRef(false);
@@ -857,7 +867,7 @@ export function HealthPanel({
   const today = useToday();
   const latestLoad = useRef<typeof load>(null!);
   const goToday = useCallback(() => void latestLoad.current(), []);
-  function switchMode(tab: "Daily" | "Trends") {
+  function switchMode(tab: HealthMode) {
     if (tab === mode) return;
     onTabChange();
     setMode(tab);
@@ -942,97 +952,60 @@ export function HealthPanel({
       setLoading(false);
     }
   }
-  // The tabs sit in the app header once Apple Health has loaded. Until then the
-  // panel keeps its title, so the first launch still reads as Overview.
-  const tabs =
-    !!data && !!rows.length ? (
-      <View accessibilityRole="tablist" style={s.segment}>
-        {(["Daily", "Trends"] as const).map((tab) => (
-          <Pressable
-            key={tab}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: mode === tab }}
-            hitSlop={{ top: 6, bottom: 6 }}
-            onPress={() => switchMode(tab)}
-            style={[s.segmentItem, mode === tab && s.selectedTab]}
-          >
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={[s.segmentText, mode !== tab && { color: colors.muted }]}
-            >
-              {tab}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-    ) : null;
-  return (
-    <>
-      {header(dailyRow, tabs)}
-      <View style={s.panel}>
-        {!tabs && (
-          <Text accessibilityRole="header" style={s.title}>
-            Overview
-          </Text>
-        )}
-        {data && rows.length ? (
-          <Week
-            mode={mode}
-            history={data.history}
-            revision={revision}
-            busy={loading}
-            onJump={(end, day) => load(end, day)}
-            onToday={goToday}
-            rows={rows}
-            selected={selected}
-            onSelect={setSelected}
+  // The app header shows Daily and Trends once Apple Health has loaded. Until
+  // then the panel keeps its title, so the first launch still reads as Overview.
+  const ready = !!data && !!rows.length;
+  const panel = (
+    <View style={s.panel}>
+      {!ready && (
+        <Text accessibilityRole="header" style={s.title}>
+          Overview
+        </Text>
+      )}
+      {data && rows.length ? (
+        <Week
+          mode={mode}
+          history={data.history}
+          revision={revision}
+          busy={loading}
+          onJump={(end, day) => load(end, day)}
+          onToday={goToday}
+          rows={rows}
+          selected={selected}
+          onSelect={setSelected}
+        />
+      ) : loading ? (
+        <Skeleton loading variant="overview" label="Reading Apple Health">
+          {null}
+        </Skeleton>
+      ) : (
+        <Text style={s.note}>
+          {supported
+            ? "Sleep, heart metrics, workouts and cycling power stay on your iPhone."
+            : "Open the iOS development build on your iPhone to read Apple Health."}
+        </Text>
+      )}
+      {!!message && (
+        <Text accessibilityLiveRegion="polite" style={s.note}>
+          {message}
+        </Text>
+      )}
+      {supported &&
+        (rows.length && loadedAt ? (
+          <RefreshRow
+            label={refreshLabel(loadedAt, today, !!data?.failed.length)}
+            loading={loading}
+            onRefresh={() => load(rows[0].date, selected ?? undefined)}
           />
-        ) : loading ? (
-          <Skeleton loading variant="overview" label="Reading Apple Health">
-            {null}
-          </Skeleton>
         ) : (
-          <Text style={s.note}>
-            {supported
-              ? "Sleep, heart metrics, workouts and cycling power stay on your iPhone."
-              : "Open the iOS development build on your iPhone to read Apple Health."}
-          </Text>
-        )}
-        {!!message && (
-          <Text accessibilityLiveRegion="polite" style={s.note}>
-            {message}
-          </Text>
-        )}
-        {supported &&
-          (rows.length && loadedAt ? (
-            <RefreshRow
-              label={refreshLabel(loadedAt, today, !!data?.failed.length)}
-              loading={loading}
-              onRefresh={() => load(rows[0].date, selected ?? undefined)}
-            />
-          ) : (
-            <ReadHealthButton loading={loading} onPress={() => load()} />
-          ))}
-        {!rows.length && !starting && !loading && <MorningCheckIn />}
-      </View>
-    </>
+          <ReadHealthButton loading={loading} onPress={() => load()} />
+        ))}
+      {!rows.length && !starting && !loading && <MorningCheckIn />}
+    </View>
   );
+  return children({ day: dailyRow, ready, mode, switchMode, panel });
 }
 const s = StyleSheet.create({
-  // The track sits on the page background in the header, so it uses the panel color.
-  segment: {
-    flexDirection: "row",
-    backgroundColor: colors.panel,
-    borderRadius: 10,
-    padding: 2,
-  },
-  segmentItem: {
-    minHeight: 34,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    justifyContent: "center",
-  },
-  segmentText: { color: colors.text, fontWeight: "600", fontSize: 14 },
   dayHead: {
     flexDirection: "row",
     alignItems: "center",
@@ -1078,7 +1051,6 @@ const s = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   storyTraining: { gap: 8 },
-  selectedTab: { backgroundColor: colors.secondaryAction },
   panel: {
     backgroundColor: colors.panel,
     padding: 18,

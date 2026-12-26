@@ -1,10 +1,9 @@
 import { releaseLabel } from "./releaseLabel";
 import { ReportCoverage } from "./ReportCoverage";
 import { ReportHistory } from "../history/ReportHistory";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,10 +14,9 @@ import { colors as c } from "../colors";
 import { Chevron } from "../Chevron";
 import { isRailway } from "../pairing/origin";
 import { MacConnection } from "../pairing/MacConnection";
-import { useReducedMotion } from "../useReducedMotion";
+import { Stack } from "../navigation/Stack";
 import { DataSources, type SourceDay } from "./DataSources";
 
-type Props = { day?: SourceDay; address?: string };
 type Page =
   | "Data sources"
   | "Mac connection"
@@ -32,44 +30,22 @@ const date = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-export function SettingsButton(props: Props) {
-  const [open, setOpen] = useState(false);
-  const reduced = useReducedMotion();
-  const close = () => setOpen(false);
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Settings"
-        style={({ pressed }) => [s.gear, pressed && s.pressed]}
-        onPress={() => setOpen(true)}
-      >
-        <Image
-          accessible={false}
-          style={{ width: 26, height: 26 }}
-          source={require("../../assets/icons/settings.png")}
-        />
-      </Pressable>
-      {open && (
-        <Modal
-          visible
-          presentationStyle="pageSheet"
-          animationType={reduced ? "none" : "slide"}
-          onRequestClose={close}
-          allowSwipeDismissal
-        >
-          <Settings {...props} close={close} />
-        </Modal>
-      )}
-    </>
-  );
-}
-
+/**
+ * Settings pushed over Daily or Trends. Sections push over Settings in turn,
+ * and each screen goes back from its top-left button or the left edge.
+ */
 export function Settings({
   day,
   address,
+  back,
   close,
-}: Props & { close: () => void }) {
+}: {
+  day?: SourceDay;
+  address?: string;
+  /** The screen below Settings, named on its back button. */
+  back: string;
+  close: () => void;
+}) {
   const [page, setPage] = useState<Page>();
   const stamp = day ? date.format(day.date) : undefined;
   function row(title: Page, subtitle: string) {
@@ -118,91 +94,124 @@ export function Settings({
       </Pressable>
     );
   }
+  const home = (
+    <>
+      <View style={s.group}>
+        <Text style={s.caption}>APPLE HEALTH</Text>
+        {row("Data sources", stamp ?? "Devices and readings")}
+      </View>
+      <View style={s.group}>
+        <Text style={s.caption}>DAILY</Text>
+        {row("Report history", "Local and AI reports")}
+        {row("Report coverage", "Check-ins, ratings and comparisons")}
+      </View>
+      {address && (
+        <View style={s.group}>
+          <Text style={s.caption}>CONNECTIONS</Text>
+          {row(
+            isRailway(address) ? "Railway connection" : "Mac connection",
+            "Pairing and AI privacy",
+          )}
+        </View>
+      )}
+      <Text style={s.release}>{releaseLabel}</Text>
+    </>
+  );
+  function section(page: Page) {
+    return page === "Report coverage" ? (
+      <ReportCoverage />
+    ) : page === "Report history" ? (
+      <ReportHistory />
+    ) : page === "Data sources" ? (
+      <View style={s.group}>
+        {stamp && <Text style={s.caption}>{stamp}</Text>}
+        <DataSources day={day} />
+      </View>
+    ) : (
+      address && <MacConnection key={address} address={address} />
+    );
+  }
+  const toHome = () => setPage(undefined);
+  return (
+    <Stack
+      onBack={toHome}
+      base={
+        <Screen
+          title="Settings"
+          back={{ label: back, hint: "Back to " + back, onPress: close }}
+        >
+          {home}
+        </Screen>
+      }
+      top={
+        page && (
+          <Screen
+            title={page}
+            back={{
+              label: "Settings",
+              hint: "Back to settings",
+              onPress: toHome,
+            }}
+          >
+            {section(page)}
+          </Screen>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * A Settings screen: navigation bar, large title and scrolling content. The
+ * accessibility escape gesture goes back like the back button.
+ */
+function Screen({
+  title,
+  back,
+  children,
+}: {
+  title: string;
+  back: { label: string; hint: string; onPress: () => void };
+  children: ReactNode;
+}) {
   return (
     <View
-      style={s.sheet}
+      style={s.screen}
       accessibilityViewIsModal
-      onAccessibilityEscape={() => (page ? setPage(undefined) : close())}
+      onAccessibilityEscape={back.onPress}
     >
       <View style={s.nav}>
-        {page && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to settings"
-            onPress={() => setPage(undefined)}
-            style={s.back}
-          >
-            <Chevron direction="left" color={c.easier} />
-            <Text style={s.link}>Settings</Text>
-          </Pressable>
-        )}
-        <Pressable accessibilityRole="button" onPress={close} style={s.done}>
-          <Text style={[s.link, { color: c.accentText, fontWeight: "700" }]}>
-            Done
-          </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={back.hint}
+          onPress={back.onPress}
+          style={({ pressed }) => [s.back, pressed && s.pressed]}
+        >
+          <Chevron direction="left" color={c.easier} />
+          <Text style={s.link}>{back.label}</Text>
         </Pressable>
       </View>
       <ScrollView
-        key={page ?? "home"}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.content}
       >
         <Text accessibilityRole="header" style={s.title}>
-          {page ?? "Settings"}
+          {title}
         </Text>
-        {!page ? (
-          <>
-            <View style={s.group}>
-              <Text style={s.caption}>APPLE HEALTH</Text>
-              {row("Data sources", stamp ?? "Devices and readings")}
-            </View>
-            <View style={s.group}>
-              <Text style={s.caption}>DAILY</Text>
-              {row("Report history", "Local and AI reports")}
-              {row("Report coverage", "Check-ins, ratings and comparisons")}
-            </View>
-            {address && (
-              <View style={s.group}>
-                <Text style={s.caption}>CONNECTIONS</Text>
-                {row(
-                  isRailway(address) ? "Railway connection" : "Mac connection",
-                  "Pairing and AI privacy",
-                )}
-              </View>
-            )}
-            <Text style={s.release}>{releaseLabel}</Text>
-          </>
-        ) : page === "Report coverage" ? (
-          <ReportCoverage />
-        ) : page === "Report history" ? (
-          <ReportHistory />
-        ) : page === "Data sources" ? (
-          <View style={s.group}>
-            {stamp && <Text style={s.caption}>{stamp}</Text>}
-            <DataSources day={day} />
-          </View>
-        ) : (
-          address && <MacConnection key={address} address={address} />
-        )}
+        {children}
       </ScrollView>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: c.background },
-  gear: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: -8,
-  },
+  screen: { flex: 1, backgroundColor: c.background },
   pressed: { opacity: 0.65 },
   nav: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 54,
     paddingHorizontal: 20,
     paddingTop: 10,
   },
@@ -212,12 +221,6 @@ const s = StyleSheet.create({
     minHeight: 44,
     marginLeft: -6,
     flexShrink: 1,
-  },
-  done: {
-    marginLeft: "auto",
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: 4,
   },
   link: { fontSize: 17, fontWeight: "600", color: c.easier, flexShrink: 1 },
   content: { paddingHorizontal: 22, paddingTop: 8, paddingBottom: 52, gap: 26 },

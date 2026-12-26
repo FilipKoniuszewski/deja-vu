@@ -15,6 +15,7 @@ const meta = {
   parameters: { page: true },
   args: {
     address,
+    back: "Daily",
     close: () => {},
     day: sourceDay,
   },
