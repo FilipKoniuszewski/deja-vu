@@ -158,6 +158,8 @@ test("possible duplicates count exact sport and time groups without merging reco
     runAt("e", "Running", time(29, 8), time(29, 9) - 1),
     runAt("f", "Other workout"),
     runAt("g", "Other workout"),
+    runAt("j", "Other"),
+    runAt("k", "Other"),
     runAt("h", "Swimming", time(29, 9)),
     runAt("i", "Swimming", time(29, 9)),
   ];

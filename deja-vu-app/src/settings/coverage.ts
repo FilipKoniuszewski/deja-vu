@@ -34,7 +34,9 @@ function possibleDuplicateGroups(workouts: WorkoutSummaries) {
   for (const day of workouts.values()) {
     const slots = new Map<string, Set<string>>();
     for (const { id, activity, start, end } of day) {
-      if (!activity || activity === "Other workout" || !(end > start)) continue;
+      if (!activity || activity === "Other" || activity === "Other workout")
+        continue;
+      if (!(end > start)) continue;
       const key = `${activity}:${start}:${end}`;
       const ids = slots.get(key) ?? new Set<string>();
       ids.add(id);
