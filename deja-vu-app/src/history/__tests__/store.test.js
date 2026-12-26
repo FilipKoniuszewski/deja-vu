@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -80,6 +80,57 @@ test("SQLite retains immutable versions across launches, isolates votes and dele
   }
 });
 
+test("only the first explicit AI rating dates its version and preserves comparison evidence", async () => {
+  const db = new Database(":memory:");
+  try {
+    const history = await openHistory(adapter(db));
+    const context = noteTrialContext("twoSessions", true);
+    const sources = {
+      Training: [
+        { metric: "ratedMatch", days: ["2026-03-12"] },
+        { metric: "ratedOther", days: ["2026-03-13"] },
+      ],
+    };
+    const audit = {
+      training: {
+        reason: "verified",
+        checks: [{ code: "cycling" }, { code: "measured" }],
+      },
+      recovery: { reason: "omitted" },
+      familiar: { reason: "omitted" },
+    };
+    const metadata = db.query("SELECT sourceDays FROM reports WHERE id=?");
+    const read = (id) => JSON.parse(metadata.get(id).sourceDays);
+    await history.save({ ...report, audit, sources }, context);
+    await history.save({ ...report, id: "two", savedAt: 2 }, context);
+    await history.save({ ...report, id: "three", savedAt: 3, audit }, context);
+    expect(read("one")).toEqual({ ...sources, audit });
+
+    const first = +new Date("2026-03-18T08:30:00");
+    setSystemTime(first);
+    expect(await history.rate("one", "Useful")).toBe(true);
+    setSystemTime(first + 1000);
+    expect(await history.rate("two", "Not useful")).toBe(true);
+    expect(await history.rate("three", "Dismiss")).toBe(true);
+    const reopened = await openHistory(adapter(db));
+    expect(await reopened.rate("one", "Not useful")).toBe(false);
+    expect(await reopened.rate("three", "Useful")).toBe(false);
+    expect(read("one")).toEqual({ ...sources, audit, votedAt: first });
+    expect(read("two")).toEqual({ votedAt: first + 1000 });
+    expect(read("three")).toEqual({ audit });
+    expect(await reopened.recent(first)).toContainEqual({
+      text: report.text,
+      topic: "cycling/difficulty",
+    });
+    await reopened.remove("one");
+    expect(metadata.get("one")).toBeNull();
+    expect(read("two")).toEqual({ votedAt: first + 1000 });
+  } finally {
+    setSystemTime();
+    db.close();
+  }
+});
+
 test("upgrade v2 without guessing old sources and keep dates tied to the saved version", async () => {
   const db = new Database(":memory:");
   try {
@@ -145,6 +196,9 @@ test("v4 migration keeps each version's memory check until the report is deleted
       ["one", memory, "Not useful"],
       ["old", undefined, null],
     ]);
+    expect(await reopened.rate("old", "Not useful")).toBe(true);
+    const old = db.query("SELECT sourceDays FROM reports WHERE id='old'").get();
+    expect(JSON.parse(old.sourceDays)).toEqual({ votedAt: expect.any(Number) });
     await reopened.remove("one");
     expect(
       db
@@ -182,6 +236,12 @@ test("v3 migration separates local summaries from AI restore, feedback and delet
     expect((await reopened.latest(report.day)).id).toBe("old");
     expect(await reopened.rate(local.id, "Useful")).toBe(true);
     expect(await reopened.list(true)).toHaveLength(2);
+    expect(await reopened.rate("old", "Useful")).toBe(false);
+    expect(
+      db
+        .query("SELECT count(*) AS n FROM reports WHERE sourceDays IS NOT NULL")
+        .get().n,
+    ).toBe(0);
     expect(
       db.query("SELECT evidence FROM reports WHERE id='local'").get().evidence,
     ).toBeNull();
@@ -325,6 +385,8 @@ test("report trends count the latest AI version per day, ignore votes and recomp
       checked: 1,
       filtered: 1,
       comparison: { completed: 0, deadline: 0, failed: 0 },
+      withTopic: 0,
+      distinctTopics: 0,
       bothSourced: 0,
       additionalDates: 0,
     });

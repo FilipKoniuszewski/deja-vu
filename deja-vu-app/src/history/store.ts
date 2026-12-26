@@ -1,4 +1,4 @@
-import { trainingTopic } from "./reportChecks";
+import { savedTrainingTopic } from "./reportChecks";
 import { reportTrends } from "./reportTrends";
 import { readAudit, type Audit } from "./reportAudit";
 import { localDay } from "../checkin/morning";
@@ -183,17 +183,20 @@ export async function openHistory(db: SQL) {
     async recent(reference: number) {
       const rows = await db.getAllAsync<{
         text: string;
+        day: string;
         sourceDays: string | null;
       }>(
-        "SELECT text,sourceDays FROM reports WHERE source='ai' AND day>=? AND day<? ORDER BY day DESC,savedAt DESC,rowid DESC",
+        "SELECT text,day,sourceDays FROM reports WHERE source='ai' AND day>=? AND day<? ORDER BY day DESC,savedAt DESC,rowid DESC",
         localDay(new Date(shiftDay(reference, -5))),
         localDay(new Date(reference)),
       );
-      return rows.map(({ text, sourceDays }) => {
+      return rows.map(({ text, day, sourceDays }) => {
         const checks = readAudit(sourceDays)?.training.checks;
         return {
           text,
-          topic: checks && trainingTopic(new Set(checks.map((c) => c.code))),
+          topic:
+            checks &&
+            savedTrainingTopic(checks, readSources(sourceDays, day)?.Training),
         };
       });
     },
@@ -242,9 +245,18 @@ export async function openHistory(db: SQL) {
     },
     async rate(id: string, vote: Vote) {
       const result = await db.runAsync(
-        "UPDATE reports SET vote=?, evidence=CASE WHEN ?='Useful' THEN evidence ELSE NULL END WHERE id=? AND vote IS NULL",
+        // Keep the first rating time in the version's optional local metadata.
+        // Old clients can still open this database. Never backfill prior votes.
+        `UPDATE reports SET vote=?1,
+           evidence=CASE WHEN ?1='Useful' THEN evidence ELSE NULL END,
+           sourceDays=CASE
+             WHEN source='local' OR ?1='Dismiss' THEN sourceDays
+             WHEN sourceDays IS NULL OR sourceDays='' THEN json_object('votedAt',?2)
+             WHEN json_valid(sourceDays) THEN json_set(sourceDays,'$.votedAt',?2)
+             ELSE sourceDays END
+         WHERE id=?3 AND vote IS NULL`,
         vote,
-        vote,
+        Date.now(),
         id,
       );
       return result.changes === 1;

@@ -95,7 +95,7 @@ export async function replay(
     if (checks.has("heartSpread")) summary.heartSpread++;
     // A repeated topic is not necessarily a repeated finding. Measure
     // recurrence separately from rejected duplicates.
-    const topic = trainingTopic(checks);
+    const topic = trainingTopic(checks, training);
     if (topic && history.some((r) => r.topic === topic)) summary.recurring++;
     recent.push({ date, text, topic });
   }

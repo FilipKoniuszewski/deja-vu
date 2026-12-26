@@ -64,12 +64,15 @@ export const RecentReports: StoryObj<typeof Preview> = {
       checked: 11,
       filtered: 1,
       comparison: { completed: 8, deadline: 2, failed: 1 },
+      withTopic: 9,
+      distinctTopics: 4,
       bothSourced: 7,
       additionalDates: 4,
     },
   },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getAllByText(/17 Mar 2026/)[0]);
+    await canvas.findByText(/4 topics across 9 reports/);
     await canvas.findByText(/8 of 11 tracked reports.*4 of 7 reports/);
   },
 };

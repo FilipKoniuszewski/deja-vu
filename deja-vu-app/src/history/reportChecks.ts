@@ -1,3 +1,4 @@
+import type { ReportSources } from "../recall/reportSources";
 // Keep the local audit vocabulary closed. No notes, dates or measurements.
 const labels = {
   cycling: "Comparing rides",
@@ -90,16 +91,26 @@ export function checkLine({ code, count }: Check) {
 const sports = ["cycling", "running", "swimming", "strength"] as const;
 export type SportCode = (typeof sports)[number];
 type TrainingTopic =
-  `${SportCode}/${"output" | "spread" | "heartSpread" | "duration" | "sequence" | "summary"}`;
+  `${SportCode}/${"output" | "difficulty" | "spread" | "heartSpread" | "duration" | "sequence" | "summary"}`;
 export type RecentReport = { text: string; topic?: TrainingTopic };
+
+export function savedTrainingTopic(
+  checks: readonly Check[],
+  training: ReportSources["Training"],
+) {
+  return trainingTopic(new Set(checks.map(({ code }) => code)), training);
+}
 
 // A spread can be evaluated even when a different observation wins.
 export function trainingTopic(
   codes: ReadonlySet<Check["code"]>,
+  training?: ReportSources["Training"],
 ): TrainingTopic | undefined {
   const sport = sports.find((k) => codes.has(k));
   if (!sport) return;
   if (codes.has("measured")) {
+    if (training?.some((group) => group.metric === "ratedMatch"))
+      return `${sport}/difficulty`;
     const kind =
       (["heartSpread", "spread"] as const).find((k) => codes.has(k)) ??
       "output";

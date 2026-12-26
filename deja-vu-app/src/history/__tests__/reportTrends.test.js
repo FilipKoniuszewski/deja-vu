@@ -72,3 +72,54 @@ test("late synchronous work cannot beat the delayed deadline timer", async () =>
   );
   expect(result).toEqual({ status: "deadline" });
 });
+
+test("topic diversity counts selected comparisons by sport, independent of wording", () => {
+  const row = (
+    n,
+    codes,
+    metric = "training",
+    text = "Today\n\nTraining\nRide.",
+  ) => ({
+    day: "2026-04-" + n,
+    id: String(n),
+    text,
+    sourceDays: JSON.stringify({
+      Training: [{ metric, days: ["2026-04-01"] }],
+      audit: {
+        training: {
+          reason: "verified",
+          checks: codes.map((code) => ({ code })),
+        },
+        recovery: { reason: "omitted" },
+        familiar: { reason: "omitted" },
+      },
+    }),
+  });
+  const cycling = ["cycling", "measured"];
+  const stats = reportTrends([
+    row(19, cycling),
+    row(18, cycling, "training", "Today\n\nTraining\nDifferent ride."),
+    row(17, cycling, "ratedMatch"),
+    row(16, ["running", "measured"]),
+    row(15, ["cycling", "duration"]),
+    row(14, ["running", "unknown"]),
+    row(13, ["cycling", "spread"]),
+    row(12, cycling, "training", "Today"),
+  ]);
+  expect(stats).toMatchObject({ withTopic: 5, distinctTopics: 4 });
+  expect(trendText(stats)).toContain("4 topics across 5 reports");
+});
+
+test("the same multi-session memory on different dates is still a repeated section", () => {
+  const row = (day, date) => ({
+    id: day,
+    day,
+    text: `Today\n\nSomething familiar\n${date} · One experience\nYou logged cycling that day. You rated 2 cycling sessions (2 as expected).`,
+    sourceDays: null,
+  });
+  const rows = [
+    row("2026-04-18", "Thu, 2 Apr 2026"),
+    row("2026-04-17", "Wed, 1 Apr 2026"),
+  ];
+  expect(reportTrends(rows)).toMatchObject({ memories: 2, repeats: 1 });
+});

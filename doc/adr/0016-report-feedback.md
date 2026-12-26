@@ -31,6 +31,7 @@ Leaving the screen unanswered records no choice. A dismissal applies to that rep
 ### Local record
 
 - **Identity** · Key the response by immutable report version. Reopening or tapping twice cannot duplicate the example. Regeneration produces a separate version.
+- **Rating time (v9)** · Record the time of the first **Useful** or **Not useful** choice on an AI report locally with the vote. An older unanswered version can receive a new rating. Leave existing votes undated and visible. Dismissals remain unrated. No ranking or model uses these choices.
 - **History** · Save the displayed text, local reference day, save time, model and prompt version in [encrypted history](0018-sqlite-and-semantic-recall.md#report-history). The prose may paraphrase a note. Editing or deleting a source leaves historical versions unchanged. Confirm deletion of a version or the whole history separately.
 - **Useful** · Keep a minimal input snapshot while feedback is pending and for useful reports. Include context version, summarized measures, ratings and aggregate observations. Exclude note fields, individual experiences, raw HealthKit records, workout identifiers and local lookup maps. This snapshot cannot reconstruct all input or establish whether a paraphrase was accurate.
 - **Other choices** · Record the choice once on the existing version. Discard its evidence snapshot on a negative vote or dismissal. Deleting a version removes all three together.

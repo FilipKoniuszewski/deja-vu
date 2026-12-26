@@ -3,6 +3,7 @@ import { localDay } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
 import { familiarDay, reportSections } from "../recall/reportSections";
 import { recentObservations } from "../recall/yearHistory";
+import { savedTrainingTopic } from "./reportChecks";
 import { readAudit } from "./reportAudit";
 
 type Row = { id: string; day: string; text: string; sourceDays: string | null };
@@ -13,6 +14,8 @@ export function reportTrends(rows: Row[]) {
   const measured = rows.slice(0, 14);
   if (measured.length < 2) return;
   const comparison = { completed: 0, deadline: 0, failed: 0 };
+  const topics = new Set<string>();
+  let withTopic = 0;
   let bothSourced = 0,
     additionalDates = 0;
   let training = 0,
@@ -36,14 +39,20 @@ export function reportTrends(rows: Row[]) {
     if (workout) training++;
     if (next) recovery++;
     if (memory) memories++;
-    if (workout && next) {
-      const sources = readSources(row.sourceDays, row.day);
-      if (sources?.Training?.length && sources.Recovery?.length) {
-        bothSourced++;
-        const dates = new Set(sources.Training.flatMap((g) => g.days));
-        if (sources.Recovery.some((g) => g.days.some((d) => !dates.has(d))))
-          additionalDates++;
-      }
+    const audit = readAudit(row.sourceDays);
+    const sources = workout && readSources(row.sourceDays, row.day);
+    const checks = audit?.training.checks;
+    const topic =
+      workout && checks && savedTrainingTopic(checks, sources?.Training);
+    if (topic) {
+      withTopic++;
+      topics.add(topic);
+    }
+    if (next && sources?.Training?.length && sources.Recovery?.length) {
+      bothSourced++;
+      const dates = new Set(sources.Training.flatMap((g) => g.days));
+      if (sources.Recovery.some((g) => g.days.some((d) => !dates.has(d))))
+        additionalDates++;
     }
     if (
       (workout && past.training(workout.body)) ||
@@ -51,7 +60,6 @@ export function reportTrends(rows: Row[]) {
       (memory && date !== undefined && past.repeated(date, memory.body))
     )
       repeats++;
-    const audit = readAudit(row.sourceDays);
     if (audit) {
       checked++;
       const status = audit.training.comparison;
@@ -74,6 +82,8 @@ export function reportTrends(rows: Row[]) {
     checked,
     filtered,
     comparison,
+    withTopic,
+    distinctTopics: topics.size,
     bothSourced,
     additionalDates,
   };
@@ -81,23 +91,33 @@ export function reportTrends(rows: Row[]) {
 export function trendText(t: NonNullable<Trends>) {
   const { completed, deadline, failed } = t.comparison;
   const attempts = completed + deadline + failed;
-  const sentences = [
+  const coverage = [
     `Latest AI report on each of ${t.days} days.`,
     `Training appeared on ${t.training}, Recovery on ${t.recovery} and Something familiar on ${t.memories}.`,
+  ];
+  const variety = [
     `${t.repeats} of ${t.days} reports reused a section or memory date from the previous 5 days.`,
   ];
+  if (t.withTopic)
+    variety.push(
+      `Training covered ${t.distinctTopics} ${t.distinctTopics === 1 ? "topic" : "topics"} across ${t.withTopic} ${t.withTopic === 1 ? "report" : "reports"} with a known sport and comparison.`,
+    );
+  const diagnostics = [];
   if (t.checked)
-    sentences.push(
+    diagnostics.push(
       `Verification removed content in ${t.filtered} of ${t.checked} reports with diagnostics.`,
     );
   if (attempts)
-    sentences.push(
+    diagnostics.push(
       `Local comparisons finished in ${completed} of ${attempts} tracked reports.`,
       `3 s limit reached in ${deadline}. Errors in ${failed}.`,
     );
   if (t.bothSourced)
-    sentences.push(
+    diagnostics.push(
       `Recovery included a source date outside Training in ${t.additionalDates} of ${t.bothSourced} reports with dates for both sections.`,
     );
-  return sentences.join(" ");
+  return [coverage, variety, diagnostics]
+    .filter((group) => group.length)
+    .map((group) => group.join(" "))
+    .join("\n\n");
 }
