@@ -141,6 +141,8 @@ export function Stack({
       {mounted && (
         <Animated.View
           accessibilityViewIsModal
+          // A closing screen ignores touches, so a drag cannot reopen it.
+          pointerEvents={open ? "auto" : "none"}
           style={[
             StyleSheet.absoluteFill,
             s.top,
@@ -150,7 +152,7 @@ export function Stack({
           <NestedOpen.Provider value={setNestedOpen}>
             {open ? top : kept.current}
           </NestedOpen.Provider>
-          {!still && !nestedOpen && (
+          {open && !still && !nestedOpen && (
             <View style={s.edge} {...swipe.panHandlers} />
           )}
         </Animated.View>

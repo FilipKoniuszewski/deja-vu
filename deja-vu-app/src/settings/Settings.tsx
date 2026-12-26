@@ -1,8 +1,15 @@
 import { releaseLabel } from "./releaseLabel";
 import { ReportCoverage } from "./ReportCoverage";
 import { ReportHistory } from "../history/ReportHistory";
-import { useState, type ReactNode } from "react";
 import {
+  type ComponentRef,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  AccessibilityInfo,
   Image,
   Pressable,
   ScrollView,
@@ -174,6 +181,12 @@ function Screen({
   back: { label: string; hint: string; onPress: () => void };
   children: ReactNode;
 }) {
+  // A pushed screen moves VoiceOver to its title, as a navigation push does.
+  const heading = useRef<ComponentRef<typeof Text>>(null);
+  useEffect(() => {
+    if (heading.current)
+      AccessibilityInfo.sendAccessibilityEvent?.(heading.current, "focus");
+  }, []);
   return (
     <View
       style={s.screen}
@@ -196,7 +209,7 @@ function Screen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.content}
       >
-        <Text accessibilityRole="header" style={s.title}>
+        <Text ref={heading} accessibilityRole="header" style={s.title}>
           {title}
         </Text>
         {children}

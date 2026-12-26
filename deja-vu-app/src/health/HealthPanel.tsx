@@ -193,6 +193,9 @@ function DateLabel({
   );
 }
 
+// Daily and Trends each mount their own Week while they slide. Loads and the
+// measured width come from HealthPanel, so a switch neither reads HealthKit
+// again nor shows an empty page until layout.
 function Week({
   history,
   revision,
@@ -200,12 +203,19 @@ function Week({
   onToday,
   mode,
   busy,
-  rows,
+  days,
+  loads,
+  width,
+  onWidth,
   selected,
   onSelect,
 }: {
   revision: number;
-  rows: Day[];
+  /** Loaded days, oldest first. */
+  days: Day[];
+  loads: ReturnType<typeof useRecentLoad>;
+  width: number;
+  onWidth: (width: number) => void;
   history: TrendDay[];
   mode: "Daily" | "Trends";
   busy: boolean;
@@ -214,8 +224,6 @@ function Week({
   selected: number | null;
   onSelect: (date: number) => void;
 }) {
-  const days = useMemo(() => [...rows].reverse(), [rows]);
-  const loads = useRecentLoad(days);
   const index = days.findIndex((day) => day.date === selected);
   const current = index < 0 ? days.length - 1 : index;
   const [calendar, setCalendar] = useState<number | null>(null);
@@ -229,11 +237,10 @@ function Week({
   );
 
   const end = days[days.length - 1].date;
-  const [width, setWidth] = useState(0);
   return (
     <View
       style={{ gap: 12 }}
-      onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+      onLayout={({ nativeEvent }) => onWidth(nativeEvent.layout.width)}
     >
       {width > 0 &&
         (mode === "Trends" ? (
@@ -859,6 +866,9 @@ export function HealthPanel({
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
+  const days = useMemo(() => [...rows].reverse(), [rows]);
+  const loads = useRecentLoad(days);
+  const [weekWidth, setWeekWidth] = useState(0);
   const [mode, setMode] = useState<HealthMode>("Daily");
   const dailyRow = rows.find((row) => row.date === selected) ?? rows[0];
   const [starting, setStarting] = useState(supported);
@@ -970,7 +980,10 @@ export function HealthPanel({
           busy={loading}
           onJump={(end, day) => load(end, day)}
           onToday={goToday}
-          rows={rows}
+          days={days}
+          loads={loads}
+          width={weekWidth}
+          onWidth={setWeekWidth}
           selected={selected}
           onSelect={setSelected}
         />

@@ -18,7 +18,14 @@ import {
 import { pinnedOffset } from "./src/navigation/motion";
 import { PageSwap } from "./src/navigation/PageSwap";
 import { Stack } from "./src/navigation/Stack";
-import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   Platform,
@@ -54,7 +61,15 @@ export default function App() {
   const bottom = useRef(0);
   const [minHeight, setMinHeight] = useState(0);
   const [viewport, setViewport] = useState(0);
-  const [shift, setShift] = useState(0);
+  // A new object per switch, so the scroll below runs after every switch.
+  const [swap, setSwap] = useState({ shift: 0 });
+  const pendingScroll = useRef<number>(null);
+  // Scroll once the leaving page holds its place, so it never jumps first.
+  useLayoutEffect(() => {
+    if (pendingScroll.current === null) return;
+    scroller.current?.scrollTo({ y: pendingScroll.current, animated: false });
+    pendingScroll.current = null;
+  }, [swap]);
   const [settings, setSettings] = useState(false);
   const closeSettings = () => setSettings(false);
   function trackPosition({
@@ -90,10 +105,10 @@ export default function App() {
       const from = offset.current;
       const to = pinnedOffset(from, settledOffset);
       if (to !== from) {
-        scroller.current?.scrollTo({ y: to, animated: false });
+        pendingScroll.current = to;
         bottom.current = Math.ceil(to + viewport);
       }
-      setShift(to - from);
+      setSwap({ shift: to - from });
       switchMode(tab);
     }
     return (
@@ -132,7 +147,7 @@ export default function App() {
                 page={mode}
                 order={tabOrder}
                 gap={pagePadding}
-                shift={shift}
+                shift={swap.shift}
               >
                 {panel}
               </PageSwap>

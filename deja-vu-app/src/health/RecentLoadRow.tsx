@@ -21,6 +21,8 @@ export function useRecentLoad(days: readonly { date: number }[]) {
     result: Result;
   }>();
   useEffect(() => {
+    // Nothing to score until Apple Health has loaded.
+    if (!days.length) return;
     const controller = new AbortController();
     const { signal } = controller;
     const start = shiftDay(days[0].date, -lookback);

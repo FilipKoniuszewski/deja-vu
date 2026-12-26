@@ -71,7 +71,8 @@ export function PageSwap({
       useNativeDriver: true,
     });
     animation.start(({ finished }) => {
-      if (finished) setLeaving(null);
+      // A newer switch may already have replaced this leaving page.
+      if (finished) setLeaving((now) => (now === leaving ? null : now));
     });
     return () => animation.stop();
   }, [leaving]);

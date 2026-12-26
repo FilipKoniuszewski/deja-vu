@@ -59,7 +59,8 @@ export function FloatingHeader({
       {/* Equal side columns keep the tabs on the screen's center line,
           although the logo is wider than the gear. */}
       <View pointerEvents="box-none" style={[s.row, { top: inset + top }]}>
-        <View pointerEvents="box-none" style={s.side}>
+        {/* The faded logo must not catch touches meant for the page. */}
+        <View pointerEvents="none" style={s.side}>
           <Animated.Image
             source={require("../../assets/brand/reflection-mark.png")}
             resizeMode="contain"
