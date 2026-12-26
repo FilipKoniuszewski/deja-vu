@@ -2,30 +2,33 @@
 
 ## Everyday work
 
-- Reply in the contributor’s preferred language. Write code, UI, documentation and commits in English. Preserve the language of personal notes.
-- Start with [current state](doc/agent/current-state.md) and `git status`. Read the [context](doc/agent/context.md) and [roadmap](doc/plan/roadmap.md) when the change touches product direction or release scope. Read the relevant code, tests and diff before editing.
-- Use Bun. Run the relevant tests and typecheck in affected packages. For a bug, reproduce the failing case first.
-- Mention material limitations and any required iPhone rebuild. Leave documentation updates, project skill runs, and Storybook story updates and builds for a major milestone unless explicitly requested.
-- Commit and push each completed, tested step to the current upstream. Review the staged diff and outgoing commits, use focused English Conventional Commits and exclude unrelated or unfinished changes.
-- Keep routine work focused. Read relevant sections, summarize long tool output and avoid repeating unchanged checks. Reserve broad audits and full exports for milestones unless needed to diagnose or verify the change.
+- Reply in the contributor’s preferred language. Write code, UI, docs and commits in English. Preserve the language of personal notes.
+- Start with `git status -sb` and the [handoff](doc/agent/current-state.md). Inspect the relevant diff, code and tests. For product or release decisions, read the [context](doc/agent/context.md) and [roadmap](doc/plan/roadmap.md).
+- Reproduce bugs before fixing them. In each affected package (`deja-vu-app`, `deja-vu-bff`), run relevant tests with `TZ=Europe/Warsaw bun test <path>` and `bun run typecheck`. Check both packages for shared contracts or cross-package imports.
+- Keep checks focused. Reserve broad audits and full exports for milestones unless needed for verification. Report limitations and any required iPhone rebuild.
 
 ## Domain subagents
 
-- Launch these subagents autonomously when relevant. Use fictional examples and keep personal records out of delegated prompts.
-- Ask `data-integrity` to check changes to matching, calculations, time windows and the evidence behind comparisons.
-- Ask `endurance-coach` to evaluate sports features and product decisions from an athlete’s and coach’s perspectives. Treat feedback as simulated and keep the app free of training advice.
+Delegate autonomously when relevant. Use fictional examples and omit personal records.
+
+- `data-integrity` checks matching, calculations, time windows and evidence behind comparisons.
+- `endurance-coach` evaluates sports features from athlete and coach perspectives. Treat feedback as simulated.
 
 ## Always
 
-- Preserve unrelated work. Keep secrets, local environments, screenshots and personal records out of Git. Keep production keys in sealed Railway Variables and Dev keys in the ignored `deja-vu-bff/.env` ([ADR 0022](doc/adr/0022-railway-production-backend.md)). Require explicit permission before sending personal data or expanding its scope. Reuse existing approvals without asking again. The approved in-app report scope includes aggregate HRV and rating changes after 3 and 7 days under the existing consent controls. Keep the paired dates local. Follow the [privacy rules](doc/adr/0019-private-ai-reports.md) and [AI consent](doc/adr/0021-morning-note-embeddings.md). Get approval before paid trials unless already authorized.
-- Keep Daily compact, accessible and useful offline. Use the existing palette and typography. Preserve local dates, missing values and distinct counts for days, workouts and paired readings. Exclude later outcomes from matching. Avoid causal claims, predictions and training advice.
+- Preserve unrelated work. Keep secrets, local environments, screenshots and personal records out of Git. Inspect only screenshots the owner identifies. Use sealed Railway Variables for production keys and ignored `deja-vu-bff/.env` for Dev ([ADR 0022](doc/adr/0022-railway-production-backend.md)).
+- Require explicit approval for personal data transfers, expanded scope and paid trials, including fictional trials. Reuse existing approvals within scope. Follow [report privacy](doc/adr/0019-private-ai-reports.md) and [AI consent](doc/adr/0021-morning-note-embeddings.md). Approved reports may include aggregate HRV and rating changes after 3 and 7 days under existing consent. Keep paired dates local.
+- Keep Daily compact, accessible and useful offline. Reuse the palette and typography. Preserve local dates and distinguish missing values from zero. Count days, workouts and paired readings separately. Exclude later outcomes from matching. Avoid causal claims, predictions and training advice.
 
-## Major milestone only
+## Finishing a stage
 
-Run this checklist when closing a major version such as v6 before v7, or when a contributor explicitly declares a milestone. Minor and patch releases stay in everyday mode.
+- Commit and push only after the whole agreed stage is complete and verified. Keep intermediate edits local. Treat a standalone task as one stage.
+- Review the scoped diff including new files. Stage only completed work, inspect `git diff --cached` and run `git diff --cached --check`. Use focused English Conventional Commits. Review outgoing commits before pushing to the current upstream. Keep deployments and releases manual.
 
-- Review accumulated changes and fill test gaps. Use relevant [project skills](.agents/skills) once for the milestone. Check Git status and review the scoped diff, including new files.
-- In affected packages run `TZ=Europe/Warsaw bun test` and `bun run typecheck`. Check both for shared contracts. Run `git diff --check`.
-- For UI changes update fictional Storybook stories, run `bun run build-storybook` and inspect affected views. For app integration run `CI=1 EXPO_OFFLINE=1 bun run expo export --platform ios --output-dir dist`. Check visual and HealthKit behavior on iPhone when available.
+## Major milestones
+
+Only when closing a major version or an explicitly declared milestone, add these checks before finishing the stage. For routine work, update docs, run project skills and update or build Storybook only on request.
+
+- Review accumulated changes, fill test gaps and use relevant [project skills](.agents/skills) once. Run full `TZ=Europe/Warsaw bun test` and `bun run typecheck` in affected packages. Run `git diff --check`.
+- For UI changes update fictional stories, run `bun run build-storybook` in `deja-vu-app` and inspect affected views. For app integration run `CI=1 EXPO_OFFLINE=1 bun run expo export --platform ios --output-dir dist` there. Check [UI and HealthKit on iPhone](doc/product/iphone-checks.md) when available.
 - Update the roadmap, handoff, relevant ADRs and diagrams together. Record remaining verification gaps.
-- Group completed work into focused English Conventional Commits. Review staged hunks and outgoing commits. Push to the current upstream, excluding unrelated or unfinished changes.

@@ -44,6 +44,6 @@ Distinguish a logically forced result from an explicit joint count. If the promp
 
 ## Paid runs and training examples
 
-For a live trial within the [paid trial allowance](../../../AGENTS.md#engineering), review the [writer](../../../deja-vu-bff/src/private/writer.ts), request count, cost estimate and stopping conditions. The comparison CLI was retired. Use only fictional inputs and server-side credentials. Preserve failures and avoid automatic paid retries.
+Before a live trial, confirm [approval for the planned scope](../../../AGENTS.md#always) and review the [writer](../../../deja-vu-bff/src/private/writer.ts), request count, cost estimate and stopping conditions. The comparison CLI was retired. Use only fictional inputs and server-side credentials. Preserve failures and avoid automatic paid retries.
 
 For [dataset preparation](../../../doc/plan/report-feedback.md), retain the input, provenance, expected and forbidden claims, reviewed answer and rationale. Keep related scenario variants in the same split to prevent test leakage. A useful vote still requires factual review. Dismissals are unrated. Keep personal records out of fixtures. Training and deployment require separate authorization.
