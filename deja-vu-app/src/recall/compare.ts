@@ -126,18 +126,20 @@ function profiles(reference: Morning, history: Morning[], context: Context) {
 
 type Profile = ReturnType<typeof profiles>[number];
 type Term = [Feature, Feature, number, number?];
-function similarity(terms: Term[]) {
-  let sum = 0,
-    weight = 0;
-  for (const [a, b, scale, w = 1] of terms) {
-    if (a === null || b === null) continue;
-    sum += w / (1 + ((a - b) / scale) ** 2);
-    weight += w;
-  }
-  return weight ? sum / weight : null;
-}
-
 function score(a: Profile, b: Profile) {
+  let sharedTerms = 0;
+  function similarity(terms: Term[]) {
+    let sum = 0,
+      weight = 0;
+    for (const [a, b, scale, w = 1] of terms) {
+      if (a === null || b === null) continue;
+      sharedTerms++;
+      sum += w / (1 + ((a - b) / scale) ** 2);
+      weight += w;
+    }
+    return weight ? sum / weight : null;
+  }
+
   const personalized = a.hrv !== null && b.hrv !== null;
   const physiology = similarity([
     personalized ? [a.hrv, b.hrv, 15, 3] : [a.day.hrv, b.day.hrv, 8, 3],
@@ -210,6 +212,7 @@ function score(a: Profile, b: Profile) {
     weights;
   return {
     similarity: value,
+    sharedTerms,
     weights,
     personalized,
     parts: { physiology, sleep, training, checkIn },
@@ -258,7 +261,11 @@ export function compareMornings(
       };
     })
     .filter((m) => m.score >= minimumScore)
-    .sort((a, b) => b.score - a.score || b.date - a.date)
-    .slice(0, maxMatches);
+    .sort(
+      (a, b) =>
+        b.score - a.score || b.sharedTerms - a.sharedTerms || b.date - a.date,
+    )
+    .slice(0, maxMatches)
+    .map(({ sharedTerms, ...match }) => match);
   return { matches, available: candidates.length, referenceChange: target.hrv };
 }

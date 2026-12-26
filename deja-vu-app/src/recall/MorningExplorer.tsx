@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors as c } from "../colors";
 import { dailyCard } from "../dailyCard";
 import { Chevron } from "../Chevron";
-import { Face } from "../checkin/WorkoutCheckIn";
+import { morningRatings } from "../training/morningRatings";
 import { StoryStep, StoryText } from "../StoryStep";
 import {
   shortActivity,
@@ -18,7 +18,12 @@ import {
   minimumRatedDays,
 } from "./trainingSummary";
 import { Skeleton } from "../Skeleton";
-import { sportGroups, type ExplorerDay as Morning } from "./explorerDays";
+import {
+  explorerMetrics,
+  sportGroups,
+  type ExplorerDay as Morning,
+  type ExplorerMetric as Metric,
+} from "./explorerDays";
 import { morningDate } from "./morningDifferences";
 
 const other = "Other sports";
@@ -66,7 +71,7 @@ function Summary({
   const rated = sessions.filter((w) => w.rating);
   const ratedDays = days.filter((d) => d.workouts.some((w) => w.rating));
   const energy = days.flatMap((d) =>
-    d.energy != null && d.nextEnergy != null ? [d.nextEnergy - d.energy] : [],
+    d.scores && d.nextScores ? [d.nextScores.energy - d.scores.energy] : [],
   );
   const metrics = (
     [
@@ -87,12 +92,14 @@ function Summary({
                 <Text style={s.big}>{active}</Text>
                 <View style={s.grow}>
                   <Text style={s.heading}>
-                    of {days.length} days had a workout
+                    of {days.length} days had a recorded workout
                   </Text>
                   <Text style={s.meta}>
                     {plural(sessions.length, "workout")}
                     {active < days.length &&
-                      " · " + plural(days.length - active, "day") + " without"}
+                      " · " +
+                        plural(days.length - active, "day") +
+                        " without a recorded workout"}
                   </Text>
                 </View>
               </View>
@@ -182,8 +189,7 @@ function Detail({
   details?: Details;
 }) {
   const [more, setMore] = useState(false);
-  const after =
-    d.nextEnergy != null || d.nextHrv != null || d.nextResting != null;
+  const after = !!d.nextScores || d.nextHrv != null || d.nextResting != null;
   return (
     <View style={s.detail}>
       <StoryStep
@@ -197,7 +203,7 @@ function Detail({
           {sign(d.sleep - reference.minutes)} min ·{" "}
           {"HRV\u00a0" + sign(d.hrv - reference.hrv) + "\u00a0ms"}
         </Text>
-        {d.energy != null && <Text style={s.body}>Energy {d.energy}/5</Text>}
+        {d.scores && <Text style={s.body}>{morningRatings(d.scores)}</Text>}
         {d.note && <Text style={s.body}>“{d.note}”</Text>}
       </StoryStep>
       {d.workouts.map((w, i) => {
@@ -234,8 +240,8 @@ function Detail({
               Resting HR {d.resting} → {d.nextResting} bpm
             </Text>
           )}
-          {d.nextEnergy != null && (
-            <Text style={s.body}>Energy {d.nextEnergy}/5</Text>
+          {d.nextScores && (
+            <Text style={s.body}>{morningRatings(d.nextScores)}</Text>
           )}
         </StoryStep>
       )}
@@ -258,12 +264,11 @@ function Detail({
   );
 }
 
-type Metric = "Next HRV" | "Next energy" | "Satisfaction";
 // The caption names the value on the right, so rows carry no label.
 const explain: Record<Metric, string> = {
   "Next HRV": "HRV change by the next morning",
   "Next energy": "Energy on the next morning",
-  Satisfaction: "How you rated each workout",
+  Feedback: "Difficulty vs expectations and satisfaction",
 };
 
 function MetricTabs({
@@ -302,24 +307,25 @@ function Workouts({
   colorOf: (sport: string) => string;
   ratings: boolean;
 }) {
-  if (!day.workouts.length) return <Text style={s.rest}>No workout</Text>;
+  if (!day.workouts.length)
+    return <Text style={s.rest}>No workout recorded</Text>;
   return (
     <View style={ratings ? s.stack : s.chips}>
       {day.workouts.map((w, i) => (
-        <View key={i} style={s.row}>
-          <View style={[s.dot, { backgroundColor: colorOf(w.sport) }]} />
-          <Text style={ratings ? [s.body, s.grow] : s.body}>
-            {shortActivity(w.sport)}{" "}
-            <Text style={s.muted}>{time(rounded(w.seconds))}</Text>
-          </Text>
-          {ratings &&
-            (w.satisfaction ? (
-              <View accessibilityLabel={w.satisfaction}>
-                <Face rating={w.satisfaction} size={20} />
-              </View>
-            ) : (
-              <Text style={s.caption}>Not rated</Text>
-            ))}
+        <View key={i} style={s.shrink}>
+          <View style={s.row}>
+            <View style={[s.dot, { backgroundColor: colorOf(w.sport) }]} />
+            <Text style={[s.body, s.shrink]}>
+              {shortActivity(w.sport)}{" "}
+              <Text style={s.muted}>{time(rounded(w.seconds))}</Text>
+            </Text>
+          </View>
+          {ratings && (
+            <Text style={s.meta}>
+              {[w.rating, w.satisfaction].filter(Boolean).join(" · ") ||
+                "Not rated"}
+            </Text>
+          )}
         </View>
       ))}
     </View>
@@ -355,13 +361,13 @@ export function MorningExplorer({
 }) {
   const showWorkouts =
     workoutsReady && (days.length === 1 || days.some((d) => d.workouts.length));
-  const metrics: Metric[] = ["Next HRV"];
-  if (days.some((d) => d.nextEnergy != null)) metrics.push("Next energy");
-  if (showWorkouts && days.some((d) => d.workouts.some((w) => w.satisfaction)))
-    metrics.push("Satisfaction");
-  const [choice, choose] = useState<Metric>("Next HRV");
-  const metric = metrics.includes(choice) ? choice : "Next HRV";
-  const ratings = metric === "Satisfaction";
+  const metrics = explorerMetrics(days, workoutsReady);
+  const [choice, choose] = useState<Metric>();
+  const metric = choice && metrics.includes(choice) ? choice : metrics[0];
+  const ratings = metric === "Feedback";
+  const caption = [days.length > 1 && "Newest first", metric && explain[metric]]
+    .filter(Boolean)
+    .join(" · ");
   const [selection, select] = useState<number | null>();
   // The bar keeps the title and today's morning once the header scrolls away.
   const [compact, setCompact] = useState(false);
@@ -451,24 +457,22 @@ export function MorningExplorer({
                     ? "One similar morning"
                     : days.length + " mornings"}
                 </Text>
-                {metrics.length > 1 && (
+                {metric && metrics.length > 1 && (
                   <MetricTabs
                     metrics={metrics}
                     metric={metric}
                     onSelect={choose}
                   />
                 )}
-                <Text style={s.caption}>
-                  {(days.length > 1 ? "Newest first · " : "") + explain[metric]}
-                </Text>
+                {!!caption && <Text style={s.caption}>{caption}</Text>}
               </View>
               {days.map((d) => {
                 const open = selected === d.date;
                 const value =
                   metric === "Next energy"
-                    ? d.nextEnergy == null
+                    ? !d.nextScores
                       ? null
-                      : d.nextEnergy + "/5"
+                      : d.nextScores.energy + "/5"
                     : d.nextHrv == null
                       ? null
                       : sign(d.nextHrv - d.hrv) + "\u00a0ms";
@@ -498,7 +502,7 @@ export function MorningExplorer({
                           </Text>
                         )}
                       </View>
-                      {!ratings && (
+                      {metric && !ratings && (
                         <Text
                           accessibilityLabel={
                             metric + ", " + (value ?? "no reading")
@@ -579,6 +583,7 @@ const s = StyleSheet.create({
   link: { fontSize: 14, lineHeight: 20, color: c.easier },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1 },
+  shrink: { flexShrink: 1 },
   stack: { gap: 4 },
   // A little more than the 18 pt between steps sets the action apart.
   toggle: {
@@ -625,6 +630,7 @@ const s = StyleSheet.create({
   // 44 pt target.
   tabs: {
     flexDirection: "row",
+    flexWrap: "wrap",
     marginTop: 8,
     marginBottom: 4,
     padding: 3,
@@ -632,7 +638,8 @@ const s = StyleSheet.create({
     backgroundColor: c.panel,
   },
   tab: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minHeight: 38,
     paddingHorizontal: 6,
     borderRadius: 9,

@@ -631,6 +631,56 @@ test("a dated memory adds only the exact following check-in after selection", as
   expect(show()).toContain("As expected");
 });
 
+test("one memory counts eligible ratings and only one following morning across sessions", async () => {
+  const first = session(2);
+  const second = {
+    ...first,
+    id: "evening",
+    start: day(2) + 18 * hour,
+    end: day(2) + 19 * hour,
+  };
+  const year = await readYear(
+    ref,
+    new Map([[day(2), [first, first, second, { ...second, id: "edited" }]]]),
+    new Set([day(2), day(1)]),
+    hint,
+    signal,
+    {
+      readMorning: async (key) =>
+        reads(key === localDay(new Date(day(2))) ? 2 : 1).readMorning(),
+      readFeedback: async (id) =>
+        id === first.id
+          ? reads(2).readFeedback()
+          : {
+              ...(await reads(2).readFeedback()),
+              recordedAt: iso(second.end),
+              updatedAt: iso(id === "edited" ? ref : second.end),
+              difficulty: "Harder than expected",
+              note: "Private detail",
+            },
+    },
+  );
+  const show = () =>
+    yearMemory(year.memories, [], year.rated, undefined, year.mornings);
+  const memory = show();
+  expect(memory).toContain(
+    "You rated 2 cycling sessions (1 as expected, 1 harder than expected).",
+  );
+  expect(memory.match(/The next morning/g)).toHaveLength(1);
+  expect(memory).not.toMatch(/Private detail|Satisfied|yesterday/);
+  expect(
+    yearMemory(
+      [{ ...year.memories[0], date: day(7) }],
+      [{ text: "Today\n\n" + memory }],
+    ),
+  ).toBeUndefined();
+  year.rated[1].end = year.mornings.get(day(1)).at;
+  expect(show()).not.toContain("next morning");
+  year.rated[1].activity = "Running";
+  year.rated[1].rating.difficulty = "As expected";
+  expect(show()).toContain("You rated 2 sessions (2 as expected).");
+});
+
 test("day seven uses completed pairs and counts intervening recorded sessions", () => {
   const week = { points: 100, complete: true, estimated: false };
   const records = [8, 15, 22, 29].map((i) => ({

@@ -22,8 +22,8 @@ const history: Morning[] = [
     resting: 49,
     nextHrv: 65,
     nextResting: 48,
-    energy: 2,
-    nextEnergy: 3,
+    scores: { energy: 2, soreness: 3, motivation: 4, rested: 2 },
+    nextScores: { energy: 3, soreness: 3, motivation: 4, rested: 3 },
     note: "Heavy legs. Not sure how the hills will feel.",
     workouts: [
       {
@@ -43,8 +43,8 @@ const history: Morning[] = [
     resting: 51,
     nextHrv: 60,
     nextResting: 52,
-    energy: 3,
-    nextEnergy: 4,
+    scores: { energy: 3, soreness: 3, motivation: 4, rested: 3 },
+    nextScores: { energy: 4, soreness: 3, motivation: 4, rested: 4 },
     workouts: [
       {
         sport: "Swimming",
@@ -69,8 +69,8 @@ const history: Morning[] = [
     resting: 50,
     nextHrv: null,
     nextResting: 53,
-    energy: 2,
-    nextEnergy: 2,
+    scores: { energy: 2, soreness: 3, motivation: 4, rested: 2 },
+    nextScores: { energy: 2, soreness: 3, motivation: 4, rested: 2 },
     note: "Legs still tired from yesterday.",
     workouts: [
       {
@@ -98,8 +98,8 @@ const history: Morning[] = [
     resting: 48,
     nextHrv: 59,
     nextResting: 50,
-    energy: 2,
-    nextEnergy: 3,
+    scores: { energy: 2, soreness: 3, motivation: 4, rested: 2 },
+    nextScores: { energy: 3, soreness: 3, motivation: 4, rested: 3 },
     workouts: [
       {
         sport: "Cycling",
@@ -182,7 +182,11 @@ export const FirstNote: Story = {
   render: () => (
     <Explorer
       days={[
-        { ...health[0], note: history[0].note, energy: 2 },
+        {
+          ...health[0],
+          note: history[0].note,
+          scores: { energy: 2, soreness: 3, motivation: 4, rested: 2 },
+        },
         ...health.slice(1),
       ]}
     />
@@ -246,6 +250,33 @@ export const LongList: Story = {
           date: june(-9 - 14 * i),
         })),
       ]}
+    />
+  ),
+};
+export const FeedbackOnly: Story = {
+  name: "12 · Feedback without next-day readings",
+  render: () => (
+    <Explorer
+      days={history.map((d) => ({
+        ...d,
+        nextScores: undefined,
+        nextHrv: null,
+        nextResting: null,
+      }))}
+    />
+  ),
+};
+
+export const EnergyOnly: Story = {
+  name: "13 · Morning ratings without next HRV",
+  render: () => (
+    <Explorer
+      days={history.map((d, i) => ({
+        ...d,
+        nextHrv: null,
+        nextResting: null,
+        workouts: health[i].workouts,
+      }))}
     />
   ),
 };

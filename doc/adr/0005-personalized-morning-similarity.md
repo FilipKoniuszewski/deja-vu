@@ -82,7 +82,7 @@ similarity = 100 × (35 × B + 20 × S + wT × T + wC × C) / (55 + wT + wC)
 score      = 75 + (similarity − 75) × (55 + wT + wC) / possible weight
 ```
 
-The possible weight is the paired weight of the reference compared with itself. Require an unrounded similarity of at least 75, then apply the coverage adjustment before sorting. An absent reference check-in creates no penalty, and no unsupported feature can push a candidate below the cutoff. Show the closest 20 and prefer more recent dates on ties.
+The possible weight is the paired weight of the reference compared with itself. Require an unrounded similarity of at least 75, then apply the coverage adjustment before sorting. An absent reference check-in creates no penalty, and no unsupported feature can push a candidate below the cutoff. Show the closest 20. When adjusted scores are exactly equal before rounding, prefer the morning with more shared features used in the score, then the more recent date. Count each scored term once regardless of weight. Raw and baseline-relative HRV are alternatives, so either counts once. Resting HR without both baselines and training without a shared load window add nothing to the count.
 
 ### Refinement and reuse
 

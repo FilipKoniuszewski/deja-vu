@@ -7,6 +7,7 @@ import {
   type Scores,
 } from "../checkin/morning";
 import { readFeedback, readMorning } from "../checkin/store";
+import { difficulties } from "../checkin/workout";
 import { shiftDay } from "../health/dayNavigation";
 import type { WorkoutSummaries } from "../health/workouts";
 import { historyDays } from "./compare";
@@ -310,9 +311,11 @@ export function recentObservations(recent: readonly RecentReport[]) {
       if (section.title !== "Something familiar") continue;
       const date = familiarDay(section.detail);
       if (date !== undefined) dates.add(date);
+      // Trends compare the full section. Selection only has its opening text.
+      memories.add(key);
       memories.add(
         key.split(
-          /\. your post-workout note for |\. you rated (?:the|one) /,
+          /\. your post-workout note for |\. you rated (?:the|one|\d+) /,
         )[0],
       );
     }
@@ -374,15 +377,22 @@ export function yearMemory(
       "” and “" +
       w.rating.satisfaction +
       "”.";
-    const next = mornings?.get(shiftDay(best.date, 1));
-    if (next && next.at > w.end)
-      body +=
-        " The next morning you rated energy " +
-        next.scores.energy +
-        "/5 and feeling rested " +
-        next.scores.rested +
-        "/5.";
+  } else if (sessions.length > 1) {
+    const activity = sessions[0].activity;
+    const sport = sessions.every((w) => w.activity === activity)
+      ? activity.toLowerCase() + " "
+      : "";
+    const counts = difficulties.flatMap((label) => {
+      const count = sessions.filter(
+        (w) => w.rating.difficulty === label,
+      ).length;
+      return count ? [count + " " + label.toLowerCase()] : [];
+    });
+    body += ` You rated ${sessions.length} ${sport}sessions (${counts.join(", ")}).`;
   }
+  const next = mornings?.get(shiftDay(best.date, 1));
+  if (next && sessions.length && sessions.every((w) => next.at > w.end))
+    body += ` The next morning you rated energy ${next.scores.energy}/5 and feeling rested ${next.scores.rested}/5.`;
   return (
     "Something familiar\n" +
     memoryDate.format(best.date) +

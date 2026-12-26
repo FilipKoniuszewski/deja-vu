@@ -12,8 +12,8 @@ export type ExplorerDay = {
   resting: number | null;
   nextHrv: number | null;
   nextResting: number | null;
-  energy?: number;
-  nextEnergy?: number;
+  scores?: Scores;
+  nextScores?: Scores;
   note?: string;
   workouts: {
     sport: string;
@@ -49,8 +49,8 @@ export function explorerDays(
         resting: row.resting?.before ?? null,
         nextHrv: row.hrv?.after ?? null,
         nextResting: row.resting?.after ?? null,
-        energy: entries?.scores.get(date)?.energy,
-        nextEnergy: row.inRange ? entries?.scores.get(next)?.energy : undefined,
+        scores: entries?.scores.get(date),
+        nextScores: row.inRange ? entries?.scores.get(next) : undefined,
         note: entries?.notes.get(date),
         workouts: unique
           .filter((w) => w.start >= date && w.start < next)
@@ -71,6 +71,23 @@ export function explorerDays(
       };
     })
     .sort((a, b) => b.date - a.date);
+}
+
+export type ExplorerMetric = "Next HRV" | "Next energy" | "Feedback";
+
+export function explorerMetrics(
+  days: readonly ExplorerDay[],
+  workoutsReady: boolean,
+) {
+  const metrics: ExplorerMetric[] = [];
+  if (days.some((d) => d.nextHrv != null)) metrics.push("Next HRV");
+  if (days.some((d) => d.nextScores)) metrics.push("Next energy");
+  if (
+    workoutsReady &&
+    days.some((d) => d.workouts.some((w) => w.rating || w.satisfaction))
+  )
+    metrics.push("Feedback");
+  return metrics;
 }
 
 export function sportGroups(days: readonly ExplorerDay[]) {

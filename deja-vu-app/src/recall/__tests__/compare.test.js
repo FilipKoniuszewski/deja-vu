@@ -257,6 +257,44 @@ test("sleeping HR reorders otherwise identical mornings only with paired reading
   expect(matches[1].parts.physiology).toBeCloseTo((3 + 0.5) / 4);
   sleepingRates.delete(date(-1));
   expect(
-    compareMornings(reference, history, { sleepingRates }).matches[0],
+    compareMornings(reference, history, { sleepingRates }).matches[1],
   ).toEqual(original.matches[0]);
+});
+
+test("exact ties prefer more scored signals before recency", () => {
+  const history = [day(-1), day(-10), day(-20)];
+  const sleepingRates = new Map([
+    [date(0), 50],
+    [date(-10), 50],
+    [date(-20), 50],
+  ]);
+  const { matches } = compareMornings(reference, history, { sleepingRates });
+  expect(matches.map((m) => [m.date, m.score])).toEqual([
+    [date(-10), 100],
+    [date(-20), 100],
+    [date(-1), 100],
+  ]);
+});
+
+test("a better unrounded score wins even with fewer signals", () => {
+  const sleepingRates = new Map([
+    [date(0), 50],
+    [date(-1), 50],
+  ]);
+  const { matches } = compareMornings(reference, [day(-1, 50, 421), day(-10)], {
+    sleepingRates,
+  });
+  expect(matches.map((m) => Math.round(m.score))).toEqual([100, 100]);
+  expect(matches[0].date).toBe(date(-10));
+});
+
+test("unscored resting HR and later outcomes cannot break ties", () => {
+  const rates = new Map([
+    [date(0), 48],
+    [date(-10), 71],
+  ]);
+  const history = [day(-1), { ...day(-10), outcome: "rest" }];
+  const { matches } = compareMornings(reference, history, { rates });
+  expect(matches.map((m) => m.date)).toEqual([date(-1), date(-10)]);
+  expect(matches[1].restingDelta).toBe(23);
 });

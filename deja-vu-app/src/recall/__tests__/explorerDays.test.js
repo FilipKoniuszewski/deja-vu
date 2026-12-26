@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { explorerDays, sportGroups } from "../explorerDays";
+import { explorerDays, explorerMetrics, sportGroups } from "../explorerDays";
 import { outcomes } from "../outcomes";
 
 const date = (n) => +new Date(2026, 2, n);
+const scores = { energy: 2, soreness: 3, motivation: 4, rested: 1 };
 const matches = [28, 30, 29].map((n) => ({
   date: date(n),
   minutes: 420,
@@ -28,25 +29,25 @@ function session(id, day, hour) {
 test("recent first keeps each day's own pairs and excludes the reference morning", () => {
   const entries = {
     scores: new Map([
-      [date(29), { energy: 2 }],
-      [date(30), { energy: 2 }],
-      [date(31), { energy: 5 }],
+      [date(29), scores],
+      [date(30), scores],
+      [date(31), { ...scores, energy: 5 }],
     ]),
     notes: new Map([[date(29), "Heavy legs"]]),
   };
   const days = explorerDays(matches, report, [], entries);
   expect(matches.map((d) => d.date)).toEqual([date(28), date(30), date(29)]);
   expect(days.map((d) => d.date)).toEqual([date(30), date(29), date(28)]);
-  expect(days[0].nextEnergy).toBeUndefined();
+  expect(days[0].nextScores).toBeUndefined();
   expect(days[1]).toMatchObject({
     note: "Heavy legs",
-    energy: 2,
-    nextEnergy: 2,
+    scores,
+    nextScores: scores,
     nextHrv: null,
     nextResting: 50,
   });
-  expect(days[2]).toMatchObject({ nextEnergy: 2, nextResting: 51 });
-  expect(days[2].energy).toBeUndefined();
+  expect(days[2]).toMatchObject({ nextScores: scores, nextResting: 51 });
+  expect(days[2].scores).toBeUndefined();
 });
 test("local day across DST keeps separate workouts, durations, ratings and missing intensity", () => {
   const late = {
@@ -90,4 +91,26 @@ test("a long sport legend preserves the workout count", () => {
   ];
   expect(sportGroups(days).map((g) => g.count)).toEqual([3, 2, 2, 2]);
   expect(sportGroups([])).toEqual([]);
+});
+
+test("only columns with data appear, including zero HRV change and either kind of feedback", () => {
+  const day = { hrv: 60, nextHrv: null, scores, workouts: [] };
+  expect(explorerMetrics([day], true)).toEqual([]);
+  expect(explorerMetrics([{ ...day, nextScores: scores }], true)).toEqual([
+    "Next energy",
+  ]);
+  for (const workout of [
+    { rating: "As expected" },
+    { satisfaction: "Neutral" },
+  ]) {
+    const rated = { ...day, workouts: [workout] };
+    expect(explorerMetrics([rated], true)).toEqual(["Feedback"]);
+    expect(explorerMetrics([rated], false)).toEqual([]);
+    expect(
+      explorerMetrics(
+        [rated, { ...day, nextHrv: 60, nextScores: scores }],
+        true,
+      ),
+    ).toEqual(["Next HRV", "Next energy", "Feedback"]);
+  }
 });

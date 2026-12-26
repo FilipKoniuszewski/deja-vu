@@ -6,11 +6,11 @@ import { explorerDays } from "./explorerDays";
 
 async function workouts(
   matches: Match[],
-  _reference: number,
+  reference: number,
   signal: AbortSignal,
 ) {
   const { readTrainingOutcomes } = await import("./readTrainingOutcomes");
-  return readTrainingOutcomes(matches, signal);
+  return readTrainingOutcomes(matches, reference, signal);
 }
 async function resting(matches: Match[], reference: number) {
   const { readRestingHistory } = await import("../health/readHealth");

@@ -6,27 +6,43 @@ import { savedRating, type SessionOutcome } from "./trainingSummary";
 
 export async function readTrainingOutcomes(
   matches: readonly { date: number }[],
+  reference: number,
   signal: AbortSignal,
   feedbackFor = readFeedback,
 ) {
-  const dates = new Set(matches.map((m) => m.date));
+  const dates = new Set(
+    matches.map((m) => m.date).filter((date) => date < reference),
+  );
   if (!dates.size) return [];
-  const workouts = await readLoadRecords(
+  const records = await readLoadRecords(
     Math.min(...dates),
     shiftDay(Math.max(...dates), 1),
     signal,
     dates,
+  );
+  const workouts = records.filter(
+    ({ start, end }) => start < end && end <= reference,
   );
   const sessions: SessionOutcome[] = [];
   for (let i = 0; i < workouts.length && !signal.aborted; i += 8) {
     const batch = await Promise.all(
       workouts.slice(i, i + 8).map(async (workout) => {
         const feedback = await feedbackFor(workout.id).catch(() => null);
-        return {
-          ...workout,
-          rating: savedRating(feedback),
-          note: feedback?.status === "saved" ? feedback.note : undefined,
-        };
+        if (feedback?.status === "saved") {
+          const recorded = Date.parse(feedback.recordedAt);
+          const edited = Date.parse(feedback.updatedAt);
+          if (
+            workout.end <= recorded &&
+            recorded <= edited &&
+            edited < reference
+          )
+            return {
+              ...workout,
+              rating: savedRating(feedback),
+              note: feedback.note,
+            };
+        }
+        return { ...workout, rating: null };
       }),
     );
     if (!signal.aborted) sessions.push(...batch);

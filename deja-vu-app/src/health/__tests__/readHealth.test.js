@@ -526,7 +526,13 @@ test("training outcomes read only matched sessions and use only current saved ra
   await saveZones(79, [110, 130, 150, 170]);
   await writeFeedback(
     "rated",
-    makeFeedback("Satisfied", "As expected", "private", null, new Date()),
+    makeFeedback(
+      "Satisfied",
+      "As expected",
+      "private",
+      null,
+      new Date(+startDate - 1),
+    ),
   );
   await writeFeedback("skipped", { status: "skipped" });
   const ride = session("rated", 9, 79);
@@ -550,6 +556,7 @@ test("training outcomes read only matched sessions and use only current saved ra
   );
   const rows = await readTrainingOutcomes(
     [{ date: +earlier }, { date: +yesterday }],
+    +startDate,
     new AbortController().signal,
   );
   expect(queryQuantitySamples.mock.calls.length - count).toBe(1);
@@ -561,6 +568,49 @@ test("training outcomes read only matched sessions and use only current saved ra
     difficulty: "As expected",
   });
   expect(rows[1].rating).toBeNull();
+});
+
+test("Explore hides unfinished workouts and applies the reference cutoff to both ratings and notes", async () => {
+  const { readTrainingOutcomes } =
+    await import("../../recall/readTrainingOutcomes");
+  const { makeFeedback } = await import("../../checkin/workout");
+  const iso = (ms) => new Date(ms).toISOString();
+  const valid = session("valid", 8, 500);
+  const end = +valid.endDate;
+  const feedback = makeFeedback(
+    "Satisfied",
+    "As expected",
+    "example",
+    null,
+    valid.endDate,
+  );
+  const edits = {
+    valid: { updatedAt: iso(+startDate - 1) },
+    early: { recordedAt: iso(end - 1) },
+    reversed: { recordedAt: iso(end + 1) },
+    invalid: { updatedAt: "invalid" },
+    cutoff: { updatedAt: iso(+startDate) },
+    later: { updatedAt: iso(+startDate + 1) },
+  };
+  const read = mock(async (id) => ({ ...feedback, ...edits[id] }));
+  queryWorkoutSamples.mockResolvedValueOnce([
+    ...Object.keys(edits).map((id) => session(id, 8, 500)),
+    session("unfinished", 23, 500),
+  ]);
+  const rows = await readTrainingOutcomes(
+    [{ date: +yesterday }],
+    +startDate,
+    new AbortController().signal,
+    read,
+  );
+  expect(rows.map((row) => row.id)).toEqual(Object.keys(edits));
+  expect(read.mock.calls).toHaveLength(rows.length);
+  expect(rows[0].note).toBe("example");
+  expect(rows[0].rating?.satisfaction).toBe("Satisfied");
+  for (const row of rows.slice(1)) {
+    expect(row.rating).toBeNull();
+    expect(row.note).toBeUndefined();
+  }
 });
 
 test("workout diagnostics distinguish missing zones, read failures, sample gaps and insufficient coverage", async () => {
@@ -628,6 +678,7 @@ test("only swimming can recover a 90-second gap at exactly 50% coverage, includi
   queryWorkoutSamples.mockResolvedValueOnce([swim, rowing]);
   const rows = await readTrainingOutcomes(
     [{ date: +yesterday }],
+    +startDate,
     new AbortController().signal,
   );
   expect(rows[0]).toMatchObject({
@@ -936,6 +987,7 @@ test("feedback reads run in bounded batches and stop after cancellation", async 
   };
   const rows = await readTrainingOutcomes(
     [{ date: +yesterday }],
+    +startDate,
     controller.signal,
     read,
   );
