@@ -9,6 +9,12 @@
 - Commit and push each completed, tested step to the current upstream. Review the staged diff and outgoing commits, use focused English Conventional Commits and exclude unrelated or unfinished changes.
 - Keep routine work focused. Read relevant sections, summarize long tool output and avoid repeating unchanged checks. Reserve broad audits and full exports for milestones unless needed to diagnose or verify the change.
 
+## Domain subagents
+
+- Launch these subagents autonomously when relevant. Use fictional examples and keep personal records out of delegated prompts.
+- Ask `data-integrity` to check changes to matching, calculations, time windows and the evidence behind comparisons.
+- Ask `endurance-coach` to evaluate sports features and product decisions from an athlete’s and coach’s perspectives. Treat feedback as simulated and keep the app free of training advice.
+
 ## Always
 
 - Preserve unrelated work. Keep secrets, local environments, screenshots and personal records out of Git. Keep production keys in sealed Railway Variables and Dev keys in the ignored `deja-vu-bff/.env` ([ADR 0022](doc/adr/0022-railway-production-backend.md)). Require explicit permission before sending personal data or expanding its scope. Reuse existing approvals without asking again. The approved in-app report scope includes aggregate HRV and rating changes after 3 and 7 days under the existing consent controls. Keep the paired dates local. Follow the [privacy rules](doc/adr/0019-private-ai-reports.md) and [AI consent](doc/adr/0021-morning-note-embeddings.md). Get approval before paid trials unless already authorized.
