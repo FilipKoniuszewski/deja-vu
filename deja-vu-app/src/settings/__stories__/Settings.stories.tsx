@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { Settings } from "../Settings";
 import { sourceDay } from "./fixtures";
-import { secureValues } from "../../__stories__/fictionalHealth";
+import { resetStore, secureValues } from "../../__stories__/fictionalHealth";
 import { tokenKey, preferenceKey } from "../../pairing/origin";
 const address = "https://training-mac.local:3443";
 
@@ -22,6 +22,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Home: Story = {};
+export const ReportCoverage: Story = {
+  beforeEach: () => resetStore(),
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Report coverage" }),
+    );
+    await canvas.findByText("Possible duplicate groups");
+  },
+};
 export const NoMac: Story = { args: { address: undefined, day: undefined } };
 export const Sources: Story = {
   play: async ({ canvasElement }) => {

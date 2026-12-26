@@ -3,6 +3,7 @@ import { historyDays } from "../../training/match";
 import { shiftDay } from "../dayNavigation";
 import { readWorkouts, trainingIndex } from "../workouts";
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { screen, userEvent } from "storybook/test";
 import { workouts } from "../../recall/__stories__/fixtures";
 import { DayWorkouts } from "../HealthPanel";
 import { WorkoutCard, WorkoutSummary } from "../WorkoutCard";
@@ -97,5 +98,14 @@ export const SimilarWorkouts: Story = {
   ),
   play: async ({ canvas }) => {
     await canvas.findByText(/like this/);
+  },
+};
+
+export const EarlierRatings: Story = {
+  ...SimilarWorkouts,
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByText(/like this/));
+    await userEvent.click(await screen.findByText(/See 6 closest runs/));
+    await screen.findAllByText(/Energy .*Soreness .*Motivation .*Rested /);
   },
 };

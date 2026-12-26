@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { useState } from "react";
 import { HistoryView, QuickVote } from "../ReportHistory";
+import type { Trends } from "../reportTrends";
 import type { SavedReport, Vote } from "../store";
 const sample: SavedReport = {
   id: "a",
@@ -23,11 +24,12 @@ const reports: SavedReport[] = [
     text: "You felt less rested on 4 of 6 paired mornings after high-load days.",
   },
 ];
-function Preview({ empty = false }) {
+function Preview({ empty = false, trends }: { empty?: boolean; trends?: Trends }) {
   const [list, set] = useState(empty ? [] : reports);
   const [useful, filter] = useState(false);
   return (
     <HistoryView
+      trends={trends}
       reports={list.filter((r) => !useful || r.vote === "Useful")}
       useful={useful}
       filter={filter}
@@ -43,6 +45,28 @@ export default { title: "Report/History", component: Preview } satisfies Meta<
 >;
 export const Versions: StoryObj<typeof Preview> = {};
 export const Empty: StoryObj<typeof Preview> = { args: { empty: true } };
+
+export const RecentReports: StoryObj<typeof Preview> = {
+  args: {
+    trends: {
+      id: sample.id,
+      days: 14,
+      training: 12,
+      recovery: 9,
+      memories: 5,
+      repeats: 2,
+      checked: 11,
+      filtered: 1,
+      comparison: { completed: 8, deadline: 2, failed: 1 },
+      bothSourced: 7,
+      additionalDates: 4,
+    },
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getAllByText(/17 Mar 2026/)[0]);
+    await canvas.findByText(/8 of 11 tracked reports.*4 of 7 reports/);
+  },
+};
 
 export const Feedback: StoryObj<typeof Preview> = {
   play: async ({ canvasElement }) => {
