@@ -1,4 +1,5 @@
 import {
+  createContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -8,6 +9,9 @@ import {
 import { Animated, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "../useReducedMotion";
 import { enterEasing, swapDirection, swapDuration } from "./motion";
+
+// Both pages remain mounted during the slide, but only one is active.
+export const PageActive = createContext(true);
 
 type Leaving = {
   page: string;
@@ -103,7 +107,7 @@ export function PageSwap({
             },
           ]}
         >
-          {leaving.node}
+          <PageActive value={false}>{leaving.node}</PageActive>
         </Animated.View>
       )}
       <Animated.View
@@ -122,7 +126,7 @@ export function PageSwap({
           }
         }
       >
-        {children}
+        <PageActive value={true}>{children}</PageActive>
       </Animated.View>
     </View>
   );

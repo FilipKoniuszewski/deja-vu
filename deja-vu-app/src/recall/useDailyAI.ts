@@ -1,3 +1,4 @@
+import { PageActive } from "../navigation/PageSwap";
 import { withRecordedTraining } from "./recordedTraining";
 import { shiftDay } from "../health/dayNavigation";
 import { localDay } from "../checkin/morning";
@@ -8,7 +9,13 @@ import {
   subscribeDeletion,
   deletionRevision,
 } from "../history/device";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { AppState, Platform } from "react-native";
 import { uuid } from "expo-modules-core";
 import { fetch } from "expo/fetch";
@@ -71,6 +78,7 @@ export function useDailyAI(
   const permission = useSyncExternalStore(subscribeAccess, accessRevision);
   const deletion = useSyncExternalStore(subscribeDeletion, deletionRevision);
   const access = permission + ":" + deletion;
+  const active = useContext(PageActive);
   const visible = useSyncExternalStore(subscribeForeground, foreground);
   const [state, setState] = useState<{
     snapshot: Snapshot;
@@ -104,6 +112,8 @@ export function useDailyAI(
   }, [date, access, visible, checkIn]);
   const earlier = heldView(held, { date, access, checkIn });
   useEffect(() => {
+    // Retain the last frame during the slide, without starting another request.
+    if (!active) return;
     if (!session || !snapshot || !visible || accessBlocked()) {
       setState(undefined);
       return;
@@ -194,7 +204,7 @@ export function useDailyAI(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [snapshot, access, visible, manual]);
+  }, [snapshot, access, visible, manual, active]);
   const answer =
     snapshot && state?.snapshot === snapshot && state.access === access
       ? state.view

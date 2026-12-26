@@ -11,18 +11,19 @@ import { Animated, PanResponder, StyleSheet, View } from "react-native";
 import { colors } from "../colors";
 import { useReducedMotion } from "../useReducedMotion";
 import {
+  canStartBackSwipe,
   dragGoesBack,
   dragProgress,
   enterEasing,
   exitEasing,
   popDuration,
   pushDuration,
+  swipeDistance,
 } from "./motion";
 
 // The base shifts less than the new screen and stays visible beside it, as in
 // UIKit.
 const parallax = 0.3;
-const edge = 16;
 // A stack nested in a pushed screen tells the outer one when it shows its own
 // screen, so the left edge goes back one level instead of closing both.
 const NestedOpen = createContext<((open: boolean) => void) | null>(null);
@@ -76,7 +77,7 @@ export function Stack({
       if (finished && !open) setMounted(false);
     });
     return () => animation.stop();
-  }, [open, mounted]);
+  }, [open, mounted, still, progress]);
 
   const latestBack = useRef(onBack);
   latestBack.current = onBack;
@@ -92,16 +93,32 @@ export function Stack({
         setMounted(false);
         latestBack.current();
       });
+    let startX = Infinity;
     return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) =>
-        width > 0 && g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-      onPanResponderGrant: () => progress.stopAnimation(),
-      onPanResponderMove: (_, g) =>
-        progress.setValue(dragProgress(g.dx, width)),
-      onPanResponderRelease: (_, g) => settle(dragGoesBack(g.dx, g.vx, width)),
-      onPanResponderTerminate: () => settle(false),
+      onStartShouldSetPanResponderCapture: ({ nativeEvent }) => {
+        startX =
+          nativeEvent.touches.length === 1 ? nativeEvent.pageX : Infinity;
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        g.numberActiveTouches === 1 && canStartBackSwipe(startX, g.dx, g.dy),
+      onPanResponderGrant: () => {
+        if (!reduced) progress.stopAnimation();
+      },
+      onPanResponderMove: (_, g) => {
+        if (!reduced)
+          progress.setValue(dragProgress(swipeDistance(startX, g), width));
+      },
+      onPanResponderRelease: (_, g) => {
+        const back = dragGoesBack(swipeDistance(startX, g), g.vx, width);
+        if (!reduced) settle(back);
+        else if (back) latestBack.current();
+      },
+      onPanResponderTerminate: () => {
+        if (!reduced) settle(false);
+      },
     });
-  }, [progress, width]);
+  }, [progress, width, reduced]);
 
   const shift = progress.interpolate({
     inputRange: [0, 1],
@@ -140,6 +157,7 @@ export function Stack({
       </Animated.View>
       {mounted && (
         <Animated.View
+          {...(open && width > 0 && !nestedOpen ? swipe.panHandlers : {})}
           accessibilityViewIsModal
           // A closing screen ignores touches, so a drag cannot reopen it.
           pointerEvents={open ? "auto" : "none"}
@@ -152,9 +170,6 @@ export function Stack({
           <NestedOpen.Provider value={setNestedOpen}>
             {open ? top : kept.current}
           </NestedOpen.Provider>
-          {open && !still && !nestedOpen && (
-            <View style={s.edge} {...swipe.panHandlers} />
-          )}
         </Animated.View>
       )}
     </View>
@@ -171,5 +186,4 @@ const s = StyleSheet.create({
     shadowRadius: 16,
     shadowOffset: { width: -4, height: 0 },
   },
-  edge: { position: "absolute", left: 0, top: 0, bottom: 0, width: edge },
 });

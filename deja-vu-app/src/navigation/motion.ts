@@ -16,6 +16,17 @@ export function swapDirection(
   return order.indexOf(to) < order.indexOf(from) ? -1 : 1;
 }
 
+/** Leave taps and vertical scrolling to the screen. */
+export function canStartBackSwipe(startX: number, dx: number, dy: number) {
+  return startX <= 16 && dx > 8 && dx > Math.abs(dy) * 1.5;
+}
+
+// PanResponder resets dx when it claims the gesture. The screen coordinate
+// still includes the movement before the grant, even for a single flick.
+export function swipeDistance(startX: number, gesture: { moveX: number }) {
+  return gesture.moveX - startX;
+}
+
 /** How far a pushed screen is still shown while a finger drags it right. */
 export function dragProgress(dx: number, width: number) {
   if (width <= 0) return 1;

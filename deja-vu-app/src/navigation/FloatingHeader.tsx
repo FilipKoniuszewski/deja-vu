@@ -34,13 +34,10 @@ type Tabs = { mode: HealthMode; choose: (tab: HealthMode) => void };
  */
 export function FloatingHeader({
   scrollY,
-  inset,
   tabs,
   onSettings,
 }: {
   scrollY: Animated.Value;
-  /** Status bar height, so the scrim also covers the clock. */
-  inset: number;
   /** Null until Apple Health has loaded. */
   tabs: Tabs | null;
   onSettings: () => void;
@@ -51,14 +48,11 @@ export function FloatingHeader({
     extrapolate: clamp,
   });
   return (
-    <View
-      pointerEvents="box-none"
-      style={[s.bar, { height: inset + top + row + 8 }]}
-    >
-      <Scrim solid={inset + top + row} opacity={under} />
+    <View pointerEvents="box-none" style={[s.bar, { height: top + row + 8 }]}>
+      <Scrim solid={top + row} opacity={under} />
       {/* Equal side columns keep the tabs on the screen's center line,
           although the logo is wider than the gear. */}
-      <View pointerEvents="box-none" style={[s.row, { top: inset + top }]}>
+      <View pointerEvents="box-none" style={s.row}>
         {/* The faded logo must not catch touches meant for the page. */}
         <View pointerEvents="none" style={s.side}>
           <Animated.Image
@@ -122,7 +116,7 @@ export function FloatingHeader({
   );
 }
 
-/** Solid behind the status bar and controls, then a short fade into the page. */
+/** Solid behind the controls, then a short fade into the page. */
 function Scrim({
   solid,
   opacity,
@@ -221,6 +215,7 @@ const s = StyleSheet.create({
   band: { height: 4 },
   row: {
     position: "absolute",
+    top,
     left: pad,
     right: pad,
     height: row,

@@ -145,6 +145,7 @@ export function Settings({
       base={
         <Screen
           title="Settings"
+          scrollsToTop={!page}
           back={{ label: back, hint: "Back to " + back, onPress: close }}
         >
           {home}
@@ -174,10 +175,12 @@ export function Settings({
  */
 function Screen({
   title,
+  scrollsToTop = true,
   back,
   children,
 }: {
   title: string;
+  scrollsToTop?: boolean;
   back: { label: string; hint: string; onPress: () => void };
   children: ReactNode;
 }) {
@@ -205,6 +208,7 @@ function Screen({
         </Pressable>
       </View>
       <ScrollView
+        scrollsToTop={scrollsToTop}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={s.content}

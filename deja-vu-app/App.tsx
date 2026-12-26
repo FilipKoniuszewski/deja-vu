@@ -1,4 +1,3 @@
-import Constants from "expo-constants";
 import { watchNotes } from "./src/sync/device";
 import { Settings } from "./src/settings/Settings";
 import { Skeleton } from "./src/Skeleton";
@@ -32,6 +31,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
+  SafeAreaView,
   type ScrollView,
   StyleSheet,
   Text,
@@ -42,8 +42,6 @@ import type { demo } from "../deja-vu-bff/src/mornings";
 import { privateAddress } from "./src/pairing/origin";
 
 const showDemo = process.env.EXPO_PUBLIC_SHOW_DEMO === "true";
-// The header floats over the page, so the page clears the status bar itself.
-const inset = Platform.OS === "ios" ? Constants.statusBarHeight : 0;
 const pagePadding = 24;
 const url = process.env.EXPO_PUBLIC_BFF_BASE_URL ?? "http://127.0.0.1:3017";
 const duration = (m: number) => Math.floor(m / 60) + " h " + (m % 60) + " min";
@@ -118,7 +116,6 @@ export default function App() {
           <View style={s.app}>
             <FloatingHeader
               scrollY={scrollY}
-              inset={inset}
               tabs={ready ? { mode, choose } : null}
               onSettings={() => setSettings(true)}
             />
@@ -129,7 +126,7 @@ export default function App() {
               contentContainerStyle={[
                 s.content,
                 {
-                  paddingTop: inset + headerSpace,
+                  paddingTop: headerSpace,
                   // Room to settle the header even above a short page.
                   minHeight: Math.max(minHeight, viewport + settledOffset),
                 },
@@ -157,14 +154,12 @@ export default function App() {
         }
         top={
           settings && (
-            <View style={[s.app, { paddingTop: inset }]}>
-              <Settings
-                day={day}
-                address={Platform.OS === "ios" ? privateAddress : undefined}
-                back={mode}
-                close={closeSettings}
-              />
-            </View>
+            <Settings
+              day={day}
+              address={Platform.OS === "ios" ? privateAddress : undefined}
+              back={mode}
+              close={closeSettings}
+            />
           )
         }
       />
@@ -172,12 +167,12 @@ export default function App() {
   }
 
   return (
-    <View style={s.app}>
+    <SafeAreaView style={s.app}>
       <StatusBar style="light" />
       <HealthPanel onTabChange={() => setMinHeight(bottom.current)}>
         {screens}
       </HealthPanel>
-    </View>
+    </SafeAreaView>
   );
 }
 

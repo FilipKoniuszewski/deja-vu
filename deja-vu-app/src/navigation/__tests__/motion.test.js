@@ -33,6 +33,36 @@ describe("swapDirection", () => {
   });
 });
 
+describe("canStartBackSwipe", () => {
+  test("only a gesture starting in the left edge can go back", () => {
+    expect(motion.canStartBackSwipe(16, 50, 0)).toBe(true);
+    expect(motion.canStartBackSwipe(17, 50, 0)).toBe(false);
+  });
+
+  test("the first move still counts when the responder resets dx on grant", () => {
+    const start = 6;
+    const grant = { moveX: 45, dx: 0, vx: 0.8 };
+    expect(
+      motion.dragGoesBack(motion.swipeDistance(start, grant), grant.vx, 393),
+    ).toBe(true);
+    expect(motion.swipeDistance(start, { moveX: 100, dx: 55 })).toBe(94);
+  });
+
+  test("leftward drags and slight movement at the edge do not take a tap", () => {
+    expect(motion.canStartBackSwipe(0, -90, 0)).toBe(false);
+    expect(motion.canStartBackSwipe(0, 8, 0)).toBe(false);
+    expect(motion.canStartBackSwipe(0, 9, 0)).toBe(true);
+  });
+
+  test("vertical scrolling wins until the rightward drag exceeds 1.5 times the vertical movement", () => {
+    for (const dy of [-20, 20]) {
+      expect(motion.canStartBackSwipe(0, 10, dy)).toBe(false);
+      expect(motion.canStartBackSwipe(0, 30, dy)).toBe(false);
+      expect(motion.canStartBackSwipe(0, 31, dy)).toBe(true);
+    }
+  });
+});
+
 describe("dragProgress", () => {
   test("a pushed screen stays fully shown until the finger moves right", () => {
     expect(motion.dragProgress(0, 390)).toBe(1);

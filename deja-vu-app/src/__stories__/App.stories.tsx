@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { screen, userEvent } from "storybook/test";
+import { View } from "react-native";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import App from "../../App";
 import { resetStore } from "./fictionalHealth";
 
@@ -24,6 +25,53 @@ type Story = StoryObj<typeof meta>;
 
 /** Opens on today's morning report, as after an earlier read. */
 export const Today: Story = { beforeEach: () => resetStore() };
+
+/** Simulate a tall status area above the app and a shorter home indicator. */
+export const PinnedTabs: Story = {
+  beforeEach: () => resetStore(),
+  render: () => (
+    <View
+      style={{ flex: 1, maxHeight: 640, paddingTop: 72, paddingBottom: 20 }}
+    >
+      <View testID="safe-frame" style={{ flex: 1 }}>
+        <App />
+      </View>
+    </View>
+  ),
+  play: async ({ canvas }) => {
+    const skip = await canvas.findByRole(
+      "button",
+      { name: "Skip and show the report" },
+      { timeout: 15000 },
+    );
+    const frame = canvas.getByTestId("safe-frame").getBoundingClientRect();
+    const tabs = canvas.getByRole("tablist");
+    const gear = canvas.getByRole("button", { name: "Settings" });
+    const top = tabs.getBoundingClientRect().top;
+    function checkHeader() {
+      const rect = tabs.getBoundingClientRect();
+      const settings = gear.getBoundingClientRect();
+      const center = frame.left + frame.width / 2;
+      expect(Math.abs(rect.left + rect.width / 2 - center)).toBeLessThan(1);
+      expect(rect.top).toBeGreaterThanOrEqual(frame.top);
+      expect(rect.top).toBeCloseTo(top);
+      expect(rect.right).toBeLessThanOrEqual(settings.left);
+      expect(settings.top).toBeGreaterThanOrEqual(frame.top);
+    }
+    checkHeader();
+    let page = skip.parentElement;
+    while (page && !/^(auto|scroll)$/.test(getComputedStyle(page).overflowY))
+      page = page.parentElement;
+    if (!page) throw Error("Daily has no scrollable page");
+    const before = skip.getBoundingClientRect().top;
+    page.scrollTop = 100;
+    await waitFor(() =>
+      expect(skip.getBoundingClientRect().top).toBeLessThan(before - 24),
+    );
+    checkHeader();
+  },
+};
+
 /** After skipping today's check-in, the morning report replaces the prompt. */
 export const TodayAfterSkip: Story = {
   beforeEach: () => resetStore(),
