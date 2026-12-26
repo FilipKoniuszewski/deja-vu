@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+# GUI Git clients may not inherit the shell's Bun installation path.
+export PATH="$PATH:${BUN_INSTALL:-$HOME/.bun}/bin"
+
+# Bun re-stages formatted files and refuses to overwrite partial selections.
+exec bun fmt --no-script --staged '**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}'
