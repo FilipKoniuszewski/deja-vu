@@ -23,3 +23,18 @@ Once reviewed examples cover common mornings and difficult cases, reserve unseen
 ### 4 · Switch only if it helps
 
 Require accurate claims and at least the same privacy protections. Switch if the candidate is more useful, or equally useful at a lower cost, with acceptable latency. Otherwise keep Sol. Retain the local fallback.
+
+## Review a morning report
+
+Start with the [target experience and evidence rules](../product/morning-report.md). Before reading a draft, write down the athlete's question, one useful observation the evidence supports and one tempting inference it cannot support. Allow multiple good answers. Include a case where leaving a section out is the best answer.
+
+Trace the observation from local records through selection, the approved writer input, verification, local edits and the displayed report. Check the linked dates. Record where a useful fact disappeared. A model cannot recover evidence it never received. A fallback or a timeout is a separate outcome.
+
+- Check every claim against the evidence available at that step. Keep the reference morning, matched days, workouts, rated sessions and paired follow-ups distinct. Check directions, exact horizons, missing readings and late edits.
+- For a joint claim, try two assignments that fit all the counts. Four harder and four disappointing sessions among eight can overlap in zero to four sessions. If every workout was rated, none were neutral and no harder session was satisfying, all four harder sessions must have been disappointing. Distinguish a logical implication from a required explicit joint count.
+- A planned interval session and a recorded ride do not prove the intervals happened. A rise in HRV alone cannot establish recovery. Avoid advice, predictions and causal explanations.
+- After factual review, ask what the athlete learned beyond the visible measurements. Compare the final text with the local summary. Check whether the most relevant experience survived and whether each extra sentence helps.
+
+Compare one change at a time on the same fictional inputs. Record the revision, contract, model and settings when applicable. Keep related scenarios together and reserve unseen cases. Blind the review where practical. Separate attempted, failed, rejected, fallback and usable responses. Include latency and known charges for failed attempts in cost per usable result. Flag missing usage. A single example can expose a bug but cannot establish general usefulness.
+
+[Early writing trials](../experiments/ai/openai-prompts.md) document earlier contracts. Use the actual inputs for the version under review. Follow [project approval rules](../../AGENTS.md) before paid calls, personal transfers or training.
