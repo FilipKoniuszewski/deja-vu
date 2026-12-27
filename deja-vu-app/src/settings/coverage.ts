@@ -130,7 +130,7 @@ export async function readCoverage(
     rated++;
     const date = shiftDay(time, 0);
     const entry = mornings.get(date) ?? null;
-    const scores = completeExperience(entry, date, workout, feedback, now);
+    const scores = completeExperience(entry, date, workout, feedback, end - 1);
     if (!scores) return;
     const pair = { date, scores };
     sport.pairs.push(pair);

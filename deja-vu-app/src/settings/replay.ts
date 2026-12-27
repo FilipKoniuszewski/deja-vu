@@ -26,6 +26,7 @@ export async function replay(
     deadlines: 0,
     failures: 0,
     pairedRatings: 0,
+    difficulty: { sparse: 0, tied: 0, conflict: 0, qualified: 0 },
     incompleteRatings: 0,
     eligible: 0,
     matched: 0,
@@ -82,6 +83,11 @@ export async function replay(
       else summary.failures++;
       continue;
     }
+    // One outcome per morning that reached the rating check, before selection.
+    if (checks.has("ratingSparse")) summary.difficulty.sparse++;
+    if (checks.has("ratingTied")) summary.difficulty.tied++;
+    if (checks.has("ratingConflict")) summary.difficulty.conflict++;
+    if (checks.has("ratingQualified")) summary.difficulty.qualified++;
     if (checks.has("ratingRead")) summary.incompleteRatings++;
     if (checks.has("recent") || checks.has("repeat")) summary.repeats++;
     if (checks.has("measured")) summary.measured++;

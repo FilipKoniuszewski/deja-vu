@@ -4,8 +4,9 @@ import { paceLabel } from "../health/formatWorkout";
 import { pace, positive } from "../training/match";
 import type { Index } from "../training/readTraining";
 import type { Observation } from "./patterns";
-
+import { historicalFeedback, savedRating } from "./trainingSummary";
 import type { Feedback } from "../checkin/workout";
+
 export type RatingRead = (id: string) => Promise<Feedback | null>;
 type Pool = {
   reference: number;
@@ -200,11 +201,8 @@ export async function measuredTraining(
         incompleteRatings = true;
         return null;
       });
-      if (f?.status !== "saved" || !("version" in f) || f.version !== 2) return;
-      const at = Date.parse(f.recordedAt),
-        edit = Date.parse(f.updatedAt);
-      if (w.end <= at && at <= edit && edit < pool.reference)
-        return f.difficulty;
+      return savedRating(historicalFeedback(f, w.end, pool.reference))
+        ?.difficulty;
     };
     const rated = [];
     for (const pair of eligible) {
@@ -217,7 +215,10 @@ export async function measuredTraining(
     }
     if (incompleteRatings) explain?.("ratingRead");
     const count = rated.length;
-    if (count >= 3 && count * 2 >= eligible.length && !signal.aborted) {
+    if (signal.aborted) return;
+    if (count < 3 || count * 2 < eligible.length) {
+      explain?.("ratingSparse");
+    } else {
       const harder = "Harder than expected";
       const left = rated.filter((r) => r.first === harder).length;
       const right = rated.filter((r) => r.second === harder).length;
@@ -232,7 +233,10 @@ export async function measuredTraining(
             ? `Across ${sample}, median workout HR was ${subset.first} bpm after similar mornings vs ${subset.second} bpm on other days.`
             : "";
       }
-      if (left !== right && context) {
+      if (left === right) explain?.("ratingTied");
+      else if (!context) explain?.("ratingConflict");
+      else {
+        explain?.("ratingQualified");
         const felt = (hard: number) =>
           hard
             ? `${hard} of ${count} felt harder than expected`
@@ -267,7 +271,7 @@ export async function measuredTraining(
     explain?.("spread");
     const count = comparable.length;
     const metricName = bike
-      ? "power"
+      ? "cycling power"
       : activity === "Swimming"
         ? "swim pace"
         : "running pace";
@@ -279,7 +283,7 @@ export async function measuredTraining(
     const difference = count === 0 ? "more than 5%" : "at most 5%";
     body =
       typical +
-      ` In ${pairs} pairs of ${name} matched by duration, ${metric} differed by ${difference}.`;
+      ` ${bike ? "Power" : "Pace"} differed by ${difference} in ${pairs} duration-matched pairs.`;
   } else {
     body = `After similar mornings, your ${n} ${name} had a median ${metric} of ${value(x)} vs ${value(y)} for ${n} ${name} of similar duration on other days.`;
     if (hr) {

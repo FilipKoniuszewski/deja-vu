@@ -146,7 +146,48 @@ test("replay uses ratings saved before that morning only after pairing", async (
     ...(await rating(id)),
     updatedAt: new Date(end).toISOString(),
   });
-  expect((await replay(end, selected, equal, signal, late)).pairedRatings).toBe(
-    0,
+  const edited = await replay(end, selected, equal, signal, late);
+  expect(edited.pairedRatings).toBe(0);
+  expect(edited.difficulty.sparse).toBe(1);
+  expect(result.difficulty).toEqual({
+    sparse: 0,
+    tied: 0,
+    conflict: 0,
+    qualified: 1,
+  });
+  const tied = await replay(end, selected, equal, signal, async (id) => ({
+    ...(await rating(id)),
+    difficulty: "As expected",
+  }));
+  expect(tied.difficulty.tied).toBe(1);
+  expect(tied.pairedRatings).toBe(0);
+
+  // The ten rated pairs have lower HR after similar mornings. All twenty
+  // pairs together have higher median HR, so the joint claim must be omitted.
+  const heart = {
+    ...equal,
+    averageHR: async (id) => {
+      if (+id < 31 || +id > 50) return 125;
+      return +id > 40 ? 140 : 120;
+    },
+  };
+  const subset = await replay(end, selected, heart, signal, async (id) =>
+    +id > 40 && +id <= 50 ? null : rating(id),
   );
+  expect(subset.difficulty.conflict).toBe(1);
+  expect(subset.pairedRatings).toBe(0);
+  const differentPace = {
+    ...index,
+    records: records.map((r, i) => ({
+      ...r,
+      meters: i >= 31 && i <= 50 ? 10000 : 8000,
+    })),
+  };
+  const mismatch = await replay(end, selected, differentPace, signal, rating);
+  expect(mismatch.difficulty).toEqual({
+    sparse: 0,
+    tied: 0,
+    conflict: 0,
+    qualified: 0,
+  });
 });

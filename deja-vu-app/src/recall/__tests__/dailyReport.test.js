@@ -141,10 +141,16 @@ test("ranking is usable before metadata and an aborted read cannot publish late 
   expect(entry.summaries).toBeNull();
 });
 
+function ratedWorkout(id) {
+  const start = date(id === "c" ? 2 : 0) + (id === "b" ? 10 : 8) * 3600000;
+  return { id, start, end: start + 3600000 };
+}
+
 async function trainingSample() {
   const { run, day, controller } = sample();
   const entry = await run();
-  entry.summaries.set(date(2), [{ id: "c" }, { id: "skip" }]);
+  entry.summaries.set(date(0), ["a", "b"].map(ratedWorkout));
+  entry.summaries.set(date(2), [ratedWorkout("c"), { id: "skip" }]);
   entry.summaries.set(date(3), [{ id: "outside" }]);
   const read = mock(async (id) =>
     id === "skip"
@@ -152,16 +158,15 @@ async function trainingSample() {
       : {
           status: "saved",
           version: 2,
+          recordedAt: new Date(ratedWorkout(id).end).toISOString(),
+          updatedAt: new Date(date(6) - 1).toISOString(),
           note: "private",
           satisfaction: "Satisfied",
           difficulty: id === "a" ? "As expected" : "Harder than expected",
         },
   );
   const score = mock(async (_dates, ids) =>
-    [...ids].map((id) => {
-      const start = date(id === "c" ? 2 : 0) + 3600000;
-      return { id, start, end: start + 1000, mean: 4 };
-    }),
+    [...ids].map((id) => ({ ...ratedWorkout(id), mean: 4 })),
   );
   const load = () =>
     dailyTraining(entry, day.date, controller.signal, score, read);
@@ -215,6 +220,23 @@ test("Daily highlights only rated matched workouts, keeps HRV and reuses the res
   entry.final = { matches: entry.search.result.matches.slice(1) };
   expect(text().training).toBeNull();
 });
+test("Daily excludes feedback recorded before completion or edited at the start of the report day", async () => {
+  for (const change of [
+    { recordedAt: new Date(ratedWorkout("c").end - 1).toISOString() },
+    { updatedAt: new Date(date(6)).toISOString() },
+  ]) {
+    const { read, load, text } = await trainingSample();
+    const original = read.getMockImplementation();
+    read.mockImplementation(async (id) => {
+      const feedback = await original(id);
+      return id === "c" ? { ...feedback, ...change } : feedback;
+    });
+    await load();
+    expect(text().training).toBeNull();
+    expect(text().workoutSummary).toBe("4 workouts across 2 days");
+  }
+});
+
 test("Daily counts satisfaction only among the harder sessions, including zero", async () => {
   for (const overlap of [0, 1]) {
     const { read, load, text } = await trainingSample();
@@ -261,7 +283,7 @@ test("Daily ignores late training observations after cancellation or reranking",
 
 test("one unreadable workout preserves the other ratings and retries on revisit", async () => {
   const { entry, read, load, text } = await trainingSample();
-  entry.summaries.get(date(0)).unshift({ id: "locked" });
+  entry.summaries.get(date(0)).unshift(ratedWorkout("locked"));
   read.mockRejectedValueOnce(new Error("locked"));
   await load();
   expect(text().training).toContain(

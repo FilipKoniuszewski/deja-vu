@@ -117,10 +117,14 @@ export function evidence(c: Context) {
       ? " (partly estimated)"
       : "";
     const days = "Across " + t.ratedDays + " similar mornings, ";
+    const satisfactionAmongHarder =
+      harder >= 2
+        ? `, and you were satisfied with ${t.harderAndSatisfied} of those ${harder}`
+        : "";
     past(
       "training",
       "difficulty",
-      days + harder + " of " + sample + caveat + " felt harder than expected.",
+      `${days}${harder} of ${sample}${caveat} felt harder than expected${satisfactionAmongHarder}.`,
     );
     past(
       "training",
@@ -224,18 +228,28 @@ export function evidence(c: Context) {
   }
   if (rested?.withHrv) {
     const j = rested.withHrv;
-    outcome(
-      "riseLessRested",
-      j.byChange.higher.worse,
-      j,
-      "HRV rose while you felt less rested",
-    );
-    outcome(
-      "fallMoreRested",
-      j.byChange.lower.better,
-      j,
-      "HRV fell while you felt more rested",
-    );
+    // Match Daily's pairedRestedText. A minority exception should not be
+    // the only joint observation available to the writer.
+    const changes = {
+      higher: "rose",
+      unchanged: "was unchanged",
+      lower: "fell",
+    };
+    const feelings = { better: "more", same: "just as", worse: "less" };
+    const combinations = [];
+    for (const direction of ["higher", "unchanged", "lower"] as const) {
+      for (const rating of ["better", "same", "worse"] as const) {
+        const count = j.byChange[direction][rating];
+        if (count * 2 >= j.coverage.total) {
+          const text = `HRV ${changes[direction]} and you felt ${feelings[rating]} rested`;
+          combinations.push({ count, text });
+        }
+      }
+    }
+    if (combinations.length === 1) {
+      const { count, text } = combinations[0];
+      outcome("hrvRested", count, j, text);
+    }
   }
   for (const a of n.ratings) {
     const field =

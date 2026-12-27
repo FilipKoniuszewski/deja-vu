@@ -13,6 +13,7 @@ import {
   minimumPairedDays,
   minimumRatedSessions,
   minimumRatedDays,
+  historicalFeedback,
   savedRating,
   trainingSummary,
   workoutObservation,
@@ -195,27 +196,28 @@ export async function dailyTraining(
       !entry.training.incomplete)
   )
     return;
-  const datesById = new Map<string, number>();
+  const workoutsById = new Map<string, { date: number; end: number }>();
   for (const { date } of result.matches)
-    for (const { id } of entry.summaries.get(date) ?? [])
-      datesById.set(id, date);
-  const items = [...datesById];
+    for (const { id, end } of entry.summaries.get(date) ?? [])
+      workoutsById.set(id, { date, end });
+  const items = [...workoutsById];
   const ratings = new Map<string, SessionOutcome["rating"]>();
   const dates = new Set<number>();
   let failed = false;
   const readRatings =
     items.length >= minimumRatedSessions &&
-    new Set(datesById.values()).size >= minimumRatedDays;
+    new Set(items.map(([, workout]) => workout.date)).size >= minimumRatedDays;
   if (readRatings) {
     for (let i = 0; i < items.length; i += 8) {
       if (signal.aborted) return;
       await Promise.all(
-        items.slice(i, i + 8).map(async ([id, date]) => {
+        items.slice(i, i + 8).map(async ([id, { date, end }]) => {
+          const feedback = await read(id).catch(() => {
+            failed = true;
+            return null;
+          });
           const rating = savedRating(
-            await read(id).catch(() => {
-              failed = true;
-              return null;
-            }),
+            historicalFeedback(feedback, end, reference),
           );
           if (rating) {
             ratings.set(id, rating);

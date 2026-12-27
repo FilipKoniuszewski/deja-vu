@@ -27,6 +27,20 @@ type RatedWorkout = Pick<SessionOutcome, "id" | "start" | "activity"> & {
   rating: NonNullable<SessionOutcome["rating"]>;
 };
 
+// Historical reports and Explore must see the same version of a workout.
+export function historicalFeedback(
+  feedback: Feedback | null,
+  end: number,
+  reference: number,
+) {
+  if (feedback?.status !== "saved") return null;
+  const recorded = Date.parse(feedback.recordedAt);
+  const edited = Date.parse(feedback.updatedAt);
+  return end <= recorded && recorded <= edited && edited < reference
+    ? feedback
+    : null;
+}
+
 export function savedRating(
   feedback: Feedback | null,
 ): SessionOutcome["rating"] {

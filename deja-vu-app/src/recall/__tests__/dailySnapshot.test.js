@@ -34,6 +34,7 @@ test("Daily keeps the chosen matches and week, waits for skip or save, and never
         {
           id: "private-id",
           start: prior + 60000,
+          end: prior + 3600000,
           activity: "Cycling",
           label: "Ride",
         },
@@ -56,7 +57,7 @@ test("Daily keeps the chosen matches and week, waits for skip or save, and never
   try {
     values.delete(key);
     expect(await build()).toBeNull();
-    const time = new Date(prior + 60000).toISOString();
+    const time = new Date(prior + 3600000).toISOString();
     values.set(
       workout,
       JSON.stringify({
@@ -78,6 +79,17 @@ test("Daily keeps the chosen matches and week, waits for skip or save, and never
     expect(JSON.stringify((await build(false)).context)).not.toContain(
       "Fictional ride",
     );
+    const saved = values.get(workout);
+    values.set(
+      workout,
+      JSON.stringify({
+        ...JSON.parse(saved),
+        updatedAt: new Date(date).toISOString(),
+      }),
+    );
+    // The workout rating and its note were the only evidence for a sparse report.
+    expect(await build()).toBeNull();
+    values.set(workout, saved);
     snapshot.week = { ...week, complete: false };
     expect((await build()).context.reference.previousSevenDays).toBeNull();
     const edited = new Date(date).setHours(16, 20);
@@ -213,6 +225,20 @@ test("one documented workout matching today's check-in survives the five-memory 
       "m4",
       "m5",
     ]);
+    check(date, 1);
+    const ride = "dejavu.workout.v1.private-Cycling6";
+    values.set(
+      ride,
+      JSON.stringify({
+        ...JSON.parse(values.get(ride)),
+        updatedAt: stamp(date),
+        note: "Edited today",
+      }),
+    );
+    const edited = await build();
+    expect(edited.localMemories[0].source).toBe("m1");
+    expect(JSON.stringify(edited)).not.toContain("Edited today");
+    workout(6, "Cycling", 11, 13);
     check(date, 1, 14);
     expect((await build()).localMemories[0].source).toBe("m1");
   } finally {

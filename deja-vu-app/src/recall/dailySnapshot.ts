@@ -21,6 +21,7 @@ import { extendContext } from "./reportContextV2";
 import {
   minimumPairedDays,
   workoutCountBand,
+  historicalFeedback,
   savedRating,
   type SessionOutcome,
 } from "./trainingSummary";
@@ -122,7 +123,11 @@ export async function dailySnapshot(
         : undefined;
     await batches(workouts, signal, async (workout) => {
       const { id, activity, start } = workout;
-      const feedback = await readFeedback(id);
+      const feedback = historicalFeedback(
+        await readFeedback(id),
+        workout.end,
+        day.date,
+      );
       if (current) {
         const date = shiftDay(start, 0);
         const earlier = completeExperience(
@@ -139,10 +144,7 @@ export async function dailySnapshot(
         activity,
         start,
         rating: savedRating(feedback),
-        note:
-          consent.notes && feedback?.status === "saved"
-            ? feedback.note
-            : undefined,
+        note: consent.notes ? feedback?.note : undefined,
       });
     });
   }

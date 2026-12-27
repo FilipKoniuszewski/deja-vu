@@ -23,6 +23,18 @@ export function ReplayCheck() {
         `Training observations ${r.observations} · Power or pace ${r.measured}`,
         `Paired difficulty comparisons ${r.pairedRatings}`,
       ];
+      const { sparse, tied, conflict, qualified } = r.difficulty;
+      const checked = sparse + tied + conflict + qualified;
+      lines.push(
+        `Mornings checked for difficulty (3+ comparable pairs) · ${checked}`,
+      );
+      if (sparse)
+        lines.push(`Too few pairs with two usable ratings · ${sparse}`);
+      if (tied) lines.push(`Equal counts of harder sessions · ${tied}`);
+      if (conflict)
+        lines.push(`Rated pairs did not confirm the HR contrast · ${conflict}`);
+      if (qualified > r.pairedRatings)
+        lines.push(`Eligible but not shown · ${qualified - r.pairedRatings}`);
       if (r.incompleteRatings)
         lines.push(`Mornings with rating read errors ${r.incompleteRatings}`);
       lines.push(

@@ -7,7 +7,7 @@ import {
 import type { Feedback } from "../checkin/workout";
 import { shiftDay } from "../health/dayNavigation";
 import type { WorkoutSummaries } from "../health/workouts";
-import { savedRating } from "./trainingSummary";
+import { historicalFeedback, savedRating } from "./trainingSummary";
 import type { Morning } from "./compare";
 
 type Source = { date: number; note: string; scores: Scores };
@@ -42,11 +42,10 @@ export async function experience(
     days?.get(date)?.filter((w) => w.start >= date && w.start < next) ?? [];
   const workouts = await Promise.all(
     sessions.slice(0, 8).map(async (w) => {
-      const f = await reads.feedback(w.id).catch(() => null);
-      const rating =
-        f?.status === "saved" && Date.parse(f.updatedAt) < reference
-          ? savedRating(f)
-          : null;
+      const feedback = await reads.feedback(w.id).catch(() => null);
+      const rating = savedRating(
+        historicalFeedback(feedback, w.end, reference),
+      );
       return { activity: w.activity, ...rating };
     }),
   );

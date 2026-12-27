@@ -137,15 +137,36 @@ test("a direct ride question counts rides alone and keeps mixed evidence labelle
   const draft = {
     text: "Today\n\nTraining\nOne of four workouts felt harder than expected.",
   };
-  const get = () =>
-    withRecordedTraining(snapshot, draft, false, [], {
+  const get = (input = draft, limited = false) =>
+    withRecordedTraining(snapshot, input, limited, [], {
       ...hint,
       question: "difficulty",
     });
-  expect((await get()).text).toContain("3 rides with a low average HR zone");
-  expect((await get()).text).toContain("“As expected”");
-  expect((await get()).sources.Training[0].days.length).toBe(3);
+  const answer = await get();
+  expect(answer.text).toContain("3 rides with a low average HR zone");
+  expect(answer.text).toContain("“As expected”");
+  expect(answer.sources.Training[0].days.length).toBe(3);
+  const limited = {
+    text: "Today\n\nNo close comparison stood out among 5 similar mornings.",
+    skipped: ["training", "familiar"],
+  };
+  const local = await get(limited, true);
+  expect(local.text).toBe(answer.text);
+  expect(local.text).not.toContain("No close comparison");
+  expect(local.skipped).toEqual(["familiar"]);
+  expect(local.sources.Training[0].days).toEqual(
+    [3, 2, 1].map((i) => localDay(new Date(day(i)))),
+  );
+  const recovery = {
+    text: "Today\n\nRecovery\nPaired readings.",
+    sources: { Recovery: [{ metric: "hrv" }] },
+  };
+  const combined = await get(recovery);
+  expect(combined.text).toBe(local.text + "\n\nRecovery\nPaired readings.");
+  expect(combined.sources.Recovery).toEqual(recovery.sources.Recovery);
   sessions[2].activity = "Swimming";
+  expect(await get(limited, true)).toEqual(limited);
+  expect(await get(recovery)).toEqual(recovery);
   expect((await get()).text).toContain("multiple sports");
 });
 
@@ -793,4 +814,49 @@ test("only the chosen comparison identifies the training topic", async () => {
     [["measured"], undefined],
   ])
     expect(trainingTopic(new Set(codes))).toBe(topic);
+});
+
+test("fresh ratings break a distinct-day tie only against a known recurring topic when both cannot fit", async () => {
+  const { draft, get, sessions, records } = ratedRides();
+  sessions.push({ ...sessions[0], ...records[3], date: day(4) });
+  draft.sources.Training[0].days = sessions
+    .map((w) => localDay(new Date(w.date)))
+    .sort();
+  draft.text =
+    "Today\n\nTraining\nAcross 4 similar mornings, you were satisfied with all 4 rated rides with a low average HR zone. Some intensity levels were estimated.";
+  const text = "Yesterday\n\nTraining\nMedian power was 199 W vs 194 W.";
+  for (const topic of [undefined, "running/output", "cycling/duration"]) {
+    const report = await get("experience", [{ text, topic }]);
+    expect(report.text).toContain("200 W vs 195 W");
+    expect(report.text).not.toContain("satisfied");
+  }
+  const recurring = [{ text, topic: "cycling/output" }];
+  expect(await get("experience", recurring)).toEqual(draft);
+  delete draft.sources.Training;
+  expect((await get("experience", recurring)).text).toContain("200 W vs 195 W");
+});
+
+test("the paired swim pace summary leaves room for difficulty and its satisfaction count", async () => {
+  const { snapshot, records, draft, get } = comparableSwims();
+  const sessions = records.slice(0, 3).map((w) => ({
+    ...w,
+    date: new Date(w.start).setHours(0, 0, 0, 0),
+    rating: { difficulty: "Harder than expected", satisfaction: "Satisfied" },
+  }));
+  sessions[2].rating.satisfaction = "Neutral";
+  snapshot.entry.training = { observation: { name: "Hard", sessions } };
+  const days = sessions.map((s) => localDay(new Date(s.date))).sort();
+  draft.sources = { Training: [{ metric: "training", days }] };
+  const line =
+    "Across 3 similar mornings, 3 of 3 rated workouts with a high average HR zone (partly estimated) felt harder than expected, and you were satisfied with 2 of those 3.";
+  draft.text = "Today\n\nTraining\n" + line;
+  const matched = new Set(snapshot.result.matches.map((m) => m.date));
+  for (const w of records)
+    if (!matched.has(new Date(w.start).setHours(0, 0, 0, 0))) w.meters = 1970;
+  const report = await get();
+  expect(report.text).toContain("2:00/100 m");
+  expect(report.text).toContain("2:02/100 m");
+  expect(report.text).toContain(line);
+  expect(report.sources.Training.at(-1)).toEqual({ metric: "training", days });
+  expect(report.text.split("Training\n")[1].length).toBeLessThanOrEqual(320);
 });

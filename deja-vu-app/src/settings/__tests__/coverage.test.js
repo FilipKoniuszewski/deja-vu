@@ -171,3 +171,13 @@ test("possible duplicates count exact sport and time groups without merging reco
   rows.push(runAt("second-bike", "Cycling"));
   expect((await run()).training.possibleDuplicateGroups).toBe(2);
 });
+
+test("the historical cutoff affects complete sessions but not saved rating counts", async () => {
+  const { add, run } = fixture();
+  add(29, 8, 2).rating.updatedAt = new Date(time(31) - 1).toISOString();
+  add(30, 8, 2).rating.updatedAt = iso(31, 0);
+  expect((await run()).training).toMatchObject({
+    rated: 2,
+    paired: { sessions: 1, days: 1 },
+  });
+});

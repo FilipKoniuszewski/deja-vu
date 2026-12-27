@@ -2,7 +2,11 @@ import { dailyTotals, loadWindow, classifyDailyLoads } from "./dailyLoad";
 import { readLoadRecords, type WorkoutSummaries } from "../health/workouts";
 import { shiftDay } from "../health/dayNavigation";
 import { readFeedback } from "../checkin/store";
-import { savedRating, type SessionOutcome } from "./trainingSummary";
+import {
+  historicalFeedback,
+  savedRating,
+  type SessionOutcome,
+} from "./trainingSummary";
 
 export async function readTrainingOutcomes(
   matches: readonly { date: number }[],
@@ -27,22 +31,17 @@ export async function readTrainingOutcomes(
   for (let i = 0; i < workouts.length && !signal.aborted; i += 8) {
     const batch = await Promise.all(
       workouts.slice(i, i + 8).map(async (workout) => {
-        const feedback = await feedbackFor(workout.id).catch(() => null);
-        if (feedback?.status === "saved") {
-          const recorded = Date.parse(feedback.recordedAt);
-          const edited = Date.parse(feedback.updatedAt);
-          if (
-            workout.end <= recorded &&
-            recorded <= edited &&
-            edited < reference
-          )
-            return {
-              ...workout,
-              rating: savedRating(feedback),
-              note: feedback.note,
-            };
-        }
-        return { ...workout, rating: null };
+        const feedback = historicalFeedback(
+          await feedbackFor(workout.id).catch(() => null),
+          workout.end,
+          reference,
+        );
+        if (!feedback) return { ...workout, rating: null };
+        return {
+          ...workout,
+          rating: savedRating(feedback),
+          note: feedback.note,
+        };
       }),
     );
     if (!signal.aborted) sessions.push(...batch);

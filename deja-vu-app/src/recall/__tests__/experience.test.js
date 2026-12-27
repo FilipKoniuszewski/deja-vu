@@ -20,6 +20,7 @@ const reads = {
         ["a", "b"].map((id, i) => ({
           id,
           start: date + (8 + i) * 3600000,
+          end: date + (9 + i) * 3600000,
           activity: "Running",
         })),
       ],
@@ -29,7 +30,8 @@ const reads = {
     version: 2,
     difficulty: "As expected",
     satisfaction: "Satisfied",
-    updatedAt: iso(id === "a" ? date : reference),
+    recordedAt: new Date(date + 10 * 3600000).toISOString(),
+    updatedAt: new Date(id === "a" ? reference - 1 : reference).toISOString(),
     note: "private",
   }),
   morning: async (day) => {
@@ -63,6 +65,25 @@ test("one recalled day keeps its readings, session attribution and exact next mo
     ],
   });
 });
+test("recall retains sessions but omits feedback first saved during the workout", async () => {
+  const result = await experience(
+    source,
+    reference,
+    {
+      ...reads,
+      feedback: async (id) => ({
+        ...(await reads.feedback(id)),
+        recordedAt: new Date(date + 8.5 * 3600000).toISOString(),
+      }),
+    },
+    signal,
+  );
+  expect(result.workouts).toEqual([
+    { activity: "Running" },
+    { activity: "Running" },
+  ]);
+});
+
 test("no reference-day outcomes or fabricated zeroes when reads fail", async () => {
   let calls = 0;
   const result = await experience(

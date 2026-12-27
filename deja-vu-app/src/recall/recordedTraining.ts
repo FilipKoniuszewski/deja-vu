@@ -359,7 +359,7 @@ export async function withRecordedTraining(
   if (direct) {
     if (specific) return keep("baseline");
     explain?.("direct");
-    if (!observation || !training) return keep("sparse");
+    if (!observation) return keep("sparse");
     if (hint.sport === "none") return keep("sport");
     choice = sportRatings(observation, hint);
     explain?.(choice ? "ratings" : "sparse");
@@ -452,15 +452,26 @@ export async function withRecordedTraining(
       const rated = draft.sources?.Training?.find(
         (g) => g.metric === "training",
       );
+      const hasRatingSources = rated?.days.length === ratings.length;
       const body = choice.body + "\nRatings · " + training.body;
-      if (rated && rated.days.length === ratings.length && body.length <= 320) {
+      if (hasRatingSources && body.length <= 320) {
         choice = { body, sources: [...choice.sources, rated] };
         explain?.("combined");
-      } else if (
-        new Set(ratings.map((r) => r.date)).size >
-        Math.min(...choice.sources.map((source) => new Set(source.days).size))
-      ) {
-        return keep("larger");
+      } else {
+        const ratedDays = new Set(ratings.map((r) => r.date)).size;
+        const comparedDays = Math.min(
+          ...choice.sources.map((source) => new Set(source.days).size),
+        );
+        if (ratedDays > comparedDays) return keep("larger");
+        if (
+          ratedDays === comparedDays &&
+          hasRatingSources &&
+          choice === measured
+        ) {
+          const kind = measured.distribution ? "spread" : "output";
+          if (past.hasTopic(`${pool.code}/${kind}`))
+            return keep("freshRatings");
+        }
       }
     }
     if (alternative && selected === "measured") explain?.("heartSpread");
