@@ -10,11 +10,19 @@ Use the [fictional target report](../product/morning-report.md) to review what e
 
 ## v9 milestone review
 
-26 December 2026 · Local changes. Stable release pending.
+26 December 2026 · **Released on Stable** in [native build `4677e14`](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/51947789206). The installation included v9.0–9.5 and the subsequent navigation fixes. The production backend stayed on Railway at `defabab`.
+
+- The v9 feature review passed 482 app tests, 103 backend tests and both typechecks. In a fictional example, five reports with known Training topics covered four distinct combinations of sport and comparison. Rewording alone added no topic.
+- The final navigation revision passed 500 app tests, app typecheck, Storybook, offline iOS export, Frontend CI and Chromatic. These app counts are successive runs. The backend suite was unchanged.
+- The [floating header](../guide.md#daily-and-the-morning-report) now respects the iPhone safe area and keeps Daily and Trends centered. Dev checks covered scrolling, tab changes and nested back gestures. On Stable the Settings footer showed **Deja Vu · Built-in** and the header cleared the status bar. See the [handoff](../agent/current-state.md#release-verification) for measured positions and test scope.
 
 The review found that recency could break ties in favor of a morning with fewer shared measurements. Explore separated difficulty from satisfaction, and a dated memory lost detail on days with several rated sessions. The [updated flow](../product/mvp-diagram.md#current-daily-reports) keeps outcomes out of the match score.
 
 Use [Recent reports](../guide.md#local-report-history) to review variety separately from factual accuracy and usefulness. Earlier votes have no reliable time or consistent meaning. Keep them visible and exclude them from future evaluation. [Personalization remains deferred](report-feedback.md). See the [device checklist](../product/iphone-checks.md#explore-and-data-quality) for sparse data, late edits and large text.
+
+### Follow-up after v9
+
+Check large text, accessibility, offline history and the first newly timestamped votes with fictional records. The [master plan](master-plan.md#versions) keeps v10 provisional. Railway already hosts the production backend. The remaining proposal concerns retention and deletion across the phone and services.
 
 ## v8 milestone review
 
@@ -68,10 +76,10 @@ This table is the agreed sequence for Deja Vu. Keep the version numbers and scop
 | **v8.5**     | Milestone review and handoff                                                                                         | [Complete](#v8-milestone-review)                                                              |
 | **v9.0**     | Review matching, sports memories and report quality                                                                  | [Findings](#v9-milestone-review)                                                              |
 | **v9.1**     | Resolve exact similarity ties by shared evidence, then recency                                                       | [Scoring rules](../adr/0005-personalized-morning-similarity.md)                               |
-| **v9.2**     | Show workout feedback and both morning check-ins in Explore                                                          | Local · exclude late feedback                                                                 |
-| **v9.3**     | Summarize difficulty across rated sessions on a remembered date                                                      | Local · check the following morning once                                                      |
-| **v9.4**     | Measure the variety of recorded Training topics                                                                      | Local · latest AI version per day                                                             |
-| **v9.5**     | Record the time of new explicit AI report ratings                                                                    | Local · no learning from votes                                                                |
+| **v9.2**     | Show workout feedback and both morning check-ins in Explore                                                          | Shipped · exclude late feedback                                                               |
+| **v9.3**     | Summarize difficulty across rated sessions on a remembered date                                                      | Shipped · check the following morning once                                                    |
+| **v9.4**     | Measure the variety of recorded Training topics                                                                      | Shipped · latest AI version per day                                                           |
+| **v9.5**     | Record the time of new explicit AI report ratings                                                                    | Shipped · no learning from votes                                                              |
 
 ### v6.0 · Private reports
 

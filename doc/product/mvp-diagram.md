@@ -613,7 +613,9 @@ flowchart TD
     Freeze --> Stats["Count rated sessions, distinct days and exact follow-up pairs"]
     Stats --> Local["Offline summary and Explore"]
     Local --> Expand["Show both morning check-ins and workout feedback available before the reference date"]
-    Stats --> Share{"Current AI consent and access?"}
+    Stats --> Active{"Daily tab active?"}
+    Active -->|No| Stop["Stop generation during the outgoing slide"]
+    Active -->|Yes| Share{"Current AI consent and access?"}
     Share -->|No| Local
     Share -->|Yes| Recall["Optional verified note recall"]
   end

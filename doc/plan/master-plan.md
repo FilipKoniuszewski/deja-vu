@@ -108,7 +108,7 @@ _A fictional example. Source: [morning-report.md](../product/morning-report.md).
 | **v6**    | Private AI reports and semantic memory            | ✅ Scope closed · device follow-up |
 | **v7**    | The complete target report                        | ✅ Scope closed · device follow-up |
 | **v8**    | Beyond the morning                                | ✅ Released on Stable              |
-| **v9**    | Better matches and report review                  | Local · release pending            |
+| **v9**    | Better matches and report review                  | ✅ Released on Stable              |
 | **v10**   | Reports anywhere                                  | 💡 Proposal                        |
 
 ✅ done · 🟡 in progress · 💡 not agreed yet, so scope and order can change
@@ -169,6 +169,8 @@ The [workout and week comparisons](../product/mvp-diagram.md#v8--training-compar
 
 ### v9 · Better matches and report review
 
+See the [v9 release and verification](roadmap.md#v9-milestone-review).
+
 - Prefer more shared measurements on an exact score tie. Show workout difficulty and satisfaction together in Explore and summarize multiple rated sessions in a dated memory.
 - Check [Training topic variety](roadmap.md#v9-milestone-review) independently of usefulness. Record when the athlete explicitly rates an AI report on the phone. Keep older votes in history.
 - Defer personalization until the athlete has deliberately rated and reviewed a range of examples. Training on personal examples requires [separate opt-in](report-feedback.md).
@@ -177,8 +179,7 @@ The [workout and week comparisons](../product/mvp-diagram.md#v8--training-compar
 
 ### v10 · Reports anywhere 💡
 
-- Move the BFF from the Mac to the cloud, so reports work at training camps and races.
-- Review retention and deletion across the iPhone, BFF and Qdrant.
+Production reports already use [Railway](../adr/0022-railway-production-backend.md) over HTTPS. Only Dev relies on the Mac. The proposed follow-up is to review retention and deletion across the iPhone, BFF and Qdrant.
 
 ---
 
