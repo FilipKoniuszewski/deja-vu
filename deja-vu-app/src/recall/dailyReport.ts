@@ -36,7 +36,12 @@ import {
   selectedHrvObservation,
 } from "./reportObservations";
 import { dailyLoadSummary } from "./dailyLoad";
-import { matchedWorkoutCounts, nextMorningHrv } from "./morningReport";
+import {
+  matchedWorkoutCounts,
+  nextMorningHrv,
+  pairedRestedText,
+  recoveryText,
+} from "./morningReport";
 import { outcomes, reportHistory } from "./outcomes";
 
 type Day = Morning & { refreshedAt: Date };
@@ -413,30 +418,14 @@ export function dailyReportQuality(entry: SavedSearch, reference: number) {
   };
 }
 
-// Prefer one unambiguous combination without choosing a direction in advance.
-function pairedRestedText(
+function previewPair(
   shared: NonNullable<ReturnType<typeof jointRecovery>>,
   possible: number,
 ) {
   const { byChange, total, estimatedLoad } = shared;
   const quality = jointQuality(total, possible, estimatedLoad, false);
   if (quality.placement === "details" || quality.placement === "omit") return;
-  const heart = { higher: "rose", unchanged: "was unchanged", lower: "fell" };
-  const rating = {
-    better: "more rested",
-    same: "just as rested",
-    worse: "less rested",
-  };
-  let text: string | undefined;
-  for (const change of ["higher", "unchanged", "lower"] as const) {
-    for (const score of ["better", "same", "worse"] as const) {
-      const count = byChange[change][score];
-      if (count * 2 < total) continue;
-      if (text) return; // Two equally frequent combinations.
-      text = `Your HRV ${heart[change]} and you felt ${rating[score]} in ${count} of ${total} comparisons with both measures.`;
-    }
-  }
-  return text;
+  return pairedRestedText(byChange, total);
 }
 
 function recoveryPreview({
@@ -448,28 +437,17 @@ function recoveryPreview({
   const rested = restedObservation(selected, next.horizon, loads);
   const observation = selectedHrvObservation(selected, next.horizon, loads);
   const heart = nextMorningHrv(observation);
-  const prefixes = {
-    "All matched days": null,
-    "1 workout": "After days with one recorded workout",
-    "2+ workouts": "After days with multiple recorded workouts",
-    "No workouts found": "After days with no recorded workouts",
-    "Low load": "After low-load days",
-    "Typical load": "After typical-load days",
-    "High load": "After high-load days",
-  };
-  const prefix = prefixes[selected.context];
   const estimated = observation?.estimatedLoad || rested?.estimatedLoad;
   const shared = observation?.joint.find((item) => item.metric === "rested");
   const paired =
     shared && !shared.ratingOnly && !personal?.incomplete
-      ? pairedRestedText(shared, selected.inRangeDays)
+      ? previewPair(shared, selected.inRangeDays)
       : undefined;
-  let recovery = paired ?? [rested?.text, heart].filter(Boolean).join(" ");
-  if (prefix && recovery) {
-    recovery =
-      prefix + ", " + recovery.charAt(0).toLowerCase() + recovery.slice(1);
-  }
-  if (estimated) recovery += " Includes estimated loads.";
+  const recovery = recoveryText(
+    selected.context,
+    paired ?? [rested?.text, heart].filter(Boolean).join(" "),
+    !!estimated,
+  );
   if (!observation) return { recovery };
   const average = Number(observation.mean.toFixed(1));
   const sign = average > 0 ? "+" : average < 0 ? "−" : "";

@@ -1,3 +1,4 @@
+import { omittedRecovery } from "./omittedRecovery";
 import { localComparison } from "./localComparison";
 import type { Check, Explain } from "../history/reportChecks";
 import { auditReport } from "../history/reportAudit";
@@ -391,6 +392,13 @@ export function createReportSession(
             status: result.status,
             checks: checks.filter((c) => c.code === "split"),
           };
+        }
+      }
+      if (!localStatus?.skipped?.includes("recovery")) {
+        const recovery = omittedRecovery(body, text, context, dates, date);
+        if (recovery) {
+          text = recovery.text;
+          sources = { ...sources, Recovery: [recovery.source] };
         }
       }
       const ready = {

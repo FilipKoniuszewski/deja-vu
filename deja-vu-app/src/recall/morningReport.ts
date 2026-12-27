@@ -1,3 +1,4 @@
+import type { jointRecovery } from "./jointRecovery";
 import { hrvObservation, type HrvObservation } from "./hrvObservation";
 import type { Outcomes } from "./outcomes";
 
@@ -40,7 +41,12 @@ export function morningReport(
   return sentences.join(" ");
 }
 
-export function nextMorningHrv(observation: HrvObservation | null) {
+export function nextMorningHrv(
+  observation: Pick<
+    HrvObservation,
+    "higher" | "lower" | "unchanged" | "total" | "horizon"
+  > | null,
+) {
   if (!observation || observation.horizon !== 1) return "";
   const { higher, lower, unchanged: same, total: count } = observation;
   const most = Math.max(higher, lower, same);
@@ -64,4 +70,51 @@ export function nextMorningHrv(observation: HrvObservation | null) {
       "."
     );
   }
+}
+
+// Prefer one unambiguous combination without choosing a direction in advance.
+export function pairedRestedText(
+  byChange: NonNullable<ReturnType<typeof jointRecovery>>["byChange"],
+  total: number,
+  timing: "" | " the next morning" = "",
+) {
+  const heart = { higher: "rose", unchanged: "was unchanged", lower: "fell" };
+  const rating = {
+    better: "more rested",
+    same: "just as rested",
+    worse: "less rested",
+  };
+  let text: string | undefined;
+  for (const change of ["higher", "unchanged", "lower"] as const) {
+    for (const score of ["better", "same", "worse"] as const) {
+      const count = byChange[change][score];
+      if (count * 2 < total) continue;
+      if (text) return; // Two equally frequent combinations.
+      text = `Your HRV ${heart[change]} and you felt ${rating[score]}${timing} in ${count} of ${total} comparisons with both measures.`;
+    }
+  }
+  return text;
+}
+
+const recoveryPrefixes = {
+  "All matched days": null,
+  "1 workout": "After days with one recorded workout",
+  "2+ workouts": "After days with multiple recorded workouts",
+  "No workouts found": "After days with no recorded workouts",
+  "Low load": "After low-load days",
+  "Typical load": "After typical-load days",
+  "High load": "After high-load days",
+};
+
+export function recoveryText(
+  group: HrvObservation["context"],
+  summary: string,
+  estimated: boolean,
+) {
+  const prefix = recoveryPrefixes[group];
+  const text =
+    prefix && summary
+      ? prefix + ", " + summary.charAt(0).toLowerCase() + summary.slice(1)
+      : summary;
+  return estimated ? text + " Includes estimated loads." : text;
 }

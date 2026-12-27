@@ -833,3 +833,92 @@ test("local comparison diagnostics stay with the saved version and discard unfin
     });
   }
 });
+
+test("omitted Recovery uses current paired mornings after local Training, with only the contributing dates", async () => {
+  const { shiftDay } = await import("../../health/dayNavigation");
+  const { localDay } = await import("../../checkin/morning");
+  const saved = [];
+  const { run, config } = await setup(async () => ({
+    save: async (row) => saved.push(row),
+  }));
+  const context = noteTrialContext("twoSessions", false);
+  const { hrv, ratings } = context.nextMorning;
+  const localDates = new Map(
+    Array.from({ length: 8 }, (_, i) => [
+      "m" + (i + 1),
+      shiftDay(date, -i - 2),
+    ]),
+  );
+  const trace = {
+    training: "omitted",
+    recovery: "omitted",
+    familiar: "omitted",
+  };
+  const day = (id) => localDay(new Date(localDates.get(id)));
+  const draft = {
+    text: today[0] + "\n\nTraining\nLocal comparison.",
+    sources: {
+      Training: [{ metric: "recorded", days: ["m1", "m2", "m3"].map(day) }],
+    },
+  };
+  const get = (question = "none", local = draft) => {
+    config.reply = (id) => ({
+      id,
+      similarMornings: 8,
+      context: today,
+      ...(trace.training === "omitted"
+        ? { limited: true, training: [] }
+        : { training: history }),
+      recovery: [],
+      familiar: [],
+      search: { question },
+      trace,
+      writer: { model: "fictional", promptVersion: "V2" },
+    });
+    return run({
+      mode: "manual",
+      build: async () => ({ identity: "current", context, localDates }),
+      recorded: async (original) => local ?? original,
+    });
+  };
+  // Three rises out of six do not constitute a majority.
+  expect((await get()).text).toBe(draft.text);
+  hrv.sources.pop();
+  hrv.coverage.total--;
+  hrv.lower--;
+  delete hrv.relativeToPrior28Days;
+  const result = await get();
+  expect(result.text).toContain(draft.text + "\n\nRecovery\n");
+  expect(result.text).toContain("3 of 5");
+  expect(result.sources.Training).toEqual(draft.sources.Training);
+  const days = hrv.sources.map(day);
+  expect(result.sources.Recovery).toEqual([{ metric: "hrv", days }]);
+  expect(saved.at(-1).audit.recovery).toEqual({
+    reason: "omitted",
+    local: "added",
+  });
+  const only = await get("none", null);
+  expect(only.text).toBe(result.text.replace(draft.text, today[0]));
+  const existing = { text: draft.text + "\n\nRecovery\nPaired readings." };
+  expect((await get("none", existing)).text).toBe(existing.text);
+  const memory = "\n\nSomething familiar\nEarlier\nA swim.";
+  const enriched = await get("none", { text: draft.text + memory });
+  expect(enriched.text).toBe(result.text + memory);
+  const skipped = { ...draft, skipped: ["recovery"] };
+  expect((await get("none", skipped)).text).toBe(draft.text);
+  trace.training = "verified";
+  expect((await get("loadHrv7")).text).toBe(draft.text);
+  trace.recovery = "rejected";
+  expect((await get()).text).toBe(draft.text);
+  trace.recovery = "omitted";
+  const rested = ratings.find((r) => r.metric === "rested");
+  delete rested.withHrv.relativeToPrior;
+  rested.withHrv.byChange.higher = { better: 0, same: 0, worse: 3 };
+  rested.worse++;
+  rested.better--;
+  const paired = await get();
+  expect(paired.text).toContain("less rested");
+  expect(paired.sources.Recovery).toEqual([{ metric: "joint", days }]);
+  localDates.delete(hrv.sources[0]);
+  expect((await get()).text).toBe(draft.text);
+});
