@@ -6,6 +6,7 @@ const labels = {
   swimming: "Comparing swims",
   strength: "Comparing strength sessions",
   kept: "Kept the original rating sample",
+  offSport: "Omitted ratings because none covered the requested sport",
   empty: "No local training observation selected",
   split: "Expanded the zero count into ratings before selection",
   load: "Prioritized the question about recovery after training load",

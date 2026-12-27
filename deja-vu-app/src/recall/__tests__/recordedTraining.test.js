@@ -97,12 +97,21 @@ test("keep specific answers, recovery and memory links, exclude repeats and repl
   expect(answer.text.endsWith(rest)).toBe(true);
   expect(answer.text).toContain("3 rides");
   expect(answer.sources.Recovery).toEqual(draft.sources.Recovery);
-  expect(
-    await withRecordedTraining(snapshot, draft, false, [], {
-      ...hint,
-      question: "difficulty",
-    }),
-  ).toMatchObject({ text: expect.stringContaining("different sport") });
+  const checks = [];
+  const direct = await withRecordedTraining(
+    snapshot,
+    draft,
+    false,
+    [],
+    { ...hint, question: "difficulty" },
+    undefined,
+    undefined,
+    (code) => checks.push(code),
+  );
+  expect(direct.text).toBe("Today\n\n" + rest);
+  expect(direct.sources).toEqual({ Recovery: draft.sources.Recovery });
+  expect(checks).toContain("offSport");
+  expect(checks).not.toContain("kept");
   expect(
     (
       await withRecordedTraining(
@@ -167,7 +176,25 @@ test("a direct ride question counts rides alone and keeps mixed evidence labelle
   sessions[2].activity = "Swimming";
   expect(await get(limited, true)).toEqual(limited);
   expect(await get(recovery)).toEqual(recovery);
-  expect((await get()).text).toContain("multiple sports");
+  expect((await get()).text).toContain("multiple sports. One of four workouts");
+  for (const s of sessions) s.activity = "Swimming";
+  const only = await withRecordedTraining(snapshot, draft, false, [], {
+    ...hint,
+    question: "satisfaction",
+  });
+  expect(only.text).toContain(
+    "None of these ratings cover the requested sport. One of four workouts",
+  );
+  sessions[0].activity = "Running";
+  const otherSports = await withRecordedTraining(
+    snapshot,
+    { ...recovery, text: draft.text + "\n\nRecovery\nPaired readings." },
+    false,
+    [],
+    { ...hint, question: "satisfaction" },
+  );
+  expect(otherSports.text).toBe(recovery.text);
+  expect(otherSports.sources).toEqual(recovery.sources);
 });
 
 test("one missing duration does not invalidate a season or change the most frequent sport", () => {
@@ -754,6 +781,15 @@ test("a recent swim pace distribution makes room for paired HR on exactly the el
   expect(
     (await get([{ ...report, topic: "swimming/heartSpread" }, prior])).text,
   ).not.toContain("within 2 bpm");
+});
+test("missing topic metadata cannot bring back an identical paired HR observation", async () => {
+  const { get } = comparableSwims();
+  const prior = { ...(await get()), topic: "swimming/spread" };
+  const heart = await get([prior]);
+  expect(heart.text).toContain("within 2 bpm in all 7");
+  expect((await get([heart, prior])).text).not.toContain("within 2 bpm");
+  const changed = { ...prior, text: prior.text.replace("2:00", "2:01") };
+  expect((await get([heart, changed])).text).toBe(prior.text);
 });
 test("different sports, sparse readings and a clear HR contrast preserve the original comparison", async () => {
   const { get, records } = comparableSwims();

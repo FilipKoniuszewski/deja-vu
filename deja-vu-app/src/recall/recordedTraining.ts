@@ -341,17 +341,31 @@ export async function withRecordedTraining(
     hint &&
     (hint.question === "difficulty" || hint.question === "satisfaction");
   function fallback() {
-    explain?.(training ? "kept" : "empty");
-    if (!training || specific || !mixed || !observation) return draft;
-    const scope =
-      new Set(observation.sessions.map((s) => s.activity)).size > 1
-        ? "These ratings cover multiple sports."
-        : "These ratings are for a different sport.";
+    if (!training) return keep("empty");
+    if (specific || !mixed || !observation) return keep("kept");
+    const includesSport = observation.sessions.some(
+      (s) => s.activity === hint.sport,
+    );
+    // Keep a standalone report readable even if no rating answers the question.
+    if (direct && !includesSport && sections.length > 1) {
+      explain?.("offSport");
+      return {
+        ...draft,
+        text: draft.text.replace("\n\nTraining\n" + training.body, ""),
+        sources: draft.sources?.Recovery
+          ? { Recovery: draft.sources.Recovery }
+          : undefined,
+      };
+    }
+    explain?.("kept");
+    const scope = includesSport
+      ? "These ratings cover multiple sports."
+      : "None of these ratings cover the requested sport.";
     return {
       ...draft,
       text: draft.text.replace(
         "\n\nTraining\n" + training.body,
-        "\n\nTraining\n" + training.body + " " + scope,
+        "\n\nTraining\n" + scope + " " + training.body,
       ),
     };
   }
@@ -402,7 +416,8 @@ export async function withRecordedTraining(
     const alternative =
       measured?.heartSpread &&
       past.hasTopic(`${pool.code}/spread`) &&
-      !past.hasTopic(`${pool.code}/heartSpread`)
+      !past.hasTopic(`${pool.code}/heartSpread`) &&
+      !past.training(measured.heartSpread.body)
         ? measured.heartSpread
         : undefined;
     if (duration && !freshDuration) explain?.("repeat");
