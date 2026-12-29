@@ -10,7 +10,7 @@ Use the [fictional target report](../product/morning-report.md) to review what e
 
 ## Next steps for Daily
 
-29 December 2026 · [Algorithm and usefulness audit](../research/daily-algorithm-audit.md). The first corrections are local. The proposal keeps the version sequence, v10 scope, ranking weights, writer and consent boundary unchanged.
+29 December 2026 · [Algorithm and usefulness audit](../research/daily-algorithm-audit.md). The first corrections and the dated example were published in [Stable OTA `01a2c2f`](../agent/current-state.md#release-verification). The version sequence, v10 scope, ranking weights, writer and consent boundary are unchanged.
 
 **The morning to design for.** After a short night and two sessions yesterday, the athlete is considering cycling intervals. Can they recognize a similar morning, name the workout they actually logged, and tell how it felt? A useful answer may be a single dated ride. The athlete should also be able to tell when the records cannot answer the question.
 
@@ -40,7 +40,7 @@ The [first ten fictional cases](../research/daily-algorithm-audit.md#daily-follo
 
 Compare the new check-in counts and dated example with the previous wording in an athlete walkthrough. Only test weight changes if relevant mornings are still lost during ranking. Keep the current method unless the alternative improves held-out relevance without more unsupported claims or an unexplained loss of coverage. [Training replay](../guide.md#training-comparisons) measures a different path.
 
-### 4. Verify on Dev before considering release
+### 4. Continue device verification
 
 Use the [iPhone checklist](../product/iphone-checks.md) with fictional records. Verify saved source dates after relaunch, tab changes, a partial read, offline recovery and the existing six-second refinement and three-second local comparison budgets. Review paired examples with the athlete. Keep [timestamped votes](report-feedback.md) separate from factual review. Leave personal transfers, training, live paid trials and release decisions outside this proposal.
 

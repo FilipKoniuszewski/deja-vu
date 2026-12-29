@@ -1,16 +1,17 @@
-# Deja Vu handoff · 27 December 2026
+# Deja Vu handoff · 29 December 2026
 
 ## Start here
 
 Follow [AGENTS.md](../../AGENTS.md). Discuss the project in Polish. Write code, UI, documentation and commits in English. See the [product context](context.md) and [roadmap](../plan/roadmap.md) before choosing new scope.
 
-- **Stable iPhone** · v9 and the navigation fixes shipped on 26 December in the [native release](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/51947789206) from `4677e14`. Installation and the production channel check passed. The Settings footer showed **Deja Vu · Built-in**. The native runtime and GitHub variable `IOS_NATIVE_SHA` matched the full commit. No pending v9 rebuild.
+- **Stable iPhone** · [Daily OTA](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/52580721847) from `961e9ea` was published to production on 29 December for the [installed native build](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/51947789206) from `4677e14`. The expected Settings footer is **Deja Vu · OTA · 01a2c2f**. Activation on the phone is unconfirmed.
 - **Production backend** · The latest successful [Railway deployment](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/52083759713) in GitHub Actions was `fe2daae`. [ADR 0022](../adr/0022-railway-production-backend.md) covers production hosting. Recheck the Railway plan before the expected trial end around 21 January 2027.
 - **Dev** · The iPhone development client uses Metro and the Mac backend. Dev and Stable have separate pairing, consent, check-ins and saved reports. Moving an index from the old Mac listener can upload every note again (`24f28e7`). Never infer the current consent or queue state from a previous session.
 - **Next** · Review the [remaining device checks](#still-to-check-on-iphone) with Filip before choosing the next product stage. [v10](../plan/master-plan.md#versions) is a proposal. Personalization remains deferred. Do not treat historical likes as reviewed examples.
 
 ## Release verification
 
+- On 29 December, 529 app tests, 105 backend tests, both typechecks, Storybook, iOS export, Frontend CI and Chromatic passed. The production manifest returned update `01a2c2f7-a22a-7539-836d-95a2e05f4f7a` with the approved runtime and the exact bundle hash. See the [fictional controls](../research/daily-algorithm-audit.md#daily-follow-up) for the comparison changes. The later audit scripts in `851a30d` are outside the released app revision. The current compatibility check will require a native build for a release including those script changes.
 - At `4677e14`, 500 app tests, typecheck, Storybook, offline iOS export, Frontend CI and Chromatic passed. Fictional screens at 320, 393 and 430 px kept the tabs centered after scrolling and switching pages. The [v9 review](../plan/roadmap.md#v9-milestone-review) distinguishes these checks from the earlier backend suite.
 - On the 393 × 852 pt Dev iPhone, the native safe area moved the header down 59 pt. The tabs stayed at y=80 and Settings at y=75 through scrolling and tab changes. A vertical edge drag kept the current screen, a cancelled swipe stayed on the subpage and a completed swipe returned one level at a time.
 - The shorter Stable check confirmed the built-in release, the same header positions and the Settings back control at y=69. Full gesture tests ran on Dev. No new live AI trial was run.
