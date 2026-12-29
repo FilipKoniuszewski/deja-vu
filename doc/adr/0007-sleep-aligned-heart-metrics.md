@@ -18,7 +18,7 @@ Updates the HRV window in [ADR 0005](0005-personalized-morning-similarity.md).
 
 Read sleep analysis from HealthKit on the phone. Prefer AutoSleep, falling back to one Apple source. Use the [main sleep block](../product/mvp-diagram.md#phase-2--local-sleep-history) between 6 pm and noon local time.
 
-Merge overlaps, subtract explicit wake intervals from that source and retain gaps. A gap longer than 90 minutes separates blocks. Attribute the longest block to the wake date.
+Merge overlaps, subtract explicit wake intervals from that source and retain gaps. A gap longer than 90 minutes separates blocks. Exclude separate blocks ending before local midnight on the wake date before comparing sources or duration. Keep the entire evening portion of an overnight block.
 
 Include a sample when its start falls inside an asleep interval, including the start and excluding the end. Select one source per metric, preferring Apple, then the most valid samples and finally bundle ID. Average positive finite values with equal weight and round the mean once. Missing sleep or missing readings leave the corresponding metric empty.
 

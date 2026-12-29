@@ -48,6 +48,21 @@ test("uses a single Apple source when AutoSleep has only in-bed data", () => {
 test("separates evening naps and clips at query time", () => {
   expect(first(sample(-6, -5), sample(-2, 12)).minutes).toBe(720);
 });
+test("a block must reach the wake date before duration or source priority matters", () => {
+  const evening = sample(-6, -2);
+  expect(first(evening)).toMatchObject({ minutes: null, intervals: [] });
+  expect(first(sample(-2, 0)).minutes).toBe(120);
+  expect(first(evening, sample(0, 3))).toMatchObject({
+    minutes: 180,
+    intervals: [{ start: hour(0), end: hour(3) }],
+  });
+  expect(
+    first(sample(-5, -4, 1, "test.sleep", "AutoSleep"), sample(-1, 7)),
+  ).toMatchObject({
+    source: "Watch",
+    minutes: 480,
+  });
+});
 test("ignores daytime naps and unsupported sources", () => {
   expect(
     first(sample(-10, -8), sample(1, 6, 1, "other", "Other")).minutes,

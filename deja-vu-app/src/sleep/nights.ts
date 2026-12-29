@@ -55,7 +55,7 @@ function subtractAwake(samples: Sample[]) {
   return intervals;
 }
 
-function longestBlock(samples: Interval[]) {
+function longestBlock(samples: Interval[], wakeDate: number) {
   const blocks: { ms: number; intervals: Interval[] }[] = [];
   for (const { start, end } of samples.sort((a, b) => a.start - b.start)) {
     const block = blocks.at(-1);
@@ -68,7 +68,11 @@ function longestBlock(samples: Interval[]) {
       else last.end = Math.max(last.end, end);
     }
   }
-  return blocks.sort((a, b) => b.ms - a.ms)[0];
+  // Keep the evening part of overnight sleep, but never let a separate
+  // nap ending yesterday win by duration or source priority.
+  return blocks
+    .filter((block) => block.intervals.at(-1)!.end >= wakeDate)
+    .sort((a, b) => b.ms - a.ms)[0];
 }
 
 export function nights(samples: Sample[], now: Date, count = 7, cutoff?: Date) {
@@ -101,7 +105,7 @@ export function nights(samples: Sample[], now: Date, count = 7, cutoff?: Date) {
           name,
           bundle,
           priority,
-          ...longestBlock(subtractAwake(group)),
+          ...longestBlock(subtractAwake(group), date),
         };
       }).filter((x) => x.priority > 0 && x.ms > 0);
       candidates.sort(
