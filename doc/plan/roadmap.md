@@ -8,6 +8,42 @@ Make the most useful historical observation easy to read on Daily. Keep workout 
 
 Use the [fictional target report](../product/morning-report.md) to review what each section adds to the visible measurements. Validate the layout, accessibility and latency [on iPhone](../product/iphone-checks.md) before choosing the final design.
 
+## Next steps for Daily
+
+29 December 2026 · [Algorithm and usefulness audit](../research/daily-algorithm-audit.md). The first corrections are local. The proposal keeps the version sequence, v10 scope, ranking weights, writer and consent boundary unchanged.
+
+**The morning to design for.** After a short night and two sessions yesterday, the athlete is considering cycling intervals. Can they recognize a similar morning, name the workout they actually logged, and tell how it felt? A useful answer may be a single dated ride. The athlete should also be able to tell when the records cannot answer the question.
+
+### 1. Make comparisons reproducible
+
+- **Implemented locally** — Classify matched training dates independently of follow-up availability. Use the same coverage rule in the Daily summary and the report request. Keep separate source dates for the smaller workout HR sample. Respect the last edit of pre-workout ratings and the first save of post-workout feedback. Retry failed check-in reads. Exclude separate naps ending before the wake date.
+- **Regression case** — The [seven-date example](../research/daily-algorithm-audit.md#1-count-the-right-days) now keeps 3/7 next-morning pairs in details and all 4/7 at both later horizons. With matches fixed, removing a reading used only at one horizon must leave the other horizons unchanged. A shared reading can legitimately affect several comparisons.
+- **Tested locally** — [Duplicate recordings and read times](../research/daily-algorithm-audit.md#daily-follow-up) led to two safeguards. Daily leaves overlapping recordings of the same sport out of rated examples and groups. Optional load refinement can fall back to workout counts after three seconds.
+- **Next** — Check whether a consistent identity rule across weeks, workout counts and loads would preserve genuine double sessions. Measure how often retries recover a complete load comparison.
+
+### 2. Answer the athlete's question
+
+- **Implemented locally** — For explicit difficulty or satisfaction questions, select the sport before choosing an intensity group. Adding unrelated runs preserves the answer about three qualifying rides and its supporting dates.
+- **Implemented locally** — A compact [One experience](../adr/0011-daily-report.md#training-and-the-next-morning) entry can show a rated workout when a group observation is unavailable. Its date opens Daily. Dates outside the matched group carry a label. A locally restored Recovery section can include the endpoint relative to the prior average when the same pairs have baselines.
+- **Next** — Check whether a reader can identify the workout and both ratings and open the correct day in one action. Include a plan without a ride, a ride without a rating and two sessions on one day. Ask what a fall from unusually high HRV means in the [random-history control](../research/daily-algorithm-audit.md#can-a-correct-observation-still-mislead).
+
+### 3. Measure whether similar mornings feel similar
+
+The [first ten fictional cases](../research/daily-algorithm-audit.md#daily-follow-up) cover sparse history, opposite ratings and missing readings. Extend the evaluation with new independently labelled cases for changing baselines, late wake-ups, varying load and timeouts. Freeze the available inputs at each reference time. Keep all later outcomes out of retrieval and tuning.
+
+| Question | Measure separately |
+| --- | --- |
+| Was a relevant date available and found? | Cases with an eligible example, then hits in the first 1, 5 and 20 among those cases. Count false matches when no example qualifies. |
+| What supported the match? | Check-ins actually compared, conflicting ratings among those compared, and unknown ratings. Separate initial and refined rankings and timeouts. |
+| Did the example survive into Daily? | From eligible dates through selection to visible sport, difficulty, satisfaction and exact follow-up. Count factual errors and missing links separately from omissions. |
+| Did it help? | On the same fictional mornings, compare correct answers, time to answer, taps and preference. Include offline, large text and VoiceOver. Report failures and abstentions. |
+
+Compare the new check-in counts and dated example with the previous wording in an athlete walkthrough. Only test weight changes if relevant mornings are still lost during ranking. Keep the current method unless the alternative improves held-out relevance without more unsupported claims or an unexplained loss of coverage. [Training replay](../guide.md#training-comparisons) measures a different path.
+
+### 4. Verify on Dev before considering release
+
+Use the [iPhone checklist](../product/iphone-checks.md) with fictional records. Verify saved source dates after relaunch, tab changes, a partial read, offline recovery and the existing six-second refinement and three-second local comparison budgets. Review paired examples with the athlete. Keep [timestamped votes](report-feedback.md) separate from factual review. Leave personal transfers, training, live paid trials and release decisions outside this proposal.
+
 ## v9 milestone review
 
 26 December 2026 · **Released on Stable** in [native build `4677e14`](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/51947789206). The installation included v9.0–9.5 and the subsequent navigation fixes. The production backend stayed on Railway at `defabab`.
