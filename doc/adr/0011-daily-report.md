@@ -19,7 +19,8 @@ The athlete needs a useful first summary before workout metadata and longer comp
 | Similar mornings                | As soon as today’s initial ranking is ready                       |
 | Workouts and days with workouts | Once session metadata is available                                |
 | Training                        | At least 3 rated sessions across 2 or more dates in one intensity |
-| The next morning                | At least 3 eligible pairs per observation                         |
+| One experience                  | No rated group observation and a comparable rated example        |
+| The next morning                | At least 3 pairs covering at least half the eligible group       |
 | HRV by load                     | At least 2 groups with 3 HRV pairs each                           |
 
 ### Startup
@@ -31,7 +32,9 @@ The athlete needs a useful first summary before workout metadata and longer comp
 
 ### Training and the next morning
 
-Read feedback only for sessions on matched dates. Score linked heart rate and zones only once saved v2 ratings could qualify. Both sections reuse the [shared observations and context selection](0009-report-observations.md#selection). With complete feedback reads, a difficulty headline also reports satisfaction among the same sessions.
+Read group feedback only for sessions on matched dates. Score linked heart rate and zones only once saved v2 ratings could qualify. Both sections reuse the [shared observations and context selection](0009-report-observations.md#selection). With complete feedback reads, a difficulty headline also reports satisfaction among the same sessions. In Daily, skip overlapping same-sport recordings with different IDs when using ratings. Flag them in the count and keep the original records.
+
+For **One experience**, consider eligible mornings in ranking order before the 20-date cap. Require all four check-in scores within one point and at least one shared concern if today has any. Keep the group unchanged. Reuse feedback already read and check up to eight further sessions. Use a check-in last edited before the first workout and the first qualifying rated session in start order. Include energy only from the exact next morning before today and before that day's first workout. Label an example outside the group. Open its date from the local summary. Keep this selection on the phone.
 
 Keep both next-morning observations in the chosen group. Missing metadata leaves the comparison ungrouped.
 
@@ -41,9 +44,9 @@ Use separate summaries if two combinations tie for half, none reaches half or co
 
 ### Load refinement
 
-Show the count comparison while loading. Check [relative load](0008-relative-daily-load.md) only when it could win: paired workout dates could match the count group's coverage, six could support two load bands, or three could accompany three paired dates without recorded workouts. Prefer load on equal coverage.
+Show the count comparison while loading. Check [relative load](0008-relative-daily-load.md) for all matched training dates whose next morning precedes today, once there are at least three such dates. Read six weeks of prior history only if at least three dates have complete scores. Reuse those classifications across days one, three and seven. At each horizon apply its date limit and assess available pairs against the entire eligible group. Prefer load on equal coverage.
 
-Stop if the session list changes and keep the earlier summary on failure. Cache classifications for the exact ranking.
+Stop if the session list changes. If the optional load read fails or exceeds three seconds, keep the count summary and allow a retry. Cache completed classifications for the exact ranking. This budget is separate from the six seconds available for refining the morning ranking.
 
 ### HRV by load
 
@@ -53,7 +56,7 @@ Show day counts and use one [HRV display unit](0012-hrv-recovery-context.md#disp
 
 | Event                            | Behavior                                                                                                               |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Tab switch                       | Reuse the day’s health snapshot, ranking and workout metadata in memory.                                               |
+| Tab switch                       | Reuse the day’s health snapshot, ranking and workout metadata. Retry the search after a failed check-in read.          |
 | Metadata arrives                 | Reuse eligible morning scores from the current ranking.                                                                |
 | Feedback edit                    | Invalidate the [training summary](0013-workout-feedback.md) by feedback revision independently of ranking.             |
 | Saved morning entry or zone edit | Invalidate the ranking. Keep the summary visible during check-in updates.                                              |

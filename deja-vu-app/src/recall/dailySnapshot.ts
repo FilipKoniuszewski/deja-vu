@@ -67,6 +67,7 @@ export async function dailySnapshot(
     !consent.reports ||
     !summaries ||
     stale() ||
+    entry.search.incompleteRanking ||
     entry.personal?.incomplete ||
     entry.training?.incomplete
   )

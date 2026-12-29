@@ -4,6 +4,7 @@ import { paceLabel } from "../health/formatWorkout";
 import { pace, positive } from "../training/match";
 import type { Index } from "../training/readTraining";
 import type { Observation } from "./patterns";
+import type { SourceGroup } from "./reportSources";
 import { historicalFeedback, savedRating } from "./trainingSummary";
 import type { Feedback } from "../checkin/workout";
 
@@ -32,6 +33,19 @@ function heartContrast(pairs: { a: number; b: number }[]) {
   const second = median(pairs.map((r) => r.b));
   const delta = first - second;
   if (Math.abs(delta) >= 3) return { first, second, delta };
+}
+
+function pairedSources(
+  pairs: { a: { date: number }; b: { date: number } }[],
+  matched: SourceGroup["metric"],
+  other: SourceGroup["metric"],
+): SourceGroup[] {
+  const days = (side: "a" | "b") =>
+    pairs.map((pair) => localDay(new Date(pair[side].date))).sort();
+  return [
+    { metric: matched, days: days("a") },
+    { metric: other, days: days("b") },
+  ];
 }
 
 // Pair once, before reading outputs. Missing measurements never trigger a
@@ -191,7 +205,8 @@ export async function measuredTraining(
   if (!hr && heart.length >= 3) explain?.("smallHeart");
   // Only a joint HR claim requires HR coverage. Otherwise every pair
   // with comparable output belongs in the rating coverage denominator.
-  const eligible = hr ? heart.map((r) => r.pair) : comparable;
+  const heartPairs = heart.map((r) => r.pair);
+  const eligible = hr ? heartPairs : comparable;
   if (ratings && eligible.length >= 3) {
     // Read feedback only for the frozen pairs. Both answers must have
     // been recorded after the workout and last edited before this morning.
@@ -245,16 +260,11 @@ export async function measuredTraining(
           body: `${context} After similar mornings, ${felt(left)}. On other days, ${felt(right)}.`,
           distribution: false,
           pairedRatings: true,
-          sources: [
-            {
-              metric: "ratedMatch",
-              days: rated.map((r) => localDay(new Date(r.pair.a.date))).sort(),
-            },
-            {
-              metric: "ratedOther",
-              days: rated.map((r) => localDay(new Date(r.pair.b.date))).sort(),
-            },
-          ],
+          sources: pairedSources(
+            rated.map((r) => r.pair),
+            "ratedMatch",
+            "ratedOther",
+          ),
         };
       }
     }
@@ -307,31 +317,11 @@ export async function measuredTraining(
     const split = parts.length ? parts.join(", ") + " and " + last : last;
     heartSpread = {
       body: `In ${heart.length} pairs of ${name} matched by duration, average ${metric} differed by at most 5%. Compared with other days, average HR after similar mornings was ${split}.`,
-      sources: [
-        {
-          metric: "recorded",
-          days: heart.map((r) => localDay(new Date(r.pair.a.date))).sort(),
-        },
-        {
-          metric: "reference",
-          days: heart.map((r) => localDay(new Date(r.pair.b.date))).sort(),
-        },
-      ],
+      sources: pairedSources(heartPairs, "recorded", "reference"),
     };
   }
-  return {
-    body,
-    distribution,
-    heartSpread,
-    sources: [
-      {
-        metric: "recorded",
-        days: readings.map((r) => localDay(new Date(r.a.date))).sort(),
-      },
-      {
-        metric: "reference",
-        days: readings.map((r) => localDay(new Date(r.b.date))).sort(),
-      },
-    ],
-  };
+  const sources = pairedSources(readings, "recorded", "reference");
+  if (hr && heartPairs.length < n)
+    sources.push(...pairedSources(heartPairs, "heartMatch", "heartOther"));
+  return { body, distribution, heartSpread, sources };
 }

@@ -46,7 +46,7 @@ In Daily date details reuse the preceding seven local dates from the same histor
 
 ### Loading and reuse
 
-In details, read additional history on opening the tab. Today's [Daily report](0011-daily-report.md) also checks load after its initial observations, when paired workout days could match or exceed the count group’s coverage or support two HRV groups in the [Daily comparison](0011-daily-report.md).
+In details, read additional history on opening the tab. Today's [Daily report](0011-daily-report.md#load-refinement) checks load after its initial observations when at least three matched training dates have a possible follow-up before today. Missing follow-up readings do not change which dates are classified.
 
 Reuse matched records and cached session scores, cancel pending batches on exit and retain completed classifications across horizon changes. All calculations stay on the phone. See [dailyLoad.ts](../../deja-vu-app/src/recall/dailyLoad.ts).
 

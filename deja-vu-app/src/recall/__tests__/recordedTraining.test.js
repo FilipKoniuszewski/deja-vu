@@ -1,11 +1,14 @@
 import { test, expect } from "bun:test";
 import { shiftDay } from "../../health/dayNavigation";
 import { localDay } from "../../checkin/morning";
+import { makeFeedback } from "../../checkin/workout";
 import { recordedTraining, withRecordedTraining } from "../recordedTraining";
 import { readSources } from "../reportSources";
+import { dailyTraining } from "../dailyReport";
 
 const ref = +new Date("2026-03-30T00:00:00");
 const day = (i) => shiftDay(ref, -i);
+const dates = (days) => days.map((i) => localDay(new Date(day(i))));
 const matches = [1, 2, 3, 4, 5].map((i) => ({ date: day(i) }));
 const hint = { question: "experience", sport: "Cycling", previous: "none" };
 const session = (i, minutes, activity = "Cycling") => ({
@@ -197,6 +200,62 @@ test("a direct ride question counts rides alone and keeps mixed evidence labelle
   expect(otherSports.sources).toEqual(recovery.sources);
 });
 
+test("additional easy runs cannot hide the answers to direct questions about hard rides", async () => {
+  const result = {
+    matches: Array.from({ length: 7 }, (_, i) => ({ date: day(i + 1) })),
+  };
+  for (const n of [5, 7]) {
+    const records = result.matches.slice(0, n).map((_, i) => ({
+      ...session(i + 1, 40, i < 3 ? "Cycling" : "Running"),
+      mean: i < 3 ? 4 : 2,
+    }));
+    const entry = {
+      search: { result },
+      summaries: new Map(records.map((w, i) => [day(i + 1), [w]])),
+    };
+    const read = async (id) => {
+      const workout = records.find((w) => w.id === id);
+      return makeFeedback(
+        workout.activity === "Cycling" ? "Satisfied" : "Neutral",
+        workout.activity === "Cycling" ? "Harder than expected" : "As expected",
+        "",
+        null,
+        new Date(workout.end),
+      );
+    };
+    await dailyTraining(
+      entry,
+      ref,
+      new AbortController().signal,
+      async () => records,
+      read,
+    );
+    expect(entry.training.observation.name).toBe(n === 5 ? "Hard" : "Easy");
+    for (const [question, answer] of [
+      ["difficulty", "Harder than expected"],
+      ["satisfaction", "Satisfied"],
+    ]) {
+      const draft = {
+        text: "Today\n\nTraining\nRated workouts.\n\nRecovery\nPaired readings.",
+      };
+      const report = await withRecordedTraining(
+        { day: { date: ref }, entry, result },
+        draft,
+        false,
+        [],
+        { ...hint, question },
+      );
+      expect(report.text).toContain(
+        `all 3 rides with a high average HR zone “${answer}”`,
+      );
+      expect(report.text).toEndWith("Recovery\nPaired readings.");
+      expect(report.sources.Training).toEqual([
+        { metric: "training", days: dates([3, 2, 1]) },
+      ]);
+    }
+  }
+});
+
 test("one missing duration does not invalidate a season or change the most frequent sport", () => {
   const rows = fixtures();
   rows.set(day(30), [{ ...session(30, 45), seconds: undefined }]);
@@ -303,9 +362,32 @@ test("pair once per date before reading power and compare HR only at similar out
   expect(calls.filter(([key]) => key === "hr")).toHaveLength(6);
   expect(calls.flat()).not.toContain("second");
   expect(result.sources.Training.map((g) => new Set(g.days).size)).toEqual([
-    4, 4,
+    4, 4, 3, 3,
   ]);
   expect((await get("experience", [result])).text).not.toContain("200 W");
+});
+
+test("moving an HR gap changes both HR source groups and preserves all output dates in history", async () => {
+  const { get, records } = measured();
+  for (const gap of [1, 2]) {
+    records[gap - 1].hr = null;
+    const report = await get();
+    expect(report.text).toContain("3 of 4 pairs");
+    expect(report.text).toContain("144 vs 138 bpm");
+    const saved = readSources(
+      JSON.stringify(report.sources),
+      localDay(new Date(ref)),
+    );
+    const all = [4, 3, 2, 1];
+    const retained = all.filter((i) => i !== gap);
+    expect(saved.Training).toEqual([
+      { metric: "recorded", days: dates(all) },
+      { metric: "reference", days: dates([9, 8, 7, 6]) },
+      { metric: "heartMatch", days: dates(retained) },
+      { metric: "heartOther", days: dates(retained.map((i) => i + 5)) },
+    ]);
+    records[gap - 1].hr = 144;
+  }
 });
 
 test("pace units differ for runs and swims and missing HR never becomes zero", async () => {

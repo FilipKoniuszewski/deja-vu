@@ -122,7 +122,8 @@ export type Rated = {
   rating: NonNullable<ReturnType<typeof savedRating>>;
 };
 type Memory = { date: number; rank: number; body: string; shared?: string[] };
-type CheckIns = Map<number, { scores: Scores; at: number }>;
+// The first save dates a following check-in. The last edit dates its scores.
+type CheckIns = Map<number, { scores: Scores; at: number; updatedAt: number }>;
 export type Year = {
   mornings?: CheckIns;
   rated: Rated[];
@@ -199,6 +200,7 @@ export async function readYear(
           mornings.set(date, {
             scores: morning.scores,
             at: Date.parse(morning.recordedAt),
+            updatedAt: Date.parse(morning.updatedAt),
           });
         const matches =
           morning &&

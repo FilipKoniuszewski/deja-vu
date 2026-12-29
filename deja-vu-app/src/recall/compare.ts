@@ -2,6 +2,7 @@ import { baselineBefore, baselineDays } from "../health/baseline";
 import { shiftDay } from "../health/dayNavigation";
 import { loadBefore, type LoadRecord } from "../health/recentLoad";
 import { fields, type Scores } from "../checkin/morning";
+import { similarCheckIn } from "../checkin/experience";
 
 export const historyDays = 365;
 const minimumScore = 75;
@@ -22,7 +23,7 @@ type Context = {
   scores?: Map<number, Scores>;
   records?: LoadRecord[];
 };
-function usable(day: Morning): day is Complete {
+export function usableMorning(day: Morning): day is Complete {
   return (
     !day.partial &&
     day.minutes !== null &&
@@ -120,7 +121,9 @@ function profiles(reference: Morning, history: Morning[], context: Context) {
   }
   return days.flatMap(({ date }, i) => {
     const day = byDate.get(date);
-    return i >= baselineDays && day && usable(day) ? [profile(day, i)] : [];
+    return i >= baselineDays && day && usableMorning(day)
+      ? [profile(day, i)]
+      : [];
   });
 }
 
@@ -235,13 +238,13 @@ export function compareMornings(
   history: Morning[],
   context: Context = {},
 ) {
-  if (!usable(reference)) return null;
+  if (!usableMorning(reference)) return null;
   const candidates = profiles(reference, history, context);
   const target = candidates.pop();
   if (!target || target.day.date !== reference.date) return null;
   // Self-comparison gives the maximum context supported by this reference.
   const possibleWeight = score(target, target).weights;
-  const matches = candidates
+  const ranked = candidates
     .map((candidate) => {
       const day = candidate.day;
       const { similarity, weights, ...parts } = score(target, candidate);
@@ -264,8 +267,22 @@ export function compareMornings(
     .sort(
       (a, b) =>
         b.score - a.score || b.sharedTerms - a.sharedTerms || b.date - a.date,
-    )
+    );
+  // Freeze the check-in shortlist before truncating the group. A supported
+  // example can fall outside the 20 without changing any group statistic.
+  const today = target.scores;
+  const checkInDates = today
+    ? ranked
+        .filter(({ date }) => similarCheckIn(today, context.scores?.get(date)))
+        .map(({ date }) => date)
+    : undefined;
+  const matches = ranked
     .slice(0, maxMatches)
     .map(({ sharedTerms, ...match }) => match);
-  return { matches, available: candidates.length, referenceChange: target.hrv };
+  return {
+    matches,
+    available: candidates.length,
+    referenceChange: target.hrv,
+    ...(checkInDates && { checkInDates }),
+  };
 }

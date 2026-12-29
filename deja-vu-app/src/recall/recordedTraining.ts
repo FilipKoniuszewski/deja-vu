@@ -2,12 +2,7 @@ import type { Observation } from "./patterns";
 import type { Explain, RecentReport, SportCode } from "../history/reportChecks";
 import { measuredTraining, type RatingRead } from "./measuredTraining";
 import type { Index } from "../training/readTraining";
-import {
-  averageZoneLabel,
-  minimumRatedDays,
-  minimumRatedSessions,
-  type workoutObservation,
-} from "./trainingSummary";
+import { averageZoneLabel, sportIntensity } from "./trainingSummary";
 import { localDay } from "../checkin/morning";
 import { shiftDay } from "../health/dayNavigation";
 import type { WorkoutSummaries } from "../health/workouts";
@@ -248,34 +243,25 @@ function durationComparison(
 }
 
 function sportRatings(
-  observation: NonNullable<ReturnType<typeof workoutObservation>>,
+  observation: NonNullable<ReturnType<typeof sportIntensity>>,
   hint: Search,
 ) {
   const name = sports.get(hint.sport)?.name;
   if (!name) return;
-  const rows = observation.sessions.filter((s) => s.activity === hint.sport);
-  const days = new Set(rows.map((s) => s.date)).size;
-  if (rows.length < minimumRatedSessions || days < minimumRatedDays) return;
-  const labels =
-    hint.question === "difficulty"
-      ? ["Easier than expected", "As expected", "Harder than expected"]
-      : ["Satisfied", "Neutral", "Disappointed"];
+  const { sessions: rows, ratedDays: days } = observation;
   const key = hint.question === "difficulty" ? "difficulty" : "satisfaction";
-  const counts = labels.flatMap((label) => {
-    const n = rows.filter((s) => s.rating[key] === label).length;
-    return n ? [{ n, label }] : [];
-  });
+  const counts = Object.entries(observation[key]).filter(([, n]) => n > 0);
   const sample =
     rows.length + " " + name + " with a " + averageZoneLabel(observation.name);
   const summary =
     counts.length === 1
-      ? "You marked all " + sample + " “" + counts[0].label + "”"
+      ? "You marked all " + sample + " “" + counts[0][0] + "”"
       : "Of " +
         sample +
         ", you marked " +
         counts
           .map(
-            ({ n, label }, i) =>
+            ([label, n], i) =>
               (i === counts.length - 1 ? "and " : "") + n + " “" + label + "”",
           )
           .join(counts.length === 2 ? " " : ", ");
@@ -375,7 +361,13 @@ export async function withRecordedTraining(
     explain?.("direct");
     if (!observation) return keep("sparse");
     if (hint.sport === "none") return keep("sport");
-    choice = sportRatings(observation, hint);
+    // The strongest group across all sports can hide a qualifying group
+    // in the sport the athlete asked about. Keep the extra groups local.
+    const groups = snapshot.entry.training?.groups ?? [
+      { name: observation.name, evidence: observation.sessions },
+    ];
+    const intensity = sportIntensity(groups, hint.sport);
+    if (intensity) choice = sportRatings(intensity, hint);
     explain?.(choice ? "ratings" : "sparse");
   } else {
     // A general note can use the same historical comparison as a morning

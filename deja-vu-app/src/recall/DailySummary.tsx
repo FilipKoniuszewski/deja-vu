@@ -1,9 +1,10 @@
 import { recoveryRows } from "./recoveryRows";
-import { ReportSourceLink } from "./ReportSourceLink";
+import { OpenReportDay, ReportSourceLink } from "./ReportSourceLink";
+import { experienceDate } from "./dailyExperience";
 import { reportSections } from "./reportSections";
 import { clock } from "../health/formatWorkout";
 import { DailyVote } from "../history/ReportHistory";
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -234,9 +235,11 @@ export function DailySummary({
   failed: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
+  const jump = useContext(OpenReportDay);
   const awaiting = awaitingReport(ai, preview, failed);
   const loading = !preview && !failed && !ai?.text && !awaiting;
-  const local = !!(preview?.training || preview?.recovery);
+  const example = preview?.experience;
+  const local = !!(preview?.training || preview?.recovery || example);
   const [disclosed, disclose] = useState(false);
   const aside = !!ai?.text || awaiting;
   const expanded = aside && disclosed;
@@ -294,6 +297,25 @@ export function DailySummary({
   ].filter((note): note is string => !!note);
   const localReport = (
     <View>
+      {example && (
+        <Pressable
+          accessibilityRole={jump ? "button" : "text"}
+          accessibilityHint={jump ? "Opens the day in Daily" : undefined}
+          disabled={!jump}
+          onPress={() => jump?.(example.date)}
+          style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+        >
+          <StoryStep
+            label="One experience"
+            color={c.fitness}
+            detail={jump && <Chevron direction="right" />}
+            last={!preview.recovery && !preview.averageHrv}
+          >
+            <Text style={s.note}>{experienceDate(example)}</Text>
+            <Text style={s.observation}>{example.body}</Text>
+          </StoryStep>
+        </Pressable>
+      )}
       {preview?.training && (
         <StoryStep
           label="Training"

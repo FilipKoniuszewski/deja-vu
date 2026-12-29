@@ -52,6 +52,10 @@ function assess(
   return { placement, total, possible, reasons } as const;
 }
 
+export function eligibleForReport(quality: ReturnType<typeof assess>) {
+  return quality.placement === "headline" || quality.placement === "caveat";
+}
+
 export function workoutQuality(
   observation: ReturnType<typeof workoutObservation>,
   incomplete = false,

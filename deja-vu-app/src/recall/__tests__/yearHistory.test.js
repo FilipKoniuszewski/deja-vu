@@ -674,7 +674,9 @@ test("one memory counts eligible ratings and only one following morning across s
       [{ text: "Today\n\n" + memory }],
     ),
   ).toBeUndefined();
+  // A later edit cannot move the original check-in past an overnight workout.
   year.rated[1].end = year.mornings.get(day(1)).at;
+  year.mornings.get(day(1)).updatedAt = day(1) + 9 * hour;
   expect(show()).not.toContain("next morning");
   year.rated[1].activity = "Running";
   year.rated[1].rating.difficulty = "As expected";
@@ -702,8 +704,7 @@ test("day seven uses completed pairs and counts intervening recorded sessions", 
   expect(loadResponse(ref, week, history.slice(2), records, 7)).toBeUndefined();
 });
 
-test("energy after consecutive days uses separate dates and needs today's context", async () => {
-  const { sequenceRecovery } = await import("../sequenceRecovery");
+function consecutiveDays() {
   const records = new Map(),
     mornings = new Map();
   for (const n of [1, 2, 4, 5, 8, 12, 13, 16, 20, 21, 24])
@@ -711,11 +712,49 @@ test("energy after consecutive days uses separate dates and needs today's contex
   const entry = (i, energy) => ({
     scores: { ...scores, energy },
     at: day(i) + 8 * hour,
+    updatedAt: day(i) + 8 * hour,
   });
   for (const n of [4, 8, 12, 16, 20, 24]) {
     mornings.set(day(n), entry(n, 4));
     mornings.set(day(n - 1), entry(n - 1, n % 8 ? 2 : 4));
   }
+  return { records, mornings, entry };
+}
+
+test("both check-ins must still precede the first workout after edits", async () => {
+  const { sequenceRecovery } = await import("../sequenceRecovery");
+  const { records, mornings } = consecutiveDays();
+  records.set(day(3), [session(3)]);
+  for (const i of [4, 3]) {
+    const checkIn = await reads(i).readMorning();
+    checkIn.scores = mornings.get(day(i)).scores;
+    const get = async (edit) => {
+      const year = await readYear(
+        ref,
+        records,
+        new Set([day(i)]),
+        hint,
+        signal,
+        {
+          ...reads(i),
+          readMorning: async () => ({ ...checkIn, updatedAt: iso(edit) }),
+        },
+      );
+      return sequenceRecovery(
+        ref,
+        records,
+        new Map([...mornings, ...year.mornings]),
+      );
+    };
+    expect(await get(session(i).start - 1)).toBeDefined();
+    expect(await get(session(i).start)).toBeUndefined();
+    expect(await get(session(i).end + 1)).toBeUndefined();
+  }
+});
+
+test("energy after consecutive days uses separate dates and needs today's context", async () => {
+  const { sequenceRecovery } = await import("../sequenceRecovery");
+  const { records, mornings, entry } = consecutiveDays();
   const get = () => sequenceRecovery(ref, records, mornings);
   const result = get();
   expect(result.body).toContain("3 of 3");
@@ -737,7 +776,11 @@ test("energy after consecutive days uses separate dates and needs today's contex
   );
   expect(draft.text).toContain("Recovery\nAfter consecutive");
   expect(draft.text).not.toContain("3 days later");
-  mornings.set(day(4), { ...entry(4, 4), at: day(4) + 12 * hour });
+  mornings.set(day(4), {
+    ...entry(4, 4),
+    at: day(4) + 12 * hour,
+    updatedAt: day(4) + 12 * hour,
+  });
   expect(get()).toBeUndefined();
   mornings.set(day(4), entry(4, 4));
   records.delete(day(2));

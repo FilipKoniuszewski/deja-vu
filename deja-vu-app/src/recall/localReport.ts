@@ -168,7 +168,7 @@ export async function localReport(
   const year = await readYear(
     date,
     summaries,
-    search.priorMornings,
+    new Set(search.priorMornings.keys()),
     hint,
     signal,
   );

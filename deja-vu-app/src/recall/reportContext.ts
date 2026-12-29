@@ -7,7 +7,11 @@ import {
   selectedHrvObservation,
   selectedRating,
 } from "./reportObservations";
-import { recoveryQuality, workoutQuality } from "./reportQuality";
+import {
+  eligibleForReport,
+  recoveryQuality,
+  workoutQuality,
+} from "./reportQuality";
 import {
   trainingSummary,
   workoutCountsByDate,
@@ -26,10 +30,6 @@ export type ReportContextInput = {
   incompleteScores?: boolean;
   incompleteFeedback?: boolean;
 };
-
-function eligible(q: ReturnType<typeof workoutQuality>) {
-  return q.placement === "headline" || q.placement === "caveat";
-}
 
 function checkIn(scores?: Scores) {
   if (!scores || !complete(scores)) return null;
@@ -92,7 +92,7 @@ export function assembleReportContext(input: Evidence) {
   const feedback = workoutQuality(workout, input.incompleteFeedback);
   const ratings = quality.ratings.flatMap(
     ({ metric, rating, joint, jointBaseline }) => {
-      if (!eligible(rating)) return [];
+      if (!eligibleForReport(rating)) return [];
       const observation = selectedRating(metric, selected, 1, loads);
       const shared = heart?.joint.find((item) => item.metric === metric);
       const { better, same, worse } = observation;
@@ -105,12 +105,12 @@ export function assembleReportContext(input: Evidence) {
           worse,
           sources: observation.pairs.map(source),
           ...(shared &&
-            eligible(joint) && {
+            eligibleForReport(joint) && {
               withHrv: {
                 coverage: joint,
                 byChange: shared.byChange,
                 sources: shared.pairs.map((p) => source(p.hrv)),
-                ...(eligible(jointBaseline) && {
+                ...(eligibleForReport(jointBaseline) && {
                   relativeToPrior: {
                     coverage: jointBaseline,
                     byBaseline: shared.byBaseline,
@@ -150,7 +150,7 @@ export function assembleReportContext(input: Evidence) {
     },
     recordedSessions: input.recordedSessions,
     training:
-      workout && eligible(feedback)
+      workout && eligibleForReport(feedback)
         ? {
             intensity: workout.name,
             coverage: feedback,
@@ -165,7 +165,7 @@ export function assembleReportContext(input: Evidence) {
       group: selected.context,
       inRangeDays: selected.inRangeDays,
       hrv:
-        heart && eligible(quality.hrv)
+        heart && eligibleForReport(quality.hrv)
           ? {
               coverage: quality.hrv,
               meanChangeMs: heart.mean,
@@ -174,7 +174,7 @@ export function assembleReportContext(input: Evidence) {
               lower: heart.lower,
               sources: heart.pairs.map(source),
               ...(heart.baseline &&
-                eligible(quality.baseline) && {
+                eligibleForReport(quality.baseline) && {
                   relativeToPrior28Days: {
                     coverage: quality.baseline,
                     meanAfterPercent: heart.baseline.after,

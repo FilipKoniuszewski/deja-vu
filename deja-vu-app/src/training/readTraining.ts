@@ -3,11 +3,13 @@ import { loadBefore } from "../health/recentLoad";
 import type { trainingIndex, readLoadRecords } from "../health/workouts";
 import { eligibleMorning, localDay } from "../checkin/morning";
 import { readMorning, readFeedback } from "../checkin/store";
+import { historicalFeedback } from "../recall/trainingSummary";
 import {
   basis,
   positive,
   rankWorkouts,
   workoutCandidates,
+  type MatchedWorkout,
   type Measured,
   type Workout,
   type Week,
@@ -69,7 +71,7 @@ async function mornings(start: number, count: number, signal: AbortSignal) {
 }
 
 export async function workoutContext(
-  w: Measured,
+  w: MatchedWorkout,
   cutoff: number,
   signal: AbortSignal,
 ) {
@@ -81,10 +83,7 @@ export async function workoutContext(
   return {
     before: values[0],
     after: values[1],
-    feedback:
-      feedback?.status === "saved" && Date.parse(feedback.updatedAt) < cutoff
-        ? feedback
-        : null,
+    feedback: historicalFeedback(feedback, w.end, cutoff),
   };
 }
 

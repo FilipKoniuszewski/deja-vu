@@ -15,7 +15,13 @@ import { StoryStep } from "../StoryStep";
 import { morningDate } from "../recall/morningDifferences";
 import type { Feedback } from "../checkin/workout";
 import { heartText, noun, sameYear, withHeart, type Rated } from "./heartText";
-import { basis, positive, type Measured, type Workout } from "./match";
+import {
+  basis,
+  positive,
+  type MatchedWorkout,
+  type Measured,
+  type Workout,
+} from "./match";
 import { matchingWorkouts, workoutContext, type Index } from "./readTraining";
 import { morningRatings } from "./morningRatings";
 import { date, s, useRead } from "./shared";
@@ -237,7 +243,13 @@ function Profile({
     </Text>
   ) : null;
 }
-function EarlierWorkout({ item, cutoff }: { item: Measured; cutoff: number }) {
+function EarlierWorkout({
+  item,
+  cutoff,
+}: {
+  item: MatchedWorkout;
+  cutoff: number;
+}) {
   const context = useRead(
     useCallback(
       (signal: AbortSignal) => workoutContext(item, cutoff, signal),
@@ -358,7 +370,7 @@ export function SimilarSection({
   matches,
 }: {
   item: Measured;
-  matches: Measured[] | null | undefined;
+  matches: MatchedWorkout[] | null | undefined;
 }) {
   const [all, setAll] = useState(false);
   const plural = noun(item) + (matches?.length === 1 ? "" : "s");

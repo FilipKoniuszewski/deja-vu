@@ -1,10 +1,20 @@
 import { recordedTraining } from "./recordedTraining";
+import { localComparison, withinDeadline } from "./localComparison";
+import {
+  dailyExperience,
+  workoutTiming,
+  type DailyExperience,
+} from "./dailyExperience";
 import { comparableSleepingHR } from "../health/metrics";
 import {
   assembleReportContext,
   type ReportContextInput,
 } from "./reportContext";
-import { jointQuality, recoveryQuality, workoutQuality } from "./reportQuality";
+import {
+  eligibleForReport,
+  recoveryQuality,
+  workoutQuality,
+} from "./reportQuality";
 import { baselineContext, signedPercent } from "./baselineContext";
 import type { WorkoutSummaries } from "../health/workouts";
 import { feedbackRevision, readFeedback } from "../checkin/store";
@@ -26,8 +36,8 @@ import {
   minimumRecoveryPairs,
   readReportMornings,
 } from "./recovery";
-import type { Morning, compareMornings } from "./compare";
-import type { searchMornings } from "./search";
+import type { Morning } from "./compare";
+import type { MorningSearch } from "./search";
 import type { Scores } from "../checkin/morning";
 import type { jointRecovery } from "./jointRecovery";
 import {
@@ -45,11 +55,10 @@ import {
 import { outcomes, reportHistory } from "./outcomes";
 
 type Day = Morning & { refreshedAt: Date };
-type Search = Awaited<ReturnType<typeof searchMornings>>;
-type Result = NonNullable<ReturnType<typeof compareMornings>>;
+type Result = NonNullable<MorningSearch["result"]>;
 export type SavedSearch = {
   version: string;
-  search: Search;
+  search: MorningSearch;
   final?: Result;
   loads?: { result: Result; values: Loads };
   personal?: {
@@ -63,6 +72,10 @@ export type SavedSearch = {
     ratedSessions: number | null;
     incomplete: boolean;
     observation: ReturnType<typeof workoutObservation>;
+    groups: ReturnType<typeof trainingSummary>;
+    experience?: DailyExperience;
+    retryExperience: boolean;
+    overlapping: boolean;
   };
   summaries: WorkoutSummaries | null;
 };
@@ -73,11 +86,12 @@ export async function dailySearch(
   day: Day,
   version: string,
   signal: AbortSignal,
-  find: (day: Day, signal: AbortSignal) => Promise<Search>,
+  find: (day: Day, signal: AbortSignal) => Promise<MorningSearch>,
 ) {
   if (signal.aborted) throw new Error("Search cancelled");
   const cached = saved.get(day);
-  if (cached?.version === version) return cached;
+  if (cached?.version === version && !cached.search.incompleteCheckIns)
+    return cached;
   const search = await find(day, signal);
   if (signal.aborted) throw new Error("Search cancelled");
   const entry: SavedSearch = {
@@ -109,27 +123,15 @@ export async function finalizeRanking(
     return initial;
   }
 
-  const controller = new AbortController();
-  const cancel = () => controller.abort();
-  const stopped = new Promise<null>((resolve) => {
-    controller.signal.addEventListener("abort", () => resolve(null), {
-      once: true,
-    });
-  });
-  signal.addEventListener("abort", cancel, { once: true });
-  const timer = setTimeout(cancel, timeoutMs);
-  try {
-    const next = await Promise.race([
-      entry.search.refine(controller.signal, includeTraining).catch(() => null),
-      stopped,
-    ]);
-    if (signal.aborted) return;
-    entry.final ??= next ?? initial;
-    return entry.final;
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", cancel);
-  }
+  const refinement = await localComparison(
+    signal,
+    (child) => entry.search.refine(child, includeTraining),
+    timeoutMs,
+  );
+  if (signal.aborted) return;
+  entry.final ??=
+    refinement.status === "completed" ? (refinement.value ?? initial) : initial;
+  return entry.final;
 }
 
 export async function dailyWorkouts(
@@ -162,8 +164,6 @@ export async function dailyRecovery(
     [1],
   );
   if (signal.aborted || (entry.final ?? entry.search.result) !== result) return;
-  // A retry can add paired dates that were absent while Keychain was locked.
-  entry.loads = undefined;
   entry.personal = { result, scores, incomplete };
 }
 
@@ -198,15 +198,23 @@ export async function dailyTraining(
     signal.aborted ||
     (entry.training?.result === result &&
       entry.training.revision === revision &&
+      !entry.training.retryExperience &&
       !entry.training.incomplete)
   )
     return;
   const workoutsById = new Map<string, { date: number; end: number }>();
-  for (const { date } of result.matches)
-    for (const { id, end } of entry.summaries.get(date) ?? [])
-      workoutsById.set(id, { date, end });
+  const timing = workoutTiming(entry.summaries);
+  let overlapping = false;
+  for (const { date } of result.matches) {
+    const workouts = entry.summaries.get(date) ?? [];
+    for (const { id, end } of workouts) {
+      if (timing.overlaps.has(id)) overlapping = true;
+      else workoutsById.set(id, { date, end });
+    }
+  }
   const items = [...workoutsById];
   const ratings = new Map<string, SessionOutcome["rating"]>();
+  const rated = new Set<string>();
   const dates = new Set<number>();
   let failed = false;
   const readRatings =
@@ -224,8 +232,9 @@ export async function dailyTraining(
           const rating = savedRating(
             historicalFeedback(feedback, end, reference),
           );
+          ratings.set(id, rating);
           if (rating) {
-            ratings.set(id, rating);
+            rated.add(id);
             dates.add(date);
           }
         }),
@@ -237,28 +246,47 @@ export async function dailyTraining(
     revision !== feedbackRevision() ||
     (entry.final ?? entry.search.result) !== result;
   if (stale()) return;
-  let observation = null;
-  if (ratings.size >= minimumRatedSessions && dates.size >= minimumRatedDays) {
-    const records = await score(dates, new Set(ratings.keys()), signal);
+  let groups: ReturnType<typeof trainingSummary> = [];
+  if (rated.size >= minimumRatedSessions && dates.size >= minimumRatedDays) {
+    const records = await score(dates, rated, signal);
     if (stale()) return;
     const sessions = records.map((record) => ({
       ...record,
       rating: ratings.get(record.id) ?? null,
     }));
     const report = outcomes(result.matches, [], reference, 1);
-    observation = workoutObservation(
-      trainingSummary(report, sessions),
-      "ratedOnly",
-    );
+    groups = trainingSummary(report, sessions);
     if (records.some((r) => r.issue === "heartRead" || r.issue === "settings"))
       failed = true;
   }
+  const observation = workoutObservation(groups, "ratedOnly");
+  let retryExperience = false;
+  const experience =
+    observation || failed
+      ? undefined
+      : await dailyExperience(
+          reference,
+          result,
+          entry.search,
+          timing,
+          ratings,
+          read,
+        ).catch(() => {
+          // A separate example cannot invalidate the group or block a report.
+          retryExperience = true;
+          return undefined;
+        });
+  if (stale()) return;
   entry.training = {
     result,
     revision,
+    groups,
     observation,
+    experience,
+    retryExperience,
+    overlapping,
     incomplete: failed,
-    ratedSessions: readRatings && !failed ? ratings.size : null,
+    ratedSessions: readRatings && !failed ? rated.size : null,
   };
 }
 
@@ -276,7 +304,7 @@ async function loadHistory(
   signal: AbortSignal,
   summaries: WorkoutSummaries,
   required: number,
-): Promise<Loads> {
+): Promise<Loads | null> {
   const { readRecoveryLoads } = await import("./readTrainingOutcomes");
   return readRecoveryLoads(dates, signal, summaries, required);
 }
@@ -286,50 +314,34 @@ export async function dailyRecoveryLoads(
   reference: number,
   signal: AbortSignal,
   read = loadHistory,
+  timeoutMs = 3000,
 ) {
   const result = entry.final ?? entry.search.result;
   const summaries = entry.summaries;
   if (!result || !summaries || signal.aborted || entry.loads?.result === result)
     return;
-  const report = nextDayReport(entry, result, reference);
-  const scores =
-    entry.personal?.result === result
-      ? entry.personal.scores
-      : new Map<number, Scores>();
-  const count = (date: number) =>
-    workoutCountBand(summaries.get(date)?.length ?? 0);
-  const all = selectContext(report, scores);
-  const byCount = selectContext(report, scores, count);
-  const useRatings = all.rested.length >= minimumRecoveryPairs;
-  const minimum = useRatings ? minimumRecoveryPairs : minimumPairedDays;
-  const primary = useRatings ? "rested" : "hrv";
-  const headlineMinimum =
-    byCount.context === "All matched days" ? minimum : byCount[primary].length;
-  const hasWorkouts = ({ date }: { date: number }) =>
-    !!summaries.get(date)?.length;
-  const trainingPairs = all.hrv.filter(hasWorkouts).length;
-  const emptyPairs = all.hrv.length - trainingPairs;
-  // A separate HRV comparison can qualify even when the headline uses
-  // check-ins or a larger workout-count group.
-  const comparisonMinimum =
-    emptyPairs >= minimumPairedDays ? minimumPairedDays : 2 * minimumPairedDays;
-  const canCompare = trainingPairs >= comparisonMinimum;
-  const canLead = all[primary].filter(hasWorkouts).length >= headlineMinimum;
-  if (!canCompare && !canLead) return;
-  const required =
-    canCompare && canLead
-      ? Math.min(headlineMinimum, comparisonMinimum)
-      : canCompare
-        ? comparisonMinimum
-        : headlineMinimum;
-  const dates = new Set(
-    (canLead ? [...all.hrv, ...all.rested] : all.hrv)
-      .filter(hasWorkouts)
-      .map((row) => row.date),
+  // All horizons share the same load labels. An absent next-day reading
+  // still counts toward coverage and says nothing about days three and seven.
+  const dates = new Set<number>();
+  for (const { date } of result.matches) {
+    if (shiftDay(date, 1) < reference && summaries.get(date)?.length)
+      dates.add(date);
+  }
+  const minimum = Math.min(minimumPairedDays, minimumRecoveryPairs);
+  if (dates.size < minimum) return;
+  const request = await withinDeadline(
+    signal,
+    (child) => read(dates, child, summaries, minimum),
+    timeoutMs,
   );
-  const values = await read(dates, signal, summaries, required);
-  if (signal.aborted || (entry.final ?? entry.search.result) !== result) return;
-  entry.loads = { result, values };
+  if (
+    request.status !== "completed" ||
+    !request.value ||
+    signal.aborted ||
+    (entry.final ?? entry.search.result) !== result
+  )
+    return;
+  entry.loads = { result, values: request.value };
 }
 
 function dailyInputs(entry: SavedSearch, result: Result, reference: number) {
@@ -418,30 +430,34 @@ export function dailyReportQuality(entry: SavedSearch, reference: number) {
   };
 }
 
-function previewPair(
-  shared: NonNullable<ReturnType<typeof jointRecovery>>,
-  possible: number,
-) {
-  const { byChange, total, estimatedLoad } = shared;
-  const quality = jointQuality(total, possible, estimatedLoad, false);
-  if (quality.placement === "details" || quality.placement === "omit") return;
-  return pairedRestedText(byChange, total);
-}
-
 function recoveryPreview({
   next,
   selected,
   loads,
   personal,
 }: ReturnType<typeof dailyInputs>) {
-  const rested = restedObservation(selected, next.horizon, loads);
-  const observation = selectedHrvObservation(selected, next.horizon, loads);
+  const quality = recoveryQuality(
+    selected,
+    next.horizon,
+    loads,
+    personal?.incomplete,
+  );
+  const rating = quality.ratings.find((r) => r.metric === "rested")!;
+  const rested = eligibleForReport(rating.rating)
+    ? restedObservation(selected, next.horizon, loads)
+    : null;
+  const observation = eligibleForReport(quality.hrv)
+    ? selectedHrvObservation(selected, next.horizon, loads)
+    : null;
   const heart = nextMorningHrv(observation);
   const estimated = observation?.estimatedLoad || rested?.estimatedLoad;
   const shared = observation?.joint.find((item) => item.metric === "rested");
   const paired =
-    shared && !shared.ratingOnly && !personal?.incomplete
-      ? previewPair(shared, selected.inRangeDays)
+    shared &&
+    !shared.ratingOnly &&
+    !personal?.incomplete &&
+    eligibleForReport(rating.joint)
+      ? pairedRestedText(shared.byChange, shared.total)
       : undefined;
   const recovery = recoveryText(
     selected.context,
@@ -531,6 +547,9 @@ export function loadComparison(
 
 export type DailyPreview = {
   headline: string;
+  checkInSummary?: string;
+  closeCheckIns?: number;
+  experience?: DailyExperience;
   workoutSummary?: string;
   training?: string | null;
   recovery?: string;
@@ -588,9 +607,27 @@ export function dailyPreview(
     }
   }
   const observation = training?.observation;
+  const checkInDates = entry.search.incompleteRanking
+    ? undefined
+    : result.checkInDates;
+  const compared = result.matches.filter(
+    (m) => m.parts?.checkIn != null,
+  ).length;
+  const closeCheckIns =
+    checkInDates &&
+    result.matches.filter((m) => checkInDates.includes(m.date)).length;
+  const checkInSummary = entry.search.incompleteRanking
+    ? "Some check-ins couldn’t be read."
+    : compared
+      ? `${compared} ${compared === 1 ? "check-in" : "check-ins"} compared · ${closeCheckIns ?? 0} similar`
+      : result.matches[0].parts
+        ? "No paired check-ins in this group"
+        : undefined;
+  if (training?.overlapping && workoutSummary)
+    workoutSummary += " · Includes overlapping recordings";
   let trainingText =
     observation?.text ??
-    (workouts
+    (workouts && !training?.experience && !training?.overlapping
       ? recordedTraining(reference, result.matches, workouts)?.body
       : undefined) ??
     null;
@@ -607,6 +644,8 @@ export function dailyPreview(
   return {
     headline,
     workoutSummary,
+    ...(checkInSummary && { checkInSummary, closeCheckIns }),
+    ...(training?.experience && { experience: training.experience }),
     training: trainingText,
     ...followUp,
     ...(loads && { byLoad: hrvByLoad(next, workouts, loads) }),

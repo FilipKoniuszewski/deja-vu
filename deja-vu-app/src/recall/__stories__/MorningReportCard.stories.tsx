@@ -1,6 +1,6 @@
 import { OpenReportDay } from "../ReportSourceLink";
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
-import { userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, within } from "storybook/test";
 import type { MorningCheckInState } from "../../checkin/MorningCheckIn";
 import type { Entry } from "../../checkin/morning";
 import { MorningReportCard, SearchUnavailable } from "../SimilarMornings";
@@ -60,6 +60,98 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
+
+const ride = {
+  date: +new Date(2026, 4, 19),
+  outsideGroup: false,
+  body: [
+    "Energy was 2/5 on both mornings.",
+    "Cycling · 1 h",
+    "Harder than expected · Satisfied",
+    "Next morning · Energy 4/5",
+  ].join("\n"),
+};
+const openDay = fn<(date: number) => void>().mockName("Open day in Daily");
+const withDayLink: Story["decorators"] = [
+  (Story) => (
+    <OpenReportDay.Provider value={openDay}>
+      <Story />
+    </OpenReportDay.Provider>
+  ),
+];
+
+/** A rated ride is available offline even without enough ratings for a group. */
+export const OneExperience: Story = {
+  decorators: withDayLink,
+  args: {
+    preview: {
+      headline: "3 similar mornings",
+      checkInSummary: "2 check-ins compared · 1 similar",
+      closeCheckIns: 1,
+      workoutSummary: "You logged 1 workout on 1 of those days.",
+      experience: ride,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: /One experience/i }),
+    );
+    await expect(openDay).toHaveBeenCalledWith(ride.date);
+  },
+};
+
+/** The example is separate from the 20 mornings counted above it. */
+export const OutsideGroup: Story = {
+  decorators: withDayLink,
+  args: {
+    preview: {
+      headline: "20 similar mornings",
+      checkInSummary: "No paired check-ins in this group",
+      closeCheckIns: 0,
+      workoutSummary: "No workouts were found on those days.",
+      experience: { ...ride, outsideGroup: true },
+    },
+  },
+};
+
+export const OverlappingRecordings: Story = {
+  args: {
+    preview: {
+      headline: "3 similar mornings",
+      checkInSummary: "2 check-ins compared · 0 similar",
+      closeCheckIns: 0,
+      workoutSummary:
+        "3 workouts across 2 days · Includes overlapping recordings",
+      recovery: "Your HRV was higher the next morning in 2 of 3 comparisons.",
+      averageHrv: "+2 ms",
+    },
+  },
+};
+
+/** HRV fell from a high starting point and still ended above baseline. */
+export const RecoveryWithBaseline: Story = {
+  args: {
+    preview: {
+      headline: "5 similar mornings",
+      checkInSummary: "3 check-ins compared · 2 similar",
+      closeCheckIns: 2,
+      workoutSummary: "5 workouts across 5 days",
+      recovery: "Your HRV was lower the next morning in 4 of 5 comparisons.",
+      averageHrv: "−8 ms",
+      nextVsPrior: "+2%",
+      baseline: { count: 5, before: 12, after: 2 },
+    },
+    ai: {
+      status: "ready",
+      text: [
+        "You slept less than usual and reported low energy.",
+        "Recovery\nYour HRV was lower the next morning in 4 of 5 comparisons. Across these 5 pairs, next-morning HRV averaged +2% relative to the prior 28-day baseline.",
+      ].join("\n\n"),
+    },
+  },
+};
+
 /** Before today's check-in the card asks first and shows nothing else. */
 export const AwaitingCheckIn: Story = { args: { checkIn: checkIn(null) } };
 export const LoadingCheckIn: Story = {

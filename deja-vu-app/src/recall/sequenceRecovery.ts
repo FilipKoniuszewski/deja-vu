@@ -56,8 +56,8 @@ export function sequenceRecovery(
     if (
       !a ||
       !b ||
-      a.at >= starts.get(date)! ||
-      b.at >= (starts.get(after) ?? Infinity)
+      a.updatedAt >= starts.get(date)! ||
+      b.updatedAt >= (starts.get(after) ?? Infinity)
     )
       continue;
     const lower = b.scores.energy < a.scores.energy;

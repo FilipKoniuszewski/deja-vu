@@ -413,14 +413,148 @@ test("a saved morning check-in contributes only when saved and last edited by th
         }),
       );
     }
-    const prior = new Set();
-    const scores = await checkIns(cutoff, new AbortController().signal, prior);
-    expect(prior.has(+yesterday)).toBe(true);
-    expect(prior.size).toBe(2);
+    const { scores, priorMornings, unreadable } = await checkIns(
+      cutoff,
+      new AbortController().signal,
+    );
+    expect(unreadable.size).toBe(0);
+    expect(priorMornings.has(+yesterday)).toBe(true);
+    expect(priorMornings.size).toBe(2);
     expect(scores.size).toBe(2);
     expect(scores.has(+yesterday)).toBe(false);
   } finally {
     keys.forEach((k) => values.delete(k));
+  }
+});
+
+test("a failed check-in read retries next visit, while an absent one stays cached", async () => {
+  const { values } = await import("../../__tests__/secureStoreMock");
+  const { searchMornings } = await import("../../recall/search");
+  const { dailySearch } = await import("../../recall/dailyReport");
+  const at = (hours) => new Date(2026, 0, 10, hours);
+  const day = {
+    date: +at(24),
+    minutes: 420,
+    hrv: 55,
+    count: 1,
+    partial: false,
+    refreshedAt: at(33),
+  };
+  const today = "dejavu.morning.v1.2026-01-11";
+  const prior = "dejavu.morning.v1.2026-01-10";
+  const entry = (time) =>
+    JSON.stringify({
+      status: "saved",
+      scores: { energy: 2, motivation: 3, rested: 2, soreness: 3 },
+      note: "",
+      recordedAt: time.toISOString(),
+      updatedAt: time.toISOString(),
+    });
+  const search = mock(async (...args) => {
+    queryCategorySamples.mockResolvedValueOnce([
+      { sourceRevision, startDate: at(0), endDate: at(7), value: 1 },
+    ]);
+    queryQuantitySamples.mockResolvedValueOnce([
+      { startDate: at(2), sourceRevision, quantity: 55 },
+    ]);
+    for (let i = 0; i < 13; i++) queryQuantitySamples.mockResolvedValueOnce([]);
+    return searchMornings(...args);
+  });
+  const visit = () =>
+    dailySearch(day, "0", new AbortController().signal, search);
+  try {
+    values.set(today, entry(at(32)));
+    values.set(prior, "unreadable");
+    const first = await visit();
+    expect(first.search.incompleteCheckIns).toBe(true);
+    expect(first.search.incompleteRanking).toBe(true);
+    expect(first.search.result.matches[0].score).toBeCloseTo(93.33);
+    values.set(prior, entry(at(8)));
+    const next = await visit();
+    expect(next.search.incompleteCheckIns).toBe(false);
+    expect(next.search.incompleteRanking).toBe(false);
+    expect(next.search.result.matches[0].score).toBe(100);
+    expect(next.search.priorMornings.has(+at(0))).toBe(true);
+    expect(first.search.result.matches[0].score).toBeCloseTo(93.33);
+    expect(await visit()).toBe(next);
+    expect(search).toHaveBeenCalledTimes(2);
+  } finally {
+    values.delete(today);
+    values.delete(prior);
+  }
+});
+
+test("a broken check-in without a comparable night cannot block three measured pairs", async () => {
+  const { values } = await import("../../__tests__/secureStoreMock");
+  const { localDay } = await import("../../checkin/morning");
+  const { feedbackRevision, morningRevision } =
+    await import("../../checkin/store");
+  const { zoneRevision } = await import("../zoneStore");
+  const { shiftDay } = await import("../dayNavigation");
+  const { searchMornings } = await import("../../recall/search");
+  const { dailySearch } = await import("../../recall/dailyReport");
+  const { dailySnapshot } = await import("../../recall/dailySnapshot");
+  const day = {
+    date: +startDate,
+    hrv: 55,
+    minutes: 420,
+    count: 1,
+    partial: false,
+    refreshedAt: new Date(new Date(startDate).setHours(9)),
+  };
+  const key = (ago) =>
+    "dejavu.morning.v1." + localDay(new Date(shiftDay(day.date, -ago)));
+  const previous = new Map(values);
+  const signal = new AbortController().signal;
+  const dates = [1, 2, 3, 4, 5, 6].map((ago) => shiftDay(day.date, -ago));
+  try {
+    const time = new Date(new Date(startDate).setHours(8)).toISOString();
+    values.set(
+      key(0),
+      JSON.stringify({
+        status: "saved",
+        recordedAt: time,
+        updatedAt: time,
+        note: "",
+        scores: { energy: 2, motivation: 3, rested: 2, soreness: 3 },
+      }),
+    );
+    values.set(key(300), "unreadable");
+    queryCategorySamples.mockResolvedValueOnce(
+      dates.map((date) => ({
+        sourceRevision,
+        startDate: new Date(date),
+        endDate: new Date(date + 7 * 3600000),
+        value: 1,
+      })),
+    );
+    queryQuantitySamples.mockResolvedValueOnce(
+      dates.map((date, i) => ({
+        startDate: new Date(date + 3600000),
+        sourceRevision,
+        quantity: i % 2 ? 55 : 80,
+      })),
+    );
+    for (let i = 0; i < 13; i++) queryQuantitySamples.mockResolvedValueOnce([]);
+    const entry = await dailySearch(
+      day,
+      morningRevision() + "-" + zoneRevision(),
+      signal,
+      searchMornings,
+    );
+    entry.summaries = new Map();
+    const result = entry.search.result;
+    expect(result.matches).toHaveLength(3);
+    expect(entry.search.incompleteCheckIns).toBe(true);
+    const snapshot = await dailySnapshot(
+      { entry, day, result, feedback: feedbackRevision(), week: null },
+      { reports: true, notes: true },
+      signal,
+    );
+    expect(snapshot?.context.nextMorning.hrv.coverage.total).toBe(3);
+  } finally {
+    values.clear();
+    for (const [k, v] of previous) values.set(k, v);
   }
 });
 
@@ -784,6 +918,38 @@ test("Daily, Trends and Recall agree on overnight HRV across midnight and a wake
   ).toEqual(at(-6));
 });
 
+test("yesterday's AutoSleep nap cannot replace the Apple night or its HRV", async () => {
+  const { readEarlierMornings } = await import("../readHealth");
+  const at = (h) => new Date(2026, 0, 1, h);
+  const watch = {
+    source: { bundleIdentifier: "com.apple.health", name: "Watch" },
+  };
+  queryCategorySamples.mockResolvedValueOnce([
+    { sourceRevision, startDate: at(-5), endDate: at(-4), value: 1 },
+    { sourceRevision: watch, startDate: at(-1), endDate: at(7), value: 1 },
+  ]);
+  queryQuantitySamples.mockResolvedValueOnce(
+    [
+      [-5, 180],
+      [-1, 60],
+      [1, 62],
+      [3, 64],
+      [5, 66],
+    ].map(([h, quantity]) => ({
+      sourceRevision: watch,
+      startDate: at(h),
+      quantity,
+    })),
+  );
+  const [night] = await readEarlierMornings(+at(24), 1, at(9));
+  expect(night).toMatchObject({
+    source: "Watch",
+    minutes: 480,
+    count: 4,
+    hrv: 63,
+  });
+});
+
 test("cardio fitness keeps the latest valid daily estimate without filling gaps", async () => {
   const { readCardioFitness } = await import("../readHealth");
   const at = (h) => new Date(2026, 0, 1, h);
@@ -1012,6 +1178,37 @@ test("Daily restricts intensity scoring to rated UUIDs even on a multi-session d
   expect(rows.map((row) => row.id)).toEqual(["rated"]);
 });
 
+test("an optional load read failure lets Daily settle and retries without next-day pairs", async () => {
+  const { dailyRecoveryLoads, dailyPreview } =
+    await import("../../recall/dailyReport");
+  const { shiftDay } = await import("../dayNavigation");
+  const matches = [2, 4, 6].map((ago) => ({
+    date: shiftDay(+startDate, -ago),
+  }));
+  const workouts = matches.map(({ date }, i) => ({
+    ...session("optional-" + i, 7, 500),
+    startDate: new Date(date + 7 * 3600000),
+    endDate: new Date(date + 8 * 3600000),
+  }));
+  const entry = {
+    search: { result: { matches }, history: [] },
+    summaries: new Map(
+      matches.map(({ date }, i) => [date, [{ id: workouts[i].uuid }]]),
+    ),
+  };
+  const load = () =>
+    dailyRecoveryLoads(entry, +startDate, new AbortController().signal);
+  queryWorkoutSamples.mockRejectedValueOnce(new Error("Unavailable"));
+  await load();
+  expect(entry.loads).toBeUndefined();
+  expect(dailyPreview(entry, +startDate).workoutSummary).toContain(
+    "3 workouts",
+  );
+  queryWorkoutSamples.mockResolvedValueOnce(workouts);
+  await load();
+  expect(entry.loads.values.size).toBe(0);
+});
+
 test("Daily rejects a changed session list before loading six weeks of baselines", async () => {
   const { readRecoveryLoads } =
     await import("../../recall/readTrainingOutcomes");
@@ -1119,7 +1316,7 @@ test("workout comparisons show both eligible check-ins across DST without notes 
   const { writeMorning } = createMorningStore();
   const at = (offset, hour) => new Date(2026, 2, 28 + offset, hour);
   const day = (offset) => localDay(at(offset, 0));
-  const workout = { id: "fictional-ride", start: +at(0, 10) };
+  const workout = { id: "fictional-ride", start: +at(0, 10), end: +at(0, 11) };
   const read = (offset) =>
     workoutContext(workout, +at(offset, 0), new AbortController().signal);
   const before = { energy: 5, soreness: 1, motivation: 4, rested: 3 };
@@ -1143,5 +1340,41 @@ test("workout comparisons show both eligible check-ins across DST without notes 
   } finally {
     await writeMorning(day(0), null);
     await writeMorning(day(1), null);
+  }
+});
+
+test("similar workouts require feedback from completion until the start of the selected date", async () => {
+  const { workoutContext } = await import("../../training/readTraining");
+  const { makeFeedback } = await import("../../checkin/workout");
+  const { values } = await import("../../__tests__/secureStoreMock");
+  const workout = {
+    id: "ride-cutoff",
+    start: +new Date(2026, 2, 28, 10),
+    end: +new Date(2026, 2, 28, 11),
+  };
+  const cutoff = +new Date(2026, 2, 29);
+  const key = "dejavu.workout.v1." + workout.id;
+  const rating = (time, prior = null) =>
+    makeFeedback(
+      "Satisfied",
+      "As expected",
+      "Fictional",
+      prior,
+      new Date(time),
+    );
+  const read = async (value) => {
+    values.set(key, JSON.stringify(value));
+    return (await workoutContext(workout, cutoff, new AbortController().signal))
+      .feedback;
+  };
+  try {
+    const valid = rating(workout.end);
+    expect(await read(valid)).toEqual(valid);
+    const last = rating(cutoff - 1, valid);
+    expect(await read(last)).toEqual(last);
+    expect(await read(rating(cutoff, valid))).toBeNull();
+    expect(await read(rating(workout.end, rating(workout.end - 1)))).toBeNull();
+  } finally {
+    values.delete(key);
   }
 });

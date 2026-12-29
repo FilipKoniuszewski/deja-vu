@@ -46,6 +46,7 @@ import {
   workoutDuration,
 } from "../health/formatWorkout";
 import {
+  useCallback,
   useState,
   useEffect,
   useRef,
@@ -179,7 +180,31 @@ export function SimilarMornings({
   const today = useToday() === localDay(new Date(day.date));
 
   const [settled, setSettled] = useState<Omit<Snapshot, "week">>();
-  const [preview, setPreview] = useState<DailyPreview>();
+  const [local, setLocal] = useState<{
+    day: typeof day;
+    version: string;
+    feedback: number;
+    preview: DailyPreview;
+  }>();
+  // An edit invalidates local claims about today's scores immediately, even
+  // if the replacement search fails. Saved reports have their own lifecycle.
+  const preview =
+    local?.day === day &&
+    local.version === revision &&
+    local.feedback === feedback
+      ? local.preview
+      : undefined;
+  const showPreview = useCallback(
+    (entry: SavedSearch) => {
+      setLocal({
+        day,
+        version: entry.version,
+        feedback: feedbackRevision(),
+        preview: dailyPreview(entry, day.date),
+      });
+    },
+    [day],
+  );
   const [attempt, retry] = useState(0);
   const cache = useRef<WorkoutCache>(new Map());
   const [result, setResult] = useState<Result | null>(null);
@@ -193,7 +218,7 @@ export function SimilarMornings({
     setSheetVersion(null);
     if (saved.current?.final && saved.current.version === revision) {
       setResult(saved.current.final);
-      setPreview(dailyPreview(saved.current, day.date));
+      showPreview(saved.current);
       setRanked(saved.current.final);
     }
   }
@@ -218,7 +243,7 @@ export function SimilarMornings({
         setSummaries(entry.summaries);
         setResult(entry.final ?? entry.search.result);
         setHistory(reportHistory(entry.search.history));
-        setPreview(dailyPreview(entry, day.date));
+        showPreview(entry);
         setRanked(entry.final);
         if (!entry.summaries && entry.search.result?.available) {
           void dailyWorkouts(entry, signal, async (signal) => {
@@ -234,7 +259,7 @@ export function SimilarMornings({
               return;
             }
             setSummaries(entry.summaries);
-            setPreview(dailyPreview(entry, day.date));
+            showPreview(entry);
           });
         }
       } catch {
@@ -253,7 +278,7 @@ export function SimilarMornings({
       controller.abort();
       request.current = null;
     };
-  }, [enabled, day, version, attempt]);
+  }, [enabled, day, version, attempt, showPreview]);
   const loadReady = load !== undefined;
   useEffect(() => {
     const entry = saved.current;
@@ -278,7 +303,7 @@ export function SimilarMornings({
         if (rankingLocked.current) return;
         setRanked(next);
         setResult(next);
-        setPreview(dailyPreview(entry, day.date));
+        showPreview(entry);
       },
     );
     return () => controller.abort();
@@ -292,26 +317,30 @@ export function SimilarMornings({
     version,
     day,
     includeTraining,
+    showPreview,
   ]);
 
   useEffect(() => {
     const entry = saved.current;
+    if (!active || open) {
+      // On return, let retries finish before history saves this ranking again.
+      setSettled(undefined);
+      return;
+    }
     if (
-      !active ||
       !today ||
       !entry ||
       !result ||
       ranked !== result ||
       busy ||
       failed ||
-      open ||
       entry.version !== revision
     )
       return;
     const controller = new AbortController();
     const { signal } = controller;
     const update = () => {
-      if (!signal.aborted) setPreview(dailyPreview(entry, day.date));
+      if (!signal.aborted) showPreview(entry);
     };
     update();
 
@@ -354,6 +383,7 @@ export function SimilarMornings({
     open,
     feedback,
     revision,
+    showPreview,
   ]);
 
   const snapshot = useMemo(() => {
@@ -552,7 +582,13 @@ export function MorningReportCard({
   const pulse = usePulse(awaiting);
   const wait = usePulse(searching);
   const [first] = ai?.text?.split("\n\n") ?? [];
-  const glance = first ?? preview?.training ?? preview?.recovery;
+  const glance =
+    first ??
+    (preview?.experience?.outsideGroup
+      ? "One experience outside this group"
+      : preview?.experience?.body) ??
+    preview?.training ??
+    preview?.recovery;
   function toggle() {
     animate();
     if (collapsed) collapsedDays.delete(date);
@@ -594,7 +630,9 @@ export function MorningReportCard({
       {/* A saved report exists only when mornings matched, so it can keep the title. */}
       {!gate && !collapsed && (!!count || !!ai?.text) && (
         <Text accessibilityRole="header" style={[dailyCard.title, s.heroTitle]}>
-          You’ve been here before
+          {preview?.closeCheckIns
+            ? "You’ve been here before"
+            : "Your past mornings"}
         </Text>
       )}
       {!gate && !collapsed && searching && !ai?.text && (
@@ -638,6 +676,9 @@ export function MorningReportCard({
               <Text style={s.count}>{count.count}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={s.countText}>{count.noun}</Text>
+                {!!preview?.checkInSummary && (
+                  <Text style={s.note}>{preview.checkInSummary}</Text>
+                )}
                 {!!preview?.workoutSummary && (
                   <Text style={s.note}>{preview.workoutSummary}</Text>
                 )}

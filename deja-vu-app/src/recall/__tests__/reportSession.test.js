@@ -886,6 +886,18 @@ test("omitted Recovery uses current paired mornings after local Training, with o
   hrv.sources.pop();
   hrv.coverage.total--;
   hrv.lower--;
+  // Both sets have five pairs, but only four mornings in common.
+  const baseline = hrv.relativeToPrior28Days;
+  expect((await get()).text).not.toContain("%");
+  baseline.sources = hrv.sources.toReversed();
+  baseline.meanAfterPercent = 1.75;
+  const full = await get();
+  expect(full.text).toContain("+1.8%");
+  expect(full.sources.Recovery).toEqual([
+    { metric: "hrv", days: hrv.sources.map(day) },
+  ]);
+  baseline.sources[0] = baseline.sources[1];
+  expect((await get()).text).not.toContain("%");
   delete hrv.relativeToPrior28Days;
   const result = await get();
   expect(result.text).toContain(draft.text + "\n\nRecovery\n");
@@ -919,6 +931,13 @@ test("omitted Recovery uses current paired mornings after local Training, with o
   const paired = await get();
   expect(paired.text).toContain("less rested");
   expect(paired.sources.Recovery).toEqual([{ metric: "joint", days }]);
+  // The endpoint, the joint observation and HRV must all cover the same dates.
+  hrv.relativeToPrior28Days = { ...baseline, sources: [...hrv.sources] };
+  expect((await get()).text).toContain("+1.8%");
+  const original = hrv.sources;
+  hrv.sources = [...original.slice(1), "different"];
+  expect((await get()).text).not.toContain("%");
+  hrv.sources = original;
   localDates.delete(hrv.sources[0]);
   expect((await get()).text).toBe(draft.text);
 });

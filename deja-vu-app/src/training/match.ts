@@ -15,6 +15,7 @@ export type Workout = Pick<
 >;
 export type Measured = Workout & Pick<Session, "averageHR" | "watts">;
 type PastWorkout = Workout & { end: number };
+export type MatchedWorkout = PastWorkout & Measured;
 export const historyDays = 365;
 export const positive = (v: number | null): v is number =>
   v !== null && Number.isFinite(v) && v > 0;

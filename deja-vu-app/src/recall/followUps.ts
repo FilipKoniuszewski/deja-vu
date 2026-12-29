@@ -11,7 +11,7 @@ import {
   selectedRating,
   type Context,
 } from "./reportObservations";
-import { recoveryQuality } from "./reportQuality";
+import { eligibleForReport, recoveryQuality } from "./reportQuality";
 import type { Loads } from "./recovery";
 import type { SourceGroup } from "./reportSources";
 
@@ -60,8 +60,7 @@ export function followUps(
       pairs: readonly { date: number; change: number }[],
       coverage: typeof quality.hrv,
     ) {
-      if (coverage.placement !== "headline" && coverage.placement !== "caveat")
-        return;
+      if (!eligibleForReport(coverage)) return;
       const higher = pairs.filter((p) => p.change > 0).length;
       const lower = pairs.filter((p) => p.change < 0).length;
       observations.push({

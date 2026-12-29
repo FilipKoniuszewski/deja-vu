@@ -86,13 +86,20 @@ export async function readRecoveryLoads(
   required: number,
 ) {
   if (signal.aborted || !dates.size) return new Map<number, never>();
+  // Keep the count summary retryable when optional HealthKit data is
+  // unavailable. Cancellation and conflicting session lists still stop Daily.
+  function unavailable(error: unknown) {
+    if (signal.aborted) throw error;
+    return null;
+  }
   const sessions = await readLoadRecords(
     Math.min(...dates),
     shiftDay(Math.max(...dates), 1),
     signal,
     dates,
-  );
+  ).catch(unavailable);
   if (signal.aborted) throw new Error("Load comparison cancelled");
+  if (!sessions) return null;
   // A changed HealthKit snapshot could turn a partial day into a low-load day.
   const expected = new Map(
     [...dates].flatMap((date) =>
@@ -105,12 +112,12 @@ export async function readRecoveryLoads(
   )
     throw new Error("Workout history changed");
   if (sessions.some((s) => s.issue === "heartRead" || s.issue === "settings"))
-    throw new Error("Workout scores unavailable");
+    return null;
   if ([...dailyTotals(sessions).values()].filter(Boolean).length < required)
     return new Map<number, never>();
   return readDailyLoads(
     [...dates].map((date) => ({ date })),
     sessions,
     signal,
-  );
+  ).catch(unavailable);
 }

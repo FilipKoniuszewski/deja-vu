@@ -197,11 +197,10 @@ export const minimumRatedSessions = 3;
 export const minimumRatedDays = 2;
 
 // Select by available evidence before looking at satisfaction or difficulty.
-export function workoutObservation(
-  groups: ReturnType<typeof trainingSummary>,
-  scope: "all" | "ratedOnly" = "all",
-) {
-  const best = groups
+function strongestIntensity<
+  T extends { name: Band; rated: number; ratedDays: number },
+>(groups: T[]): T | undefined {
+  return groups
     .filter(
       (g) =>
         (g.name === "Easy" || g.name === "Moderate" || g.name === "Hard") &&
@@ -209,6 +208,25 @@ export function workoutObservation(
         g.ratedDays >= minimumRatedDays,
     )
     .sort((a, b) => b.rated - a.rated || b.ratedDays - a.ratedDays)[0];
+}
+
+export function sportIntensity(
+  groups: { name: Band; evidence: RatedWorkout[] }[],
+  sport: string,
+) {
+  return strongestIntensity(
+    groups.map(({ name, evidence }) => {
+      const sessions = evidence.filter((session) => session.activity === sport);
+      return { name, sessions, ...ratingSummary(sessions) };
+    }),
+  );
+}
+
+export function workoutObservation(
+  groups: ReturnType<typeof trainingSummary>,
+  scope: "all" | "ratedOnly" = "all",
+) {
+  const best = strongestIntensity(groups);
   if (!best) return null;
   const { name, rated, harder, satisfied, evidence } = best;
   const workouts = rated + " rated workouts with a " + averageZoneLabel(name);

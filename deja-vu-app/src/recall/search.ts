@@ -10,14 +10,20 @@ import {
 import { readLoadRecords } from "../health/workouts";
 import { eligibleMorning, localDay, type Scores } from "../checkin/morning";
 import { readMorning, checkInCutoff } from "../checkin/store";
-import { compareMornings, historyDays, type Morning } from "./compare";
+import {
+  compareMornings,
+  historyDays,
+  usableMorning,
+  type Morning,
+} from "./compare";
 
-export async function checkIns(
-  cutoff: Date,
-  signal: AbortSignal,
-  priorMornings?: Set<number>,
-) {
+export async function checkIns(cutoff: Date, signal: AbortSignal) {
   const scores = new Map<number, Scores>();
+  const priorMornings = new Map<
+    number,
+    { scores: Scores; at: number; updatedAt: number }
+  >();
+  const unreadable = new Set<number>();
   async function read(offset: number) {
     const date = shiftDay(+cutoff, -offset);
     const limit = new Date(date);
@@ -27,11 +33,18 @@ export async function checkIns(
       cutoff.getSeconds(),
       cutoff.getMilliseconds(),
     );
-    const entry = await readMorning(localDay(limit)).catch(() => null);
+    const entry = await readMorning(localDay(limit)).catch(() => {
+      unreadable.add(date);
+      return null;
+    });
     // A previous morning can precede a workout even if it was logged later
     // on the clock than today's check-in. Keep the ranking cutoff unchanged.
     if (offset > 0 && eligibleMorning(entry, date, +cutoff))
-      priorMornings?.add(date);
+      priorMornings.set(date, {
+        scores: entry.scores,
+        at: Date.parse(entry.recordedAt),
+        updatedAt: Date.parse(entry.updatedAt),
+      });
     if (eligibleMorning(entry, date, +limit)) scores.set(date, entry.scores);
   }
   await read(0);
@@ -43,7 +56,7 @@ export async function checkIns(
         ),
       );
     }
-  return scores;
+  return { scores, priorMornings, unreadable };
 }
 // Only personal ratings may advance after a check-in. Keep the physiological
 // comparison aligned with the snapshot still shown in Daily.
@@ -58,6 +71,9 @@ export function morningCutoffs(
     ratings: new Date(Math.min(Math.max(+updatedAt, +refreshedAt), noon)),
   };
 }
+
+export type MorningSearch = Awaited<ReturnType<typeof searchMornings>>;
+
 export async function searchMornings(
   day: Morning & { refreshedAt: Date },
   signal: AbortSignal,
@@ -68,12 +84,14 @@ export async function searchMornings(
     checkInCutoff(localDay(new Date(day.date)), day.refreshedAt),
   );
   const count = historyDays + baselineDays;
-  const priorMornings = new Set<number>();
-  const [history, rates, scores] = await Promise.all([
-    readEarlierMornings(day.date, count, health, signal),
-    readMorningRates(shiftDay(day.date, -count), health).catch(() => undefined),
-    checkIns(ratings, signal, priorMornings),
-  ]);
+  const [history, rates, { scores, priorMornings, unreadable }] =
+    await Promise.all([
+      readEarlierMornings(day.date, count, health, signal),
+      readMorningRates(shiftDay(day.date, -count), health).catch(
+        () => undefined,
+      ),
+      checkIns(ratings, signal),
+    ]);
   if (signal.aborted) throw new Error("Search cancelled");
   const result = compareMornings(day, history, { rates, scores });
   let loads: Awaited<ReturnType<typeof readLoadRecords>> | undefined;
@@ -90,9 +108,7 @@ export async function searchMornings(
         : undefined,
       useSleep
         ? readSleepingRates(
-            history
-              .slice(0, historyDays)
-              .filter((n) => n.hrv && n.minutes && !n.partial),
+            history.slice(0, historyDays).filter(usableMorning),
             signal,
           ).catch(() => undefined)
         : undefined,
@@ -114,6 +130,12 @@ export async function searchMornings(
     refine,
     rates,
     priorMornings,
+    // Retry any failed read for year history. Only a potential comparison
+    // or the reference itself can leave the ranking unfinished.
+    incompleteCheckIns: unreadable.size > 0,
+    incompleteRanking:
+      unreadable.has(day.date) ||
+      history.some((n) => unreadable.has(n.date) && usableMorning(n)),
     get loads() {
       return loads;
     },

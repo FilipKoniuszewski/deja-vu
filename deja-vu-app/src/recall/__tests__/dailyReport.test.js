@@ -14,6 +14,9 @@ import {
 } from "../dailyReport";
 import { writeFeedback } from "../../checkin/store";
 import { localDay } from "../../checkin/morning";
+import { shiftDay } from "../../health/dayNavigation";
+import { followUps } from "../followUps";
+import { workoutCountBand } from "../trainingSummary";
 
 const date = (i) => +new Date(2026, 2, 28 + i);
 function sample() {
@@ -472,6 +475,12 @@ test("Daily skips impossible load groups and keeps the count summary on failure"
   summaries.delete(dates[0]);
   await load();
   expect(read).not.toHaveBeenCalled();
+  // Yesterday's follow-up would be the reference morning itself.
+  entry.search.result.matches.push({ date: date(5) });
+  summaries.set(date(5), [{ id: "yesterday" }]);
+  await load();
+  expect(read).not.toHaveBeenCalled();
+  entry.search.result.matches.pop();
   summaries.set(dates[0], [{ id: "a" }]);
   read.mockRejectedValueOnce(new Error("locked"));
   await expect(load()).rejects.toThrow("locked");
@@ -480,6 +489,21 @@ test("Daily skips impossible load groups and keeps the count summary on failure"
   );
   await load();
   expect(preview().recovery).toStartWith("After high-load days");
+});
+test("the load deadline cancels only the optional read and permits a retry", async () => {
+  const { entry, controller, load, read, preview } = await loadSample();
+  const before = preview();
+  const late = Promise.withResolvers();
+  read.mockReturnValueOnce(late.promise);
+  await dailyRecoveryLoads(entry, date(6), controller.signal, read, 1);
+  expect(read.mock.calls[0][1].aborted).toBe(true);
+  expect(controller.signal.aborted).toBe(false);
+  late.resolve(new Map());
+  await late.promise;
+  expect(entry.loads).toBeUndefined();
+  expect(preview()).toEqual(before);
+  await load();
+  expect(entry.loads.values.size).toBe(3);
 });
 test("Daily discards late loads after cancellation or a ranking change", async () => {
   for (const abort of [true, false]) {
@@ -541,6 +565,116 @@ test("Daily can show load with enough paired ratings even if HRV is missing", as
   expect(preview().averageHrv).toBeUndefined();
 });
 
+test("load membership and later HRV pairs survive missing next mornings", async () => {
+  const { day, rank, controller } = sample();
+  const entry = await rank();
+  const matches = [8, 16, 24, 32, 40, 48, 56].map((ago) => ({
+    date: shiftDay(day.date, -ago),
+  }));
+  const summaries = new Map(
+    matches.map(({ date }, i) => [
+      date,
+      i < 2 ? [{ id: i }] : [{ id: i }, { id: i + 7 }],
+    ]),
+  );
+  const count = (d) => workoutCountBand(summaries.get(d).length);
+  const classify = async (dates) =>
+    new Map(
+      [...dates].map((d) => [d, { name: "High load", estimated: false }]),
+    );
+  entry.summaries = summaries;
+  entry.search.result.matches = matches;
+  const expected = matches
+    .slice(0, 4)
+    .map(({ date }) => localDay(new Date(date)));
+  for (const available of [4, 3, 0]) {
+    const history = matches.flatMap(({ date }, i) => {
+      const rows = [{ date, hrv: 65 }];
+      if (i < available) rows.push({ date: shiftDay(date, 1), hrv: 55 });
+      if (i < 4)
+        for (const h of [3, 7])
+          rows.push({ date: shiftDay(date, h), hrv: i === 3 ? 80 : 55 });
+      return rows;
+    });
+    entry.search.history = history;
+    entry.loads = undefined;
+    await dailyRecoveryLoads(entry, day.date, controller.signal, classify);
+    const next = dailyReportContext(day, "0", null).context.nextMorning;
+    expect(next.inRangeDays).toBe(7);
+    const preview = dailyPreview(entry, day.date);
+    if (available === 4) {
+      expect(next.hrv.coverage).toMatchObject({ total: 4, possible: 7 });
+      expect(preview.recovery).toContain("4 of 4");
+    } else {
+      expect(next.hrv).toBeNull();
+      expect(preview.recovery).toBeFalsy();
+      expect(preview.averageHrv).toBeUndefined();
+    }
+    const later = followUps(
+      matches,
+      history,
+      day.date,
+      new Map(),
+      count,
+      entry.loads?.values,
+    );
+    expect(later.summaries).toEqual(
+      [3, 7].map((horizon) => ({
+        horizon,
+        group: "High load",
+        possible: 7,
+        observations: [
+          {
+            metric: "hrv",
+            higher: 1,
+            lower: 3,
+            unchanged: 0,
+            estimated: false,
+          },
+        ],
+      })),
+    );
+    expect(later.sources).toEqual(
+      [3, 7].map((horizon) => ({
+        metric: "hrv",
+        horizon,
+        days: expected,
+      })),
+    );
+  }
+});
+
+test("the local preview uses the same half-coverage threshold as the report for each measure", async () => {
+  const { rank, day } = sample();
+  const entry = await rank();
+  const { result, history } = entry.search;
+  const scores = new Map(
+    history.map(({ date }, i) => [
+      date,
+      { energy: 3, motivation: 4, rested: i % 2 ? 2 : 4, soreness: 1 },
+    ]),
+  );
+  entry.personal = { result, scores, incomplete: false };
+  result.matches.push(...[-2, -4, -6].map((i) => ({ date: date(i) })));
+  history.push(...[-2, -4, -6, -8].map((i) => ({ date: date(i), hrv: 55 })));
+  const preview = () => dailyPreview(entry, day.date);
+  expect(preview().recovery).toContain("3 of 3 comparisons with both measures");
+  result.matches.push({ date: date(-8) });
+  expect(preview().recovery).toBeFalsy();
+  expect(preview().averageHrv).toBeUndefined();
+  history.push({ date: date(-1), hrv: 55 });
+  expect(preview().recovery).toContain("higher the next morning in 3 of 4");
+  expect(preview().recovery).not.toContain("rested");
+  scores.set(date(-4), scores.get(date(0)));
+  scores.set(date(-3), scores.get(date(1)));
+  history.pop();
+  expect(preview().recovery).toContain(
+    "less rested the next morning in 4 of 4",
+  );
+  expect(preview().recovery).not.toContain("HRV");
+  expect(preview().averageHrv).toBeUndefined();
+});
+
 async function comparisonSample() {
   const { rank } = sample();
   const entry = await rank();
@@ -576,7 +710,9 @@ test("Daily compares load with no recorded workout and exposes only paired dates
   const { entry, load, preview, read } = await comparisonSample();
   expect(preview().byLoad).toBeUndefined();
   await load();
-  expect([...read.mock.calls[0][0]]).toEqual([6, 8, 10, 12, 14, 16].map(date));
+  expect([...read.mock.calls[0][0]]).toEqual(
+    [6, 8, 10, 12, 14, 16, 18].map(date),
+  );
   const { byLoad, recovery } = preview();
   expect(recovery).toContain("one recorded workout");
   expect(
@@ -605,7 +741,8 @@ test("Daily still compares two load bands when the workout count group is larger
   const { entry, result, load, preview, read } = await comparisonSample();
   result.matches = result.matches.slice(3);
   await load();
-  expect(read.mock.calls[0][3]).toBe(6);
+  // A single three-date group can still qualify at another horizon.
+  expect(read.mock.calls[0][3]).toBe(3);
   expect(preview().byLoad.map((g) => g.label)).toEqual([
     "Low load",
     "High load",
