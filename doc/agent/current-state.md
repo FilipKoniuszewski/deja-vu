@@ -5,7 +5,7 @@
 Follow [AGENTS.md](../../AGENTS.md). Discuss the project in Polish. Write code, UI, documentation and commits in English. See the [product context](context.md) and [roadmap](../plan/roadmap.md) before choosing new scope.
 
 - **Stable iPhone** · v9 and the navigation fixes shipped on 26 December in the [native release](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/51947789206) from `4677e14`. Installation and the production channel check passed. The Settings footer showed **Deja Vu · Built-in**. The native runtime and GitHub variable `IOS_NATIVE_SHA` matched the full commit. No pending v9 rebuild.
-- **Production backend** · The latest successful Railway deployment recorded in GitHub Actions was `defabab`. The iOS release did not redeploy the backend. [ADR 0022](../adr/0022-railway-production-backend.md) covers production hosting. Recheck the Railway plan before the expected trial end around 21 January 2027.
+- **Production backend** · The latest successful [Railway deployment](https://github.com/FilipKoniuszewski/deja-vu/actions/runs/52083759713) in GitHub Actions was `fe2daae`. [ADR 0022](../adr/0022-railway-production-backend.md) covers production hosting. Recheck the Railway plan before the expected trial end around 21 January 2027.
 - **Dev** · The iPhone development client uses Metro and the Mac backend. Dev and Stable have separate pairing, consent, check-ins and saved reports. Moving an index from the old Mac listener can upload every note again (`24f28e7`). Never infer the current consent or queue state from a previous session.
 - **Next** · Review the [remaining device checks](#still-to-check-on-iphone) with Filip before choosing the next product stage. [v10](../plan/master-plan.md#versions) is a proposal. Personalization remains deferred. Do not treat historical likes as reviewed examples.
 
@@ -59,7 +59,7 @@ The product question is “Have I felt like this before? What did I do, and how 
 
 ## Runtime and authorization
 
-- **Releases** · Push runs CI only. Backend Deploy (`railway-prod`) and Frontend Deploy are manual. The iOS release finishes on the paired Mac with `bun run ios:deploy <run ID>` at the requested commit.
+- **Releases** · A push runs CI. After a verified app stage, dispatch Frontend Deploy for the app commit on main under the [standing approval](../../AGENTS.md#finishing-a-stage). Finish the iOS release on the paired Mac with `bun run ios:deploy <run ID>` in a clean app checkout at the requested commit. Backend Deploy (`railway-prod`) requires separate approval.
 - After changing the report contract, deploy the backend before releasing the app. In Dev the backend restarts on file changes. An old process returns valid reports that the phone rejects with “Couldn’t verify an update.”
 - [Settings → Railway connection (Mac connection in Dev) → AI privacy → Share data with AI](../guide.md#ai-report-privacy-on-iphone) is the single switch. Turning sharing off queues vector removal. Do not assume the current switch state. Leave it under Filip’s control.
 - Metro uses port 8081. Dev uses the Mac listener on 3444. Production pairs through `~/.local/share/dejavu-railway/pair.command`. The paired routes are POST /v1/memory, /v1/recall and /v1/reports. Recheck live state before relying on it. [Setup](../guide.md#private-bff-pairing-on-the-mac). Preserve pairing, Keychain and ignored environment files. Keep provider keys server-side.
